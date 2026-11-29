@@ -20,8 +20,7 @@
 
     function render(status) {
       banner.hidden = Boolean(status.listener);
-      const hasData = Number(status.store?.markets || 0) > 0 ||
-        Boolean(status.snapshot && status.snapshot.mode !== "off");
+      const hasData = Number(status.store?.markets || 0) > 0;
       const location = status.hub ? ` on hub ${status.hub}` : "";
       message.textContent = `EDDN is off${location}. ` + (hasData
         ? "Snapshot only, no live updates. "

@@ -51,7 +51,7 @@ const client = window.EDCREddnStatus.create({accessToken: () => 'secret'});
   assert.equal(requests[0].url.searchParams.get('token'), 'secret');
   assert.equal(requests[0].url.searchParams.has('node'), false);
   for (const snapshot of [{mode: 'off'}, {mode: 'startup'}]) {
-    status = {snapshot, store: {markets: snapshot.mode === 'off' ? 12 : 0}};
+    status = {snapshot, store: {markets: 12}};
     await client.refresh();
     assert.match(message.textContent, /Snapshot only, no live updates/);
   }
