@@ -105,6 +105,7 @@ async function fetch(url, options) {
   if (failure === 'offline') throw Error('offline');
   return {ok: !failure, status: 503, json: async () => failure ? {detail: failure} : reply};
 }
+window.EDCREddnStatus = {create: () => ({refresh: async () => {}})};
 vm.runInNewContext(fs.readFileSync('web/haul-ui.js', 'utf8'),
   {window, document, URL, URLSearchParams, WebSocket: Socket, fetch,
    navigator: {}, MutationObserver: Observer, Date: Clock, CustomEvent: function() {}, Option: function(text, value) { this.value = value; }, console});

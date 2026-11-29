@@ -2111,3 +2111,14 @@
 /* Unmapped commodities stay visible, without suggesting that the row can be selected. */
 .route-table tr[aria-disabled="true"] { cursor: default; }
 .route-table tbody[inert] { opacity: 0.55; }
+
+    .eddn-banner {
+      border: 1px solid var(--amber);
+      background: var(--amber-dim);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 16px;
+    }
+    .eddn-banner p { margin: 0 0 8px; }
+    .eddn-banner p:empty { display: none; }
+    .eddn-banner [role="alert"] { margin-top: 8px; }

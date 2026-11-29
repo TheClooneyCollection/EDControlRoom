@@ -204,6 +204,11 @@
                 <div class="panel-action">Operator connection required</div>
               </div>
               <div class="panel-body">
+                <div class="eddn-banner" id="eddn-banner" role="status" hidden>
+                  <p id="eddn-message"></p>
+                  <button class="btn" type="button" id="eddn-enable" hidden>Enable EDDN</button>
+                  <p id="eddn-error" role="alert"></p>
+                </div>
                 <form class="form-grid" id="search-form">
                   <label>
                     <span class="field-label">Distance from</span>
@@ -407,6 +412,7 @@
   <script>
     window.EDCR_WEB_CONFIG = {};
   </script>
+  <script src="/assets/eddn-status.js" defer></script>
   <script src="/assets/haul-ui.js" defer></script>
   <script src="/assets/speech.js" defer></script>
   <script src="/assets/hub-status.js" defer></script>

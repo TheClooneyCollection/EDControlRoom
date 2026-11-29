@@ -186,6 +186,11 @@
             <div class="panel-action field-hint" id="routes-status">-</div>
           </div>
           <div class="panel-body">
+            <div class="eddn-banner" id="eddn-banner" role="status" hidden>
+              <p id="eddn-message"></p>
+              <button class="btn" type="button" id="eddn-enable" hidden>Enable EDDN</button>
+              <p id="eddn-error" role="alert"></p>
+            </div>
             <div class="routes-tools" role="group" aria-label="View">
               <button class="btn" type="button" data-view="near" aria-pressed="true">Near</button>
               <button class="btn" type="button" data-view="global" aria-pressed="false">Global</button>
@@ -254,6 +259,7 @@
   <script>
     window.EDCR_WEB_CONFIG = {};
   </script>
+  <script src="/assets/eddn-status.js" defer></script>
   <script src="/assets/routes.js" defer></script>
   <script src="/assets/hub-status.js" defer></script>
   <script src="/assets/activity-dock.js" defer></script>

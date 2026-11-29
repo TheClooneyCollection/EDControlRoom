@@ -1840,3 +1840,8 @@ let routes = [];
     renderSelected();
     renderActivityLog();
     connectWebsocket();
+
+    const eddnStatus = window.EDCREddnStatus.create({ accessToken: () => accessToken });
+    const refreshEddnStatus = () => eddnStatus.refresh().catch(() => {});
+    refreshEddnStatus();
+    window.setInterval(refreshEddnStatus, 10000);
