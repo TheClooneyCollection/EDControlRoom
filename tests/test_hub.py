@@ -983,6 +983,12 @@ class LinkedServerTests(unittest.TestCase):
             resolved = resolve_route_params(params, search_defaults=saved, current_system="Sol", cargo_capacity=720)
             self.assertEqual(parse_route_query(resolved, search_defaults={}, current_system="", cargo_capacity=0), here)
 
+    def test_eddn_status_script_is_served(self) -> None:
+        with TestClient(server()) as client:
+            script = client.get("/assets/eddn-status.js")
+        self.assertEqual(script.status_code, 200)
+        self.assertIn("javascript", script.headers["content-type"])
+
     def test_every_page_with_a_sidebar_loads_the_hub_chip(self) -> None:
         with TestClient(server()) as client:
             script = client.get("/assets/hub-status.js")
