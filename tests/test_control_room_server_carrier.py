@@ -1,5 +1,6 @@
 """Carrier management HTTP and hub-link contract, independent of the model implementation."""
 from dataclasses import dataclass
+import os
 from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
@@ -74,8 +75,8 @@ class CarrierServerTests(unittest.TestCase):
             reads = []
 
             def read_coords(journal_db, market_db, names):
-                reads.append((journal_db.execute('PRAGMA database_list').fetchone()[2],
-                              None if market_db is None else market_db.execute('PRAGMA database_list').fetchone()[2],
+                reads.append((os.path.realpath(journal_db.execute('PRAGMA database_list').fetchone()[2]),
+                              None if market_db is None else os.path.realpath(market_db.execute('PRAGMA database_list').fetchone()[2]),
                               names))
                 return {'SOL': (0, 0, 0), 'achenar': (3, 4, 0)}
 
@@ -102,8 +103,8 @@ class CarrierServerTests(unittest.TestCase):
                         'label': 'current', 'system': 'Achenar', 'distance_ly': 5.0, 'tritium': 6,
                         'warnings': ['warning from model'], 'reason': None,
                     })
-                self.assertEqual([r[1] for r in reads], [str(market.resolve()), None, None])
-                self.assertTrue(all(r[0] == str(journal.resolve()) for r in reads))
+                self.assertEqual([r[1] for r in reads], [os.path.realpath(market), None, None])
+                self.assertTrue(all(r[0] == os.path.realpath(journal) for r in reads))
                 self.assertEqual(reads[0][2], ['Sol', 'Achenar', 'Achenar', 'Achenar'])
 
     def test_missing_journal_empty_targets_invalid_requests_and_database_errors(self):
