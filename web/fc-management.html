@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ED Control Room - Carrier</title>
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/haul-ui.css">
+  <style>
+    .carrier { margin-bottom: 20px; }
+    .carrier .mini-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .carrier-note { color: var(--text-2); font-size: 12px; margin: 8px 0; }
+    .carrier-warning { color: var(--warning, #f4ba59); margin: 8px 0; }
+    .carrier-target { border-top: 1px solid var(--border); padding: 14px 0; overflow-wrap: anywhere; }
+    .carrier-target .btn { margin-left: 8px; }
+    .carrier h2, .carrier h3 { margin: 0 0 12px; }
+    @media (max-width: 760px) { .carrier .mini-metrics { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Navigation">
+      <div class="brand">
+        <div class="brand-mark">ED</div>
+        <div>
+          <div class="brand-name">Control Room</div>
+          <div class="brand-sub">haul control</div>
+        </div>
+      </div>
+
+      <nav class="site-nav" id="site-nav" aria-label="Pages"></nav>
+      <script src="/assets/nav.js"></script>
+
+      <div class="chip hub-chip" id="hub-chip" hidden>Hub <strong>-</strong></div>
+
+      <div class="sidebar-foot">
+        <div class="status-row"><span><span class="dot"></span>Runtime</span><span id="status-runtime">-</span></div>
+        <div class="status-row"><span><span class="dot"></span>Journal</span><span id="status-journal">-</span></div>
+        <div class="status-row"><span><span class="dot"></span>Input target</span><span id="status-input-target">-</span></div>
+        <div class="status-row"><span><span class="dot"></span>Version</span><span id="status-version">-</span></div>
+      </div>
+    </aside>
+
+    <div>
+      <header class="topbar">
+        <div>
+          <div class="topbar-title">Carrier</div>
+          <div class="topbar-sub">Carrier facts from the hub, targets from the selected node.</div>
+        </div>
+        <div class="chips" aria-label="Session status">
+          <div class="chip">Host <strong id="host-label">-</strong></div>
+          <div class="chip">Target <strong id="target-label">-</strong></div>
+          <div class="chip">Role <strong id="role-label">-</strong></div>
+          <div class="token-control">
+            <input class="token-input" id="access-token" type="password" placeholder="Access token" autocomplete="off" aria-label="Access token">
+            <button class="token-button" id="save-token" type="button">Save</button>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        <div class="page-head"><div>
+          <h1>Fleet carrier</h1>
+          <div class="page-description">Check position, jump status and tritium before setting a destination in game.</div>
+        </div></div>
+        <p id="connection-status" role="status">Waiting for node state.</p>
+        <p id="fleet-carrier-status" role="status">Loading carriers...</p>
+        <div id="fleet-carrier-content"></div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    window.EDCR_WEB_CONFIG = {};
+  </script>
+  <script src="/assets/fc-management.js" defer></script>
+  <script src="/assets/hub-status.js" defer></script>
+</body>
+</html>

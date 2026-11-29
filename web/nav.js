@@ -59,7 +59,8 @@ window.EDCRNode = (() => {
             '<rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'
         },
         { href: "/services", label: "Services", icon: '<path d="M5 21V5h14v16M3 21h18M9 9h6m-6 4h6m-6 4h6"/>' },
-        { href: "/travel", label: "Travel", icon: '<path d="M3 11l18-8-8 18-2-8-8-2z"/>' }
+        { href: "/travel", label: "Travel", icon: '<path d="M3 11l18-8-8 18-2-8-8-2z"/>' },
+        { href: "/fleet-carrier", label: "Carrier", icon: '<path d="M3 16h18l-3 4H6l-3-4zm3 0V8h12v8M9 8V4h6v4"/>' }
       ]
     },
     {
