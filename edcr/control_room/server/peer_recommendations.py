@@ -15,10 +15,10 @@ class PeerRecommendations:
     def __init__(self, *, settings: RouteRecommendSettings, time_fn: Callable[[], float],
                  send: Callable[[str, dict[str, Any]], bool],
                  render: Callable[..., str | None], callout: Callable[[str, str], None],
-                 name: Callable[[str], str]) -> None:
+                 name: Callable[[str], str], quiet: Callable[[], bool]) -> None:
         self.owns = not settings.deliver_to_peers
         self._settings, self._time, self._send = settings, time_fn, send
-        self._render, self._callout, self._name = render, callout, name
+        self._render, self._callout, self._name, self._quiet = render, callout, name, quiet
         self._lock = RLock()
         self._states: dict[str, ControlRoomServerState] = {}
         self._announcers: dict[str, RecommendationAnnouncer] = {}
@@ -46,7 +46,7 @@ class PeerRecommendations:
             state.set_route_recommendations(result)
             if node_id not in self._announcers:
                 self._announcers[node_id] = RecommendationAnnouncer(settings=self._settings, time_fn=self._time,
-                    announce=lambda message, **values: self._announce(node_id, message, **values))
+                    announce=lambda message, **values: self._announce(node_id, message, **values), quiet=self._quiet)
             self._announcers[node_id].consider(state.route_recommendations())
         self._publish(node_id)
         return True

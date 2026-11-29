@@ -10,10 +10,11 @@ from edcr.tts import AnnouncementId, format_credits_short
 
 class RecommendationAnnouncer:
     def __init__(self, *, settings: RouteRecommendSettings, time_fn: Callable[[], float],
-                 announce: Callable[..., None]) -> None:
+                 announce: Callable[..., None], quiet: Callable[[], bool]) -> None:
         self._settings = settings
         self._time = time_fn
         self._announce = announce
+        self._quiet = quiet
         self._last_key: str | None = None
         self._last_rate = 0.0
         self._last_spoken: float | None = None
@@ -21,6 +22,9 @@ class RecommendationAnnouncer:
     def consider(self, payload: dict[str, Any]) -> None:
         routes = payload["routes"]
         if not self._settings.enabled or not routes:
+            return
+        # Night mode skips without remembering, so the best route is spoken once it ends.
+        if self._quiet():
             return
         best = routes[0]
         rate = best["profit_per_hour"]

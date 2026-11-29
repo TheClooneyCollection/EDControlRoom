@@ -7,6 +7,8 @@ snapshot_url = ""
 snapshot_refresh_hours = 3.0
 relay = "tcp://eddn.edcd.io:9500"
 database_file = ".eddn_markets.sqlite3"
+# Night mode switch for Better routes callouts (quiet 22:00-09:00), set from the haul page.
+recommend_night_file = ".control_room_recommend_night.json"
 # Markets not updated for this many days are dropped.
 max_age_days = 7.0
 # Seconds between EDDN status lines in the server log; 0 turns them off.

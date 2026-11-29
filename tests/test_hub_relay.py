@@ -178,7 +178,7 @@ class RelayTests(unittest.TestCase):
         receiver = RecommendationReceiver(store=state.set_route_recommendations, current=state.route_recommendations,
             publish=lambda: hydrated.append(_server_hydrate_data(peer_data(), broker=self.peer_broker)),
             announcer=RecommendationAnnouncer(settings=RouteRecommendSettings(), time_fn=lambda: 0,
-                announce=lambda message, **values: spoken.append(values)))
+                announce=lambda message, **values: spoken.append(values), quiet=lambda: False))
         self.peer_relay._receive_recommendation = receiver.receive
         self.r.attach()
         result = recommendations([row()])
@@ -205,7 +205,7 @@ class RelayTests(unittest.TestCase):
         from tests.test_route_recommend import row, recommendations
         from tests.test_peer_recommendations import rendered
         owned = PeerRecommendations(settings=RouteRecommendSettings(), time_fn=lambda: 0, send=self.fail,
-            render=rendered, callout=lambda node, text: None, name=str)
+            render=rendered, callout=lambda node, text: None, name=str, quiet=lambda: False)
         self.hub_app = server(data_provider=hub_data, hub_side=self.r.hub_side(), peer_recommendations=owned)
         self.r.attach()
         result = recommendations([row('C')])
@@ -247,7 +247,7 @@ class RelayTests(unittest.TestCase):
         from tests.test_route_recommend import row, recommendations
         from tests.test_peer_recommendations import rendered
         owned = PeerRecommendations(settings=RouteRecommendSettings(), time_fn=lambda: 0, send=self.fail,
-            render=rendered, callout=lambda node, text: None, name=str)
+            render=rendered, callout=lambda node, text: None, name=str, quiet=lambda: False)
         self.hub_app = server(data_provider=hub_data, hub_side=self.r.hub_side(), peer_recommendations=owned)
         self.r.attach()
         result = recommendations([row()])
@@ -271,7 +271,7 @@ class RelayTests(unittest.TestCase):
         from edcr.route_recommend import RouteRecommendSettings
         from tests.test_route_recommend import row, recommendations
         owned = PeerRecommendations(settings=replace(RouteRecommendSettings(), deliver_to_peers=True),
-            time_fn=lambda: 0, send=self.r.relay.send, render=self.fail, callout=self.fail, name=str)
+            time_fn=lambda: 0, send=self.r.relay.send, render=self.fail, callout=self.fail, name=str, quiet=lambda: False)
         self.hub_app = server(data_provider=hub_data, hub_side=self.r.hub_side(), peer_recommendations=owned)
         self.r.attach()
         result = recommendations([row('C')])

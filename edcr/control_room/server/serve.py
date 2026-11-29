@@ -18,6 +18,7 @@ from edcr.control_room.app import _ALL_ROUTINE_ACTIONS, DefaultVersionSource
 from edcr.control_room.server.app import build_observer_server_app, _server_hydrate_data
 from edcr.control_room.server.auth import SharedAccessTokenAuth
 from edcr.control_room.protocol.data_messages import hydrate_message
+from edcr.route_recommend_night import NightMode
 from edcr.route_recommend_node import RecommendationAnnouncer, RecommendationReceiver
 from edcr.route_recommend_service import RecommendationLoop
 from edcr.control_room.server.peer_recommendations import PeerRecommendations
@@ -189,12 +190,15 @@ def serve_observer_mode(
             broker=broker,
         )
 
+    night_mode = NightMode(settings_file=loaded.config.eddn.recommend_night_file,
+                           local_hour=lambda: time.localtime().tm_hour, write_text=write_text_atomically,
+                           log=logging.getLogger("edcr.route_recommend").warning)
     recommendation_receiver = RecommendationReceiver(
         store=broker.server_state.set_route_recommendations,
         current=broker.server_state.route_recommendations,
         publish=lambda: broker.publish_data_message(hydrate_message(data_provider())),
         announcer=RecommendationAnnouncer(settings=loaded.config.eddn.recommend, time_fn=time.time,
-                                          announce=runtime_host._announce_tts),
+                                          announce=runtime_host._announce_tts, quiet=night_mode.quiet),
     )
 
     runtime_host._protocol_event_sink = FanoutControlRoomEventSink(
@@ -365,7 +369,7 @@ def serve_observer_mode(
     peer_recommendations = PeerRecommendations(
         settings=eddn_config.recommend, time_fn=time.time, send=hub_side.relay.send,
         render=runtime_host._tts.render_announcement, callout=hub_side.voice.callout,
-        name=hub_side.relay.name,
+        name=hub_side.relay.name, quiet=night_mode.quiet,
     ) if hub_side is not None else None
     app = build_observer_server_app(
         data_provider=data_provider,
@@ -386,6 +390,7 @@ def serve_observer_mode(
         peer_link=peer_link,
         hub_side=hub_side,
         peer_recommendations=peer_recommendations,
+        night_mode=night_mode,
         route_compare_navroute_wait_seconds=loaded.config.control_room.route_compare_navroute_wait_seconds,
         route_compare_compare_retry_attempts=loaded.config.control_room.route_compare_compare_retry_attempts,
     )

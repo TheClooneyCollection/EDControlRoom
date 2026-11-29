@@ -252,6 +252,8 @@ class EddnConfig:
     # Which fit "fitted" uses: "current" (the flown ship's), "pooled" (every ship's) or a ShipID.
     time_model_fit_ship: str | int = "current"
     recommend: RouteRecommendSettings = field(default_factory=RouteRecommendSettings)
+    # Every role: whether Better routes callouts stay quiet at night, switched from the haul page.
+    recommend_night_file: Path = Path(".control_room_recommend_night.json")
 
 
 @dataclass(frozen=True)
@@ -1299,6 +1301,8 @@ def load_config(path: Path | str = DEFAULT_CONFIG_PATH) -> AppConfig:
             time_model_fit_days=time_model_settings[1],
             time_model_fit_ship=time_model_settings[2],
             recommend=_recommend_settings(_optional_table(eddn, "recommend"), _optional_table(default_eddn, "recommend")),
+            recommend_night_file=Path(_string(eddn, "recommend_night_file", _string(
+                default_eddn, "recommend_night_file", ".control_room_recommend_night.json"))).expanduser(),
         ),
         hub=HubConfig(
             role=_string(hub, "role", _string(default_hub, "role", "standalone")).strip().lower(),

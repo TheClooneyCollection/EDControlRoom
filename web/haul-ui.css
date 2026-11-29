@@ -2050,7 +2050,8 @@
 
 
 .better-routes { margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
-.better-routes h3 { margin: 0 0 10px; font-size: 14px; }
+.better-routes-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.better-routes h3 { margin: 0; font-size: 14px; }
 .better-routes p { margin: 8px 0 0; overflow-wrap: anywhere; }
 .better-routes p:empty { display: none; }
 .recommendation-list { margin: 0; padding: 0; list-style: none; }

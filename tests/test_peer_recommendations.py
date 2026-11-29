@@ -17,7 +17,7 @@ class PeerRecommendationOwnershipTests(unittest.TestCase):
     def test_default_owns_list_dismissals_and_per_node_repeat_gap_without_any_peer_frame(self):
         now, spoken, updates = [0], [], []
         state = PeerRecommendations(settings=RouteRecommendSettings(), time_fn=lambda: now[0], send=self.fail,
-            render=rendered, callout=lambda node, text: spoken.append((node, text)), name=str)
+            render=rendered, callout=lambda node, text: spoken.append((node, text)), name=str, quiet=lambda: False)
         remove = state.listen('forge', lambda: updates.append(state.current('forge')))
         result = recommendations([row('C')])
         state.deliver('forge', result)
@@ -53,7 +53,7 @@ class PeerRecommendationOwnershipTests(unittest.TestCase):
             frames.append((node, frame))
             return node != 'offline'
         state = PeerRecommendations(settings=replace(RouteRecommendSettings(), deliver_to_peers=True),
-            time_fn=lambda: 0, send=send, render=self.fail, callout=self.fail, name=self.fail)
+            time_fn=lambda: 0, send=send, render=self.fail, callout=self.fail, name=self.fail, quiet=self.fail)
         result = recommendations([row()])
         self.assertTrue(state.deliver('forge', result))
         self.assertFalse(state.deliver('offline', result))
@@ -71,7 +71,7 @@ class PeerRecommendationOwnershipTests(unittest.TestCase):
             disabled = [False]
             state = PeerRecommendations(settings=RouteRecommendSettings(), time_fn=lambda: now[0], send=self.fail,
                 render=lambda message, **values: None if disabled[0] else rendered(message, **values),
-                callout=voice.callout, name=str)
+                callout=voice.callout, name=str, quiet=lambda: False)
             state.deliver('forge', recommendations([row()]))
             self.assertEqual(speakers, [])
             voice.update({'node_id': 'forge', 'speakers': True, 'mute': True})

@@ -465,6 +465,59 @@ let routes = [];
       setText("recommendations-message", recommendationMessage);
     }
 
+    // Night mode belongs to the server this page talks to: it quiets the Better routes callouts it speaks.
+    let nightMode = null;
+    let nightModeMessage = "";
+
+    function nightModeUrl() {
+      const url = new URL("/api/recommend-night", window.location.origin);
+      if (accessToken) url.searchParams.set(AUTH_QUERY_PARAMETER_NAME, accessToken);
+      return url;
+    }
+
+    function renderNightMode() {
+      const toggle = document.getElementById("night-toggle");
+      const note = document.getElementById("night-mode-note");
+      toggle.hidden = note.hidden = nightMode == null;
+      if (!nightMode) return;
+      const on = nightMode.enabled;
+      const hours = `${String(nightMode.start_hour).padStart(2, "0")}:00–${String(nightMode.end_hour).padStart(2, "0")}:00`;
+      toggle.textContent = on ? "Night mode on" : "Night mode off";
+      toggle.classList.toggle("on", on);
+      toggle.setAttribute("aria-pressed", on ? "true" : "false");
+      toggle.title = `Mute Better routes callouts ${hours}`;
+      note.textContent = nightModeMessage || (on
+        ? `Callouts muted ${hours}${nightMode.quiet ? " · muted now" : ""}.`
+        : `Callouts play all night; night mode would mute them ${hours}.`);
+    }
+
+    async function loadNightMode() {
+      try {
+        const response = await fetch(nightModeUrl(), { method: "GET" });
+        const payload = await response.json();
+        nightMode = response.ok ? payload : null;
+      } catch (_) {
+        // Keep the last known switch; the next poll tries again.
+      }
+      renderNightMode();
+    }
+
+    async function toggleNightMode() {
+      if (!nightMode) return;
+      try {
+        const response = await fetch(nightModeUrl(), {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: !nightMode.enabled })
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.detail || `HTTP ${response.status}`);
+        nightMode = payload;
+        nightModeMessage = "";
+      } catch (error) {
+        nightModeMessage = `Night mode not saved: ${error.message}`;
+      }
+      renderNightMode();
+    }
+
     async function actOnRecommendation(event) {
       const button = event.target.closest("button[data-recommend-action]");
       if (!button || recommendationPending || recommendationsHubUnreachable()
@@ -1734,6 +1787,10 @@ let routes = [];
     });
 
     document.getElementById("instant-toggle").addEventListener("click", requestInstantToggle);
+    document.getElementById("night-toggle").addEventListener("click", toggleNightMode);
+    loadNightMode();
+    // "Muted now" follows the server clock.
+    window.setInterval(loadNightMode, 60000);
     document.getElementById("clear-haul-stats").addEventListener("click", () => {
       submitHaulStatsCommand("new_session", "Clear haul stats requested.");
     });

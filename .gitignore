@@ -32,6 +32,7 @@ haul_search.toml
 .control_room_journal.sqlite3*
 .control_room_journal_sync.json
 .control_room_hub_voice.json
+.control_room_recommend_night.json
 
 .control_room_node_id
 .control_room_server.log*

@@ -343,7 +343,11 @@
             </div>
             <div class="panel-body">
               <section class="better-routes" id="route-recommendations" aria-labelledby="recommendations-title" hidden>
-                <h3 id="recommendations-title">Better routes</h3>
+                <div class="better-routes-head">
+                  <h3 id="recommendations-title">Better routes</h3>
+                  <button class="mode-toggle" id="night-toggle" type="button" aria-pressed="false" hidden>Night mode off</button>
+                </div>
+                <p class="route-sub" id="night-mode-note" hidden></p>
                 <p class="route-sub" id="recommendations-baseline"></p>
                 <p id="recommendations-empty" hidden></p>
                 <ul class="recommendation-list" id="recommendation-rows"></ul>

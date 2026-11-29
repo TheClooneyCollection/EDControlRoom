@@ -56,6 +56,7 @@ from edcr.hub.history import ALL, filter_runs, history_options, parse_node_filte
 from edcr.hub.nodes import HubLinkSession, HubSide, RequestHandler
 from edcr.hub.peer import PeerLink, hub_unreachable_detail, with_hub_source
 from edcr.control_room.server.peer_recommendations import PeerRecommendations
+from edcr.route_recommend_night import NightMode
 from edcr.hub.relay import NODE_ACTIONS, NODE_READS, NodeOffline, node_state, relay_error
 from edcr.hub.protocol import (
     PEER_LINK_PATH,
@@ -290,6 +291,8 @@ def build_observer_server_app(
     # Hub role: the nodes that said hello, where their outbox items go and the token they present.
     hub_side: HubSide | None = None,
     peer_recommendations: PeerRecommendations | None = None,
+    # Better routes callouts quiet at night; None: no switch on the haul page.
+    night_mode: NightMode | None = None,
     spansh_post: PostJson = post_json,
     route_compare_navroute_wait_seconds: float = 6.0,
     route_compare_compare_retry_attempts: int = 3,
@@ -1110,6 +1113,20 @@ def build_observer_server_app(
         nodes = hub_side.registry.nodes()
         local_state = await asyncio.to_thread(lambda: node_state(data_provider()))
         return JSONResponse({"nodes": [{**node, "state": local_state} if node["local"] else node for node in nodes]})
+
+    async def recommend_night_endpoint(request: Request) -> JSONResponse:
+        """Night mode for Better routes callouts on this server; POST {"enabled": bool} switches it."""
+        auth_failure = require_http_auth(request)
+        if auth_failure is not None:
+            return auth_failure
+        if night_mode is None:
+            return JSONResponse({"detail": "Night mode is not available"}, status_code=404)
+        if request.method == "GET":
+            return JSONResponse(night_mode.settings())
+        try:
+            return JSONResponse(night_mode.update(await request.json()))
+        except ValueError as exc:
+            return JSONResponse({"detail": str(exc) or "body must be JSON"}, status_code=400)
 
     async def hub_voice_endpoint(request: Request) -> JSONResponse:
         """Which node the hub voices and whether its speakers are on (plan 0015 step 7); POST changes them."""
@@ -1933,6 +1950,7 @@ def build_observer_server_app(
             Route("/api/hub-status", hub_status_endpoint),
             Route("/api/nodes", nodes_endpoint),
             Route("/api/hub-voice", hub_voice_endpoint, methods=["GET", "POST"]),
+            Route("/api/recommend-night", recommend_night_endpoint, methods=["GET", "POST"]),
             Route("/api/command", node_action_endpoint("/api/command", empty_body=None), methods=["POST"]),
             Route("/api/stop", node_action_endpoint("/api/stop", empty_body={}), methods=["POST"]),
             Route(HAUL_WEB_ASSET_URL_PATH, haul_web_asset),

@@ -20,7 +20,8 @@ class RecommendationNodeTests(unittest.TestCase):
         now = [0.0]
         spoken = []
         announce = RecommendationAnnouncer(settings=RouteRecommendSettings(), time_fn=lambda: now[0],
-                                            announce=lambda message, **values: spoken.append((message, values)))
+                                            announce=lambda message, **values: spoken.append((message, values)),
+                                            quiet=lambda: False)
         def check(name, rate):
             announce.consider(recommendations([row(name, rate)]).to_payload())
         check("A", 100e6)
@@ -38,6 +39,18 @@ class RecommendationNodeTests(unittest.TestCase):
         self.assertEqual(spoken[0][0], AnnouncementId.ROUTE_RECOMMENDED)
         self.assertEqual((spoken[0][1]["count"], spoken[0][1]["routes_word"], spoken[0][1]["more"]), ("One", "route", ""))
 
+    def test_night_mode_keeps_quiet_then_speaks_the_best_route_once_it_ends(self):
+        quiet, spoken = [True], []
+        announce = RecommendationAnnouncer(settings=RouteRecommendSettings(), time_fn=lambda: 0,
+                                            announce=lambda message, **values: spoken.append(values),
+                                            quiet=lambda: quiet[0])
+        payload = recommendations([row("C", 200e6)]).to_payload()
+        announce.consider(payload)
+        self.assertEqual(spoken, [])
+        quiet[0] = False
+        announce.consider(payload)
+        self.assertEqual(len(spoken), 1)
+
     def test_delivery_and_dismiss_leave_selection_and_running_route_untouched(self):
         state = ControlRoomServerState()
         selected = trade_route_from_payload(row()["trade_route"])
@@ -47,7 +60,7 @@ class RecommendationNodeTests(unittest.TestCase):
         receiver = RecommendationReceiver(store=state.set_route_recommendations, current=state.route_recommendations,
             publish=lambda: published.append(state.route_recommendations()),
             announcer=RecommendationAnnouncer(settings=RouteRecommendSettings(), time_fn=lambda: 0,
-                announce=lambda message, **values: spoken.append(values)))
+                announce=lambda message, **values: spoken.append(values), quiet=lambda: False))
         recs = recommendations([row(), row("C", 130e6)], selected=row()["trade_route"])
         receiver.receive(recs)
         key = recs.routes[0]["key"]
