@@ -17,6 +17,24 @@ The EDDN listener is on by default on hub and standalone servers; peers use thei
 - The snapshot log reports its size, data age, imported counts and duration. The Routes panel shows `snapshot` and data age without a listener, or adds snapshot age beside the listener status; it adds an activity line only when a new fetch finishes.
 - On `/routes`, the **EDDN** chip in the top bar shows the market count, and the **EDDN listener** panel adds a line every 10 seconds with what arrived since the last check.
 
+## Sharing a snapshot as files
+
+To give someone your market data without hosting anything, export a snapshot and send them the folder:
+
+```sh
+uv run python3 tools/market_snapshot.py write .eddn_markets.sqlite3 artifacts/snapshot-export
+```
+
+This writes `manifest.json` and a `markets-<time>.sqlite3.gz` (about 30 MB). Keep both files in one folder; the manifest names the data file. The market database holds only EDDN data (systems, stations, markets, carriers); journal events live in a separate database and are not included.
+
+The receiver imports it with a `file://` URL to the manifest (on Windows, `file:///C:/path/to/manifest.json`):
+
+```sh
+uv run python3 tools/market_snapshot.py fetch "file:///path/to/manifest.json" .eddn_markets.sqlite3
+```
+
+Newer local markets win, so the import never overwrites fresher data. A snapshot from an older schema imports; one from a newer schema is refused until the receiver updates. The files are a one-off copy: export again to share newer prices.
+
 ## Finding and selecting routes on Haul
 
 Search on `/haul` covers the whole store. **Route length** caps the distance between the two stations (100 Ly by default); **Distance from** only labels how far stations are from you. Blank filters use the server's `haul_search.toml` and ship defaults. EDCR trip time and Cr/h use the viewed ship's laden jump range; with no range available the configured fallback applies. `/routes` keeps its existing configured range unless a caller explicitly requests the ship range.
