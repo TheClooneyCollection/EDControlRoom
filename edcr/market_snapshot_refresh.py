@@ -18,7 +18,8 @@ class _Stopped(Exception):
 class SnapshotRefresh:
     """Own the worker and synchronize shutdown with database access."""
 
-    def __init__(self, store: EddnStore, stop: threading.Event, status: dict[str, Any]):
+    def __init__(self, store: EddnStore, stop: threading.Event, status: dict[str, Any], listener_on: Callable[[], bool]):
+        self._listener_on = listener_on
         self._store = store
         self._stop = stop
         self._status = status
@@ -28,7 +29,10 @@ class SnapshotRefresh:
 
     def status(self) -> dict[str, Any]:
         with self._lock:
-            return dict(self._status)
+            status = dict(self._status)
+        if status["url"] and self._listener_on():
+            status.update(mode="startup_only", next_check_at=None)
+        return status
 
     def _update(self, **values: Any) -> None:
         with self._lock:
@@ -52,16 +56,16 @@ class SnapshotRefresh:
 
 
 def start_snapshot_refresh(
-    store: EddnStore, *, manifest_url: str, refresh_s: float, listener_on: bool,
+    store: EddnStore, *, manifest_url: str, refresh_s: float, listener_on: Callable[[], bool],
     max_age_s: float, urlopen: UrlOpen, now: Callable[[], float], log: Callable[[str], None],
     stop: threading.Event,
 ) -> SnapshotRefresh:
-    mode = "off" if not manifest_url else "startup_only" if listener_on else "timer"
+    mode = "off" if not manifest_url else "startup_only" if listener_on() else "timer"
     refresh = SnapshotRefresh(store, stop, {
         "url": manifest_url, "mode": mode, "last_check_at": None, "last_fetch_at": None,
         "file": None, "snapshot_created_at": None, "newest_market_at": None,
         "markets_imported": 0, "prices_imported": 0, "next_check_at": None, "error": None,
-    })
+    }, listener_on)
 
     def check() -> None:
         refresh._update(last_check_at=now())
@@ -101,11 +105,11 @@ def start_snapshot_refresh(
                 counts = store.counts()
             if not counts.markets or counts.newest_market_at is None or now() - counts.newest_market_at > 3600:
                 check()
-            if listener_on:
+            if listener_on():
                 return
             while not stop.is_set():
                 refresh._update(next_check_at=now() + refresh_s)
-                if stop.wait(refresh_s):
+                if stop.wait(refresh_s) or listener_on():
                     break
                 check()
         except Exception as exc:

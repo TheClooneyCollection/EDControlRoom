@@ -932,6 +932,13 @@ def save_piper_voice(path: Path | str, voice: PiperVoiceConfig) -> Path:
     return config_path
 
 
+def save_eddn_enabled(path: Path) -> None:
+    """Persist runtime listener activation without replacing other settings."""
+    content = path.read_text(encoding="utf-8") if path.exists() else ""
+    content = _upsert_toml_line(content, section="eddn", key="enabled", rendered_value="true")
+    path.write_text(content, encoding="utf-8")
+
+
 def save_time_model(path: Path | str, model: TimeModel, source: str, fit_ship: str | int) -> Path:
     """Write the configured trip time values, which set is used and which fit into `[eddn.time_model]`."""
     if source not in TIME_MODEL_SOURCES:

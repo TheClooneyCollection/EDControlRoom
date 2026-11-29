@@ -90,11 +90,20 @@ class SnapshotRefreshTests(unittest.TestCase):
             self.logged.set()
 
         refresh = start_snapshot_refresh(
-            self.store, manifest_url=url, refresh_s=30, listener_on=listener,
+            self.store, manifest_url=url, refresh_s=30, listener_on=listener if callable(listener) else lambda: listener,
             max_age_s=1000, urlopen=open_url, now=lambda: self.clock, log=log, stop=self.stop,
         )
         self.addCleanup(refresh.stop)
         return refresh
+
+    def test_enabling_listener_during_timer_wait_stops_further_downloads(self):
+        active = []
+        refresh = self.start(listener=lambda: bool(active), steps=(lambda: active.append(True),))
+        refresh._thread.join(2)
+        self.assertFalse(refresh._thread.is_alive())
+        self.assertEqual(len(self.requests), 2)  # Only the startup manifest and data.
+        self.assertEqual(refresh.status()["mode"], "startup_only")
+        self.assertIsNone(refresh.status()["next_check_at"])
 
     def test_listener_fills_startup_gap_without_timer(self):
         refresh = self.start(listener=True)

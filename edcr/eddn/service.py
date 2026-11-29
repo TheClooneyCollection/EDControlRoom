@@ -51,6 +51,39 @@ class EddnService:
         self.listener.join(5.0)
 
 
+class EddnServiceHolder:
+    """Serialize listener startup and shutdown while exposing its current state."""
+
+    def __init__(self, create: Callable[[], EddnService]):
+        self._create = create
+        self._service: EddnService | None = None
+        self._lock = threading.Lock()
+        self._closed = False
+
+    def start(self) -> None:
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("EDDN service is shutting down")
+            if self._service is None:
+                self._service = self._create()
+
+    def running(self) -> bool:
+        with self._lock:
+            return self._service is not None
+
+    def status(self) -> dict[str, Any]:
+        with self._lock:
+            return ({"enabled": True, **self._service.status()} if self._service is not None
+                    else {"enabled": False})
+
+    def close(self) -> None:
+        with self._lock:
+            self._closed = True
+            if self._service is not None:
+                self._service.close()
+                self._service = None
+
+
 def start_eddn_service(
     config: EddnConfig,
     *,

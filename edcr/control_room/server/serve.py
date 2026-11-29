@@ -37,7 +37,7 @@ from edcr.control_room.server.sink import (
 from edcr.ardent import ArdentLookup, httpx_fetch_json
 from edcr.eddn.game_markets import import_game_markets_every
 from edcr.eddn.listener import open_zmq_socket
-from edcr.eddn.service import EddnService, start_eddn_service
+from edcr.eddn.service import EddnService, EddnServiceHolder, start_eddn_service
 from edcr.haul_history import load_runs
 from edcr.hub.discovery import (
     BROWSE_S, KNOWN_HUB_FILE_NAME, DiscoveredHub, KnownHub, advert_properties, bind_hosts, lan_browse,
@@ -221,15 +221,17 @@ def serve_observer_mode(
     if server_log_handler is not None:
         hub_logger.info("Logging to %s too", loaded.config.control_room.log_file)
     eddn_config = loaded.config.eddn
-    eddn: EddnService | None = None
     db_logger = logging.getLogger("edcr.market_db")
     if store is not None:
         db_logger.info("Market DB (role %s): %s", hub_config.role, eddn_config.database_file)
     else:
         db_logger.info("Market DB: none on a peer; the hub owns market and station data")
-    if store is not None and eddn_config.enabled:
+
+    def create_eddn() -> EddnService:
+        if store is None:
+            raise RuntimeError("EDDN listens on the hub; enable it on the hub")
         eddn_logger = logging.getLogger("edcr.eddn")
-        eddn = start_eddn_service(
+        service = start_eddn_service(
             eddn_config,
             store=store,
             open_socket=lambda: open_zmq_socket(eddn_config.relay),
@@ -237,6 +239,11 @@ def serve_observer_mode(
             log=eddn_logger.info,
         )
         eddn_logger.info("EDDN listener started: %s -> %s", eddn_config.relay, eddn_config.database_file)
+        return service
+
+    eddn = EddnServiceHolder(create_eddn)
+    if store is not None and eddn_config.enabled:
+        eddn.start()
     elif eddn_config.enabled:
         logging.getLogger("edcr.eddn").info("EDDN listener off: a peer never listens; the hub does")
     recent_markets_file = loaded.config.control_room.recent_markets_file
@@ -247,18 +254,16 @@ def serve_observer_mode(
         snapshot = start_snapshot_refresh(
             store, manifest_url=eddn_config.snapshot_url,
             refresh_s=eddn_config.snapshot_refresh_hours * 3600,
-            listener_on=eddn is not None, max_age_s=eddn_config.max_age_days * 86400,
+            listener_on=eddn.running, max_age_s=eddn_config.max_age_days * 86400,
             urlopen=urlopen, now=time.time, log=logging.getLogger("edcr.eddn").info,
             stop=stop_background,
         )
 
     def market_status() -> dict[str, Any]:
-        status: dict[str, Any] = {"enabled": eddn is not None}
+        status = eddn.status()
         if store is not None:
             status["store"] = asdict(store.counts())
             status["snapshot"] = snapshot.status() if snapshot is not None else {"mode": "off"}
-        if eddn is not None:
-            status.update(eddn.status())
         return status
 
     # Recent markets are recorded by the Control Room whenever Market.json changes; a peer queues
@@ -381,6 +386,7 @@ def serve_observer_mode(
         haul_runs_file=haul_runs_file,
         recent_markets_file=recent_markets_file,
         eddn_status=market_status,
+        start_eddn=eddn.start,
         market_database_file=eddn_config.database_file if store is not None else None,
         journal_events_file=hub_config.journal_events_file if journal_store is not None else None,
         # Never save into the example config a server without config.toml runs on.
@@ -461,8 +467,7 @@ def serve_observer_mode(
             snapshot.stop()
         if stop_advert is not None:
             stop_advert()
-        if eddn is not None:
-            eddn.close()
+        eddn.close()
         runtime_host.close()
         if store is not None:
             store.close()

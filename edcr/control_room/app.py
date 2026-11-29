@@ -2597,7 +2597,7 @@ def main() -> None:
         snapshot = start_snapshot_refresh(
             store, manifest_url=loaded.config.eddn.snapshot_url,
             refresh_s=loaded.config.eddn.snapshot_refresh_hours * 3600,
-            listener_on=False, max_age_s=loaded.config.eddn.max_age_days * 86400,
+            listener_on=lambda: False, max_age_s=loaded.config.eddn.max_age_days * 86400,
             urlopen=urlopen, now=time.time, log=snapshot_log,
             stop=threading.Event(),
         )

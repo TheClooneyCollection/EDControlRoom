@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from tests.fixtures.eddn import unexpected_eddn_start
+
 import asyncio
 import json
 import sqlite3
@@ -119,6 +121,7 @@ def ship_data(system: str = "Sol", cargo_capacity: int = 784) -> object:
 
 
 def server(**options: object):
+    options.setdefault("start_eddn", unexpected_eddn_start)
     options.setdefault("data_provider", ship_data)
     options.setdefault("broker", InMemoryObserverSessionBroker())
     options.setdefault("command_handler", None)

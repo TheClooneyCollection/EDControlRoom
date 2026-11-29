@@ -44,7 +44,7 @@ from edcr.station_services import (
     SERVICE_LABELS, parse_service_query, query_hub_services, merge_stations, services_payload,
 )
 from edcr.spansh_stations import PostJson, lookup_system_coordinates, post_json, search_cheapest, search_service
-from edcr.config import TIME_MODEL_SOURCES, ConfigError, save_time_model
+from edcr.config import TIME_MODEL_SOURCES, ConfigError, save_eddn_enabled, save_time_model
 from edcr.eddn.routes import TimeModel
 from edcr.trip_time_fit import FitShip, TripTimeModels, model_from_payload, parse_fit_ship
 from edcr.haul_history import load_runs, parse_window, summarize
@@ -273,6 +273,7 @@ class NodeLoop:
 
 def build_observer_server_app(
     *,
+    start_eddn: Callable[[], None],
     data_provider: Callable[[], object],
     command_handler: ObserverSessionCommandHandler | None,
     broker: InMemoryObserverSessionBroker,
@@ -1163,6 +1164,27 @@ def build_observer_server_app(
             return await ask_hub(REQUEST_EDDN_STATUS, {})
         return link_reply_response(await asyncio.to_thread(answer_eddn_status, {}))
 
+    eddn_enable_lock = asyncio.Lock()
+
+    async def enable_eddn_endpoint(request: Request) -> JSONResponse:
+        auth_failure = require_http_auth(request)
+        if auth_failure is not None:
+            return auth_failure
+        if peer_link is not None:
+            return JSONResponse({"detail": "EDDN listens on the hub; enable it on the hub"}, status_code=409)
+        if config_file is None:
+            return JSONResponse({"detail": "This server has no config file to save to"}, status_code=503)
+        async with eddn_enable_lock:
+            status = await asyncio.to_thread(answer_eddn_status, {})
+            if status.body.get("enabled"):
+                return link_reply_response(status)
+            try:
+                await asyncio.to_thread(save_eddn_enabled, config_file)
+                await asyncio.to_thread(start_eddn)
+            except (OSError, ConfigError, RuntimeError) as exc:
+                return JSONResponse({"detail": f"Cannot enable EDDN: {exc}"}, status_code=500)
+            return link_reply_response(await asyncio.to_thread(answer_eddn_status, {}))
+
     async def hub_status_endpoint(request: Request) -> JSONResponse:
         auth_failure = require_http_auth(request)
         if auth_failure is not None:
@@ -2016,6 +2038,7 @@ def build_observer_server_app(
             Route("/api/market-compare", market_compare),
             Route("/api/haul-trips", haul_trips, methods=["POST"]),
             Route("/api/eddn-status", eddn_status_endpoint),
+            Route("/api/eddn", enable_eddn_endpoint, methods=["POST"]),
             Route("/api/carrier-names", carrier_names_endpoint),
             Route("/api/fleet-carriers", fleet_carriers_endpoint),
             Route("/api/fleet-carrier-targets", carrier_targets_endpoint),

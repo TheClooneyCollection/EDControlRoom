@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from tests.fixtures.eddn import unexpected_eddn_start
+
 from functools import cache
 import unittest
 import warnings
@@ -315,7 +317,7 @@ class EddnRoutesApiTests(unittest.TestCase):
             self.assertIsNone(unknown_system["distance_system"])
             self.assertIsNone(unknown_system["routes"][0]["station_1"]["ly_from_system"])
 
-            app = build_observer_server_app(
+            app = build_observer_server_app(start_eddn=unexpected_eddn_start,
                 data_provider=lambda: type("Data", (), {"ship": ShipState(system="Nowhere", cargo_capacity=1137)})(),
                 command_handler=None, broker=InMemoryObserverSessionBroker(),
                 auth=SharedAccessTokenAuth("secret-token"), market_database_file=path,

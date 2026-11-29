@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from tests.fixtures.eddn import unexpected_eddn_start
+
 import unittest
 import warnings
 from unittest.mock import patch
@@ -34,7 +36,7 @@ def _ws_data():
 
 class RouteCompareEndpointTests(unittest.TestCase):
     def _client(self, *, token: str = "test-token", broker: InMemoryObserverSessionBroker | None = None) -> TestClient:
-        app = build_observer_server_app(
+        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
             data_provider=_stub_data,
             command_handler=None,
             broker=broker or InMemoryObserverSessionBroker(),
@@ -145,7 +147,7 @@ class RouteCompareConfigEndpointTests(unittest.TestCase):
         navroute_wait_seconds: float = 6.0,
         compare_retry_attempts: int = 3,
     ) -> TestClient:
-        app = build_observer_server_app(
+        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
             data_provider=_stub_data,
             command_handler=None,
             broker=InMemoryObserverSessionBroker(),
@@ -181,7 +183,7 @@ class RouteCompareConfigEndpointTests(unittest.TestCase):
 
 class SpanshRouteEndpointTests(unittest.TestCase):
     def _client(self, *, token: str = "test-token", broker: InMemoryObserverSessionBroker | None = None) -> TestClient:
-        app = build_observer_server_app(
+        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
             data_provider=_stub_data,
             command_handler=None,
             broker=broker or InMemoryObserverSessionBroker(),
@@ -287,7 +289,7 @@ class DispatchRouteAllInOneTests(unittest.TestCase):
         command_handler: _FakeCommandHandler,
         journal_dir=None,
     ) -> TestClient:
-        app = build_observer_server_app(
+        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
             data_provider=_ws_data,
             command_handler=command_handler,
             broker=broker,
@@ -435,7 +437,7 @@ class DispatchRouteAllInOneTests(unittest.TestCase):
 
     def test_no_command_handler_returns_transport_unavailable(self) -> None:
         broker = InMemoryObserverSessionBroker()
-        app = build_observer_server_app(
+        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
             data_provider=_ws_data,
             command_handler=None,
             broker=broker,
@@ -464,7 +466,7 @@ class DispatchRouteAllInOneTests(unittest.TestCase):
 class ActiveSpanshRouteHydrateTests(unittest.TestCase):
     def test_hydrate_omits_active_route_when_none(self) -> None:
         broker = InMemoryObserverSessionBroker()
-        app = build_observer_server_app(
+        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
             data_provider=_ws_data,
             command_handler=None,
             broker=broker,
@@ -503,7 +505,7 @@ class ActiveSpanshRouteHydrateTests(unittest.TestCase):
                 supercharge_multiplier=4,
             ),
         )
-        app = build_observer_server_app(
+        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
             data_provider=_ws_data,
             command_handler=handler,
             broker=broker,
