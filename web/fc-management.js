@@ -17,7 +17,7 @@
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[char]));
   const age = (stamp) => stamp == null ? "time unknown" : `${Math.max(0, Math.floor((Date.now() / 1000 - stamp) / 60))} min ago`;
-  const amount = (value, unit, reason) => value == null ? escapeHtml(reason) : `${escapeHtml(value)} ${unit}`;
+  const amount = (value, unit, reason) => value == null ? escapeHtml(reason) : `${escapeHtml(typeof value === "number" ? Math.round(value * 10) / 10 : value)} ${unit}`;
   const copyButton = (system) => system ? `<button class="btn" type="button" data-copy-system="${escapeHtml(system)}">Copy system</button>` : "";
 
   function jumpLine(jump) {
@@ -75,8 +75,8 @@
     if (token) url.searchParams.set(authParam, token);
     for (const [key, value] of Object.entries(params)) if (value) url.searchParams.set(key, value);
     const response = await fetch(url);
-    const body = await response.json();
-    if (!response.ok) throw new Error(body.detail || `HTTP ${response.status}`);
+    const body = await response.json().catch(() => null);
+    if (!response.ok) throw new Error((body && body.detail) || `HTTP ${response.status}`);
     return body;
   }
 
