@@ -323,6 +323,28 @@ class FakeSocket:
 
 
 class EddnListenerTests(unittest.TestCase):
+    def test_unreachable_relay_reconnects_without_changing_cached_markets(self) -> None:
+        store = memory_store()
+        self.addCleanup(store.close)
+        apply_payload(store, frame(commodity_envelope()))
+        before = store.counts()
+        clock = iter((1000.0, 1000.0, 1000.0, 1061.0))
+        socket = FakeSocket([None], on_empty=lambda: None)
+        logs: list[str] = []
+
+        def log(message: str) -> None:
+            logs.append(message)
+            listener.stop()
+
+        listener = EddnListener(store=store, open_socket=lambda: socket,
+                                time_fn=lambda: next(clock), max_age_s=7 * 86400, log=log)
+        listener.run()
+        self.assertEqual(store.counts(), before)
+        self.assertEqual(listener.stats().messages, 0)
+        self.assertEqual(listener.stats().reconnects, 1)
+        self.assertTrue(socket.closed)
+        self.assertEqual(logs, ["EDDN relay silent; reconnecting."])
+
     def test_listener_applies_frames_counts_errors_and_reconnects_after_silence(self) -> None:
         store = memory_store()
         self.addCleanup(store.close)
@@ -479,7 +501,11 @@ class EddnConfigTests(unittest.TestCase):
             path = Path(tmp) / "config.toml"
             path.write_text("", encoding="utf-8")
             eddn = load_config(path).eddn
-            self.assertFalse(eddn.enabled)
+            self.assertTrue(eddn.enabled)
+            self.assertTrue(EddnConfig().enabled)
+            self.assertEqual(eddn.snapshot_url, "")
+            path.write_text("[eddn]\nenabled = false\n", encoding="utf-8")
+            self.assertFalse(load_config(path).eddn.enabled)
             self.assertEqual(eddn.status_every_s, 30.0)
             self.assertEqual(eddn.relay, "tcp://eddn.edcd.io:9500")
             self.assertEqual(eddn.database_file, Path(".eddn_markets.sqlite3"))

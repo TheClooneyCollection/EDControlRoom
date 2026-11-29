@@ -6,7 +6,7 @@ The web **Two-way haul** (`/haul`) and **Routes** (`/routes`) pages find two-way
 
 A standalone or hub Control Room always keeps a local SQLite market database, `.eddn_markets.sqlite3` in the repo folder (about 3.5 KB per market); a peer keeps none and asks the hub. Your own visited markets and the systems and stations in your journal always go into it. With `[eddn]` on, the `lan` server also listens to [EDDN](https://github.com/EDCD/EDDN), the feed other commanders' tools upload market data to, and every market update goes into the same file. Markets not updated for 7 days are dropped.
 
-The EDDN listener is off by default; turn it on with `enabled = true` under `[eddn]` (see Settings below). Set `snapshot_url` to a hosted manifest URL to fill an empty database in the background without a listener. Without a snapshot source the database starts empty, so give it a while: after an hour or so the busy parts of the bubble are covered, and coverage keeps growing while the server runs.
+The EDDN listener is on by default on hub and standalone servers; peers use their hub. Set `enabled = false` under `[eddn]` to opt out (see Settings below). Set `snapshot_url` to a hosted manifest URL to fill an empty database in the background without a listener. Without a snapshot source the database starts empty, so give it a while: after an hour or so the busy parts of the bubble are covered, and coverage keeps growing while the server runs.
 
 ## Checking it works
 
@@ -67,7 +67,7 @@ In `config.toml`:
 
 ```toml
 [eddn]
-enabled = false          # optional live listener
+enabled = true           # default; false opts out of the live listener
 snapshot_url = ""        # hosted manifest URL; empty disables snapshot downloads
 snapshot_refresh_hours = 3.0 # positive; periodic checks only without the listener
 database_file = ".eddn_markets.sqlite3"

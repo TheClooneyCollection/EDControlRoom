@@ -1,6 +1,6 @@
 [eddn]
 # Listen to the EDDN relay for live market prices (used by the /routes trade route search).
-enabled = false
+enabled = true
 # Hosted manifest URL; empty disables snapshot downloads. Peers use their hub.
 snapshot_url = ""
 # Background interval without a listener; with a listener only fill the startup gap.
