@@ -17,6 +17,7 @@
 - [operators/bindings-files.md](operators/bindings-files.md): `.binds` backup, restore, and shipped preset apply.
 - [operators/input-timing.md](operators/input-timing.md): human-style delay, hold, and typing randomization.
 - [operators/market-timing.md](operators/market-timing.md): market buy-hold and sell-max tuning.
+- [operators/fleet-carrier-location.md](operators/fleet-carrier-location.md): where our fleet carrier is (Travel card, journal store query) and how friends can find it.
 - [operators/manual-journal-routine-testing.md](operators/manual-journal-routine-testing.md): low-level manual validation outside Control Room.
 
 ## Diagnostics
