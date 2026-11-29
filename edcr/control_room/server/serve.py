@@ -378,6 +378,7 @@ def serve_observer_mode(
         recent_markets_file=recent_markets_file,
         eddn_status=market_status,
         market_database_file=eddn_config.database_file if store is not None else None,
+        journal_events_file=hub_config.journal_events_file if journal_store is not None else None,
         # Never save into the example config a server without config.toml runs on.
         config_file=None if loaded.used_example_config_fallback else Path(loaded.config_path),
         time_models=time_models,

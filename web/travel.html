@@ -11,6 +11,31 @@
     .travel-summary {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    .carrier + .carrier {
+      margin-top: 14px;
+    }
+    .carrier .mini-metrics {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    @media (max-width: 760px) {
+      .carrier .mini-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    .carrier-body,
+    .carrier-note {
+      color: var(--text-2);
+      font-size: 12px;
+    }
+    .carrier-note {
+      margin-top: 8px;
+    }
+    .carrier .deal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
   </style>
 </head>
 <body>
@@ -73,6 +98,14 @@
             <div class="summary-label">Destination</div>
             <div class="summary-value" id="summary-destination">-</div>
           </div>
+        </section>
+
+        <section class="panel route-compare-full" aria-labelledby="fleet-carrier-title" id="fleet-carrier-panel">
+          <div class="panel-head">
+            <div class="panel-title" id="fleet-carrier-title">Fleet carrier</div>
+            <div class="panel-action" id="fleet-carrier-status">Loading</div>
+          </div>
+          <div class="panel-body" id="fleet-carrier-content"></div>
         </section>
 
         <section class="panel route-compare-full" aria-labelledby="active-spansh-title" id="active-spansh-panel">
@@ -202,6 +235,7 @@
   <script src="/assets/travel.js" defer></script>
   <script src="/assets/active-route.js" defer></script>
   <script src="/assets/route-compare.js" defer></script>
+  <script src="/assets/fleet-carrier.js" defer></script>
   <script src="/assets/hub-status.js" defer></script>
   <script src="/assets/activity-dock.js" defer></script>
 </body>

@@ -48,6 +48,7 @@ from edcr.config import TIME_MODEL_SOURCES, ConfigError, save_time_model
 from edcr.eddn.routes import TimeModel
 from edcr.trip_time_fit import FitShip, TripTimeModels, model_from_payload, parse_fit_ship
 from edcr.haul_history import load_runs, parse_window, summarize
+from edcr.fleet_carrier import read_carrier_positions
 from edcr.journal_trade_ledger import journal_trade_ledger
 from edcr.market_compare import PricedMarket, compare_markets, pick_prices
 from edcr.market_db import StoredPrices, read_stored_prices
@@ -59,6 +60,7 @@ from edcr.hub.relay import NODE_ACTIONS, NODE_READS, NodeOffline, node_state, re
 from edcr.hub.protocol import (
     PEER_LINK_PATH,
     REQUEST_CARRIER_NAMES,
+    REQUEST_FLEET_CARRIERS,
     REQUEST_CHEAPEST_MARKETS,
     REQUEST_NEAREST_SERVICES,
     REQUEST_MARKET_PRICES,
@@ -276,6 +278,8 @@ def build_observer_server_app(
     recent_markets_file: Path | None = None,
     eddn_status: Callable[[], dict[str, Any]] | None = None,
     market_database_file: Path | None = None,
+    # Hub and standalone: every node's journal events (`edcr.journal_store`); None on a peer.
+    journal_events_file: Path | None = None,
     # The trip time model: configured, or fitted per ship from the journal store. None keeps the defaults.
     time_models: TripTimeModels | None = None,
     # Where `POST /api/time-model` saves the trip time settings; None cannot save them.
@@ -500,6 +504,7 @@ def build_observer_server_app(
             "nav.js": "text/javascript; charset=utf-8",
             "route-compare.js": "text/javascript; charset=utf-8",
             "active-route.js": "text/javascript; charset=utf-8",
+            "fleet-carrier.js": "text/javascript; charset=utf-8",
             "speech.js": "text/javascript; charset=utf-8",
             "hub-status.js": "text/javascript; charset=utf-8",
             "hub-voice.js": "text/javascript; charset=utf-8",
@@ -1023,6 +1028,30 @@ def build_observer_server_app(
             return await ask_hub(REQUEST_CARRIER_NAMES, body)
         return link_reply_response(await asyncio.to_thread(answer_carrier_names, body))
 
+    def answer_fleet_carriers(body: Any) -> LinkReply:
+        """Where our fleet carriers are, from every node's journal events; a peer's requests land here too."""
+        if journal_events_file is None or not journal_events_file.exists():
+            return LinkReply(200, {"carriers": []})
+        try:
+            db = sqlite3.connect(f"file:{journal_events_file}?mode=ro", uri=True)
+        except sqlite3.Error as exc:
+            return LinkReply(503, {"detail": f"Cannot read the journal events: {exc}"})
+        try:
+            return LinkReply(200, {"carriers": [asdict(position) for position in read_carrier_positions(db)]})
+        except sqlite3.Error as exc:
+            return LinkReply(503, {"detail": f"Cannot read the journal events: {exc}"})
+        finally:
+            db.close()
+
+    async def fleet_carriers_endpoint(request: Request) -> JSONResponse:
+        """{"carriers": [...]}: the hub answers from its own store whichever node a page picked."""
+        auth_failure = require_http_auth(request)
+        if auth_failure is not None:
+            return auth_failure
+        if peer_link is not None:
+            return await ask_hub(REQUEST_FLEET_CARRIERS, {})
+        return link_reply_response(await asyncio.to_thread(answer_fleet_carriers, {}))
+
     def answer_measured(body: Any) -> LinkReply:
         """A peer's Best deal measured profit per hour, from the central history."""
         stations = body.get("stations") if isinstance(body, dict) else None
@@ -1417,6 +1446,7 @@ def build_observer_server_app(
         REQUEST_HAUL_STATS: answer_haul_stats,
         REQUEST_MEASURED: answer_measured,
         REQUEST_CARRIER_NAMES: answer_carrier_names,
+        REQUEST_FLEET_CARRIERS: answer_fleet_carriers,
         REQUEST_MARKET_PRICES: answer_market_prices,
     }
 
@@ -1895,6 +1925,7 @@ def build_observer_server_app(
             Route("/api/haul-trips", haul_trips, methods=["POST"]),
             Route("/api/eddn-status", eddn_status_endpoint),
             Route("/api/carrier-names", carrier_names_endpoint),
+            Route("/api/fleet-carriers", fleet_carriers_endpoint),
             Route("/api/eddn-routes", eddn_routes_endpoint),
             Route("/api/cheapest-markets", cheapest_markets_endpoint),
             Route("/api/nearest-services", nearest_services_endpoint),

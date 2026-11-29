@@ -38,7 +38,7 @@ from edcr.hub.protocol import (
     REQUEST_EDDN_STATUS, HubUnreachable, LinkClosed, LinkReply, decode_update, encode_update,
 )
 from edcr.inara.trade_routes import TradeRoute, TradeRouteSearchResult
-from edcr.journal_store import JournalStore
+from edcr.journal_store import JournalLine, JournalStore
 from edcr.journal_sync import JournalBatch, SyncPosition, read_batches
 from edcr.trip_time_fit import TripTimeModels
 from edcr.recent_markets import MarketSnapshot, save_recent_markets, snapshot_entry, snapshot_from_market_json
@@ -776,6 +776,35 @@ class LinkedServerTests(unittest.TestCase):
         self.assertEqual((on_peer.json()["names"], on_peer.json()["hub"]), ({"Q8N-BVT": "GONDAMON"}, "Home"))
         self.assertEqual(down.status_code, 502)
         self.assertEqual(self.hub_app.state.link_handlers["carrier_names"]({"callsigns": "Q8N-BVT"}).status, 400)
+
+    def test_fleet_carriers_come_from_the_hubs_journal_events(self) -> None:
+        with TemporaryDirectory() as tmp:
+            events = Path(tmp) / "journal.sqlite3"
+            journal = JournalStore.open(events)
+            journal.add("forge", "Journal.1.log", [
+                JournalLine(1, json.dumps({"timestamp": "2026-11-28T19:40:11Z", "event": "CarrierStats",
+                                           "CarrierID": 7, "Callsign": "N1L-LHM", "DockingAccess": "all"})),
+                JournalLine(2, json.dumps({"timestamp": "2026-11-28T19:56:11Z", "event": "CarrierLocation",
+                                           "CarrierID": 7, "StarSystem": "Col 285 Sector AR-M d7-70",
+                                           "SystemAddress": 2415625505155, "BodyID": 0})),
+            ])
+            journal.close()
+            hub_app = server(journal_events_file=events, hub_side=self.r.hub_side())
+            self.r.handlers.update(hub_app.state.link_handlers)
+            self.r.attach()
+            params = {"access_token": TOKEN}
+            with TestClient(hub_app) as hub, TestClient(self.peer_app()) as peer:
+                on_hub = hub.get("/api/fleet-carriers", params=params).json()
+                on_peer = peer.get("/api/fleet-carriers", params=params).json()
+            missing = server(journal_events_file=Path(tmp) / "none.sqlite3")
+            with TestClient(missing) as alone:
+                empty = alone.get("/api/fleet-carriers", params=params).json()
+
+        [carrier] = on_hub["carriers"]
+        self.assertEqual((carrier["callsign"], carrier["system"], carrier["docking_access"]),
+                         ("N1L-LHM", "Col 285 Sector AR-M d7-70", "all"))
+        self.assertEqual((on_peer["carriers"], on_peer["hub"]), (on_hub["carriers"], "Home"))
+        self.assertEqual(empty, {"carriers": []})
 
     def test_history_and_measured_profit_come_from_the_hubs_central_history(self) -> None:
         write_runs(self.r.own_runs, [haul_run("2026-11-10T09:00:00Z", ship_id=7, profit=1_000_000)])
