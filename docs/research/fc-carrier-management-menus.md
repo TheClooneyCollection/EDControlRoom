@@ -1,6 +1,8 @@
 # Fleet carrier management menu probe
 
-Status: recorder implemented; live observations TODO. No GuiFocus value or menu order is assumed here.
+Status: recorder implemented; remote path walked once (journal events only); GuiFocus values and key counts TODO; docked path not yet walked. No GuiFocus value or menu order is assumed here.
+
+The probe reads local files (`Status.json` and the journal directory), so it must run on the machine that runs the game. A run on the wrong machine records only notes. The first remote run was on the hub Mac while the game ran on a peer, so it has no GuiFocus or event records; the events below come from the hub's `journal_event` store.
 
 ## Run
 
@@ -34,9 +36,10 @@ Type a note in the terminal and press Enter, for example `docked: pressed UI_Dow
 | Docked | Navigation | TODO | TODO | TODO |
 | Docked | Carrier galaxy map / destination confirmation | TODO | TODO | TODO |
 | Docked | Cancel jump / confirmation | TODO | TODO | TODO |
-| Remote | Right panel / Carrier tab | TODO | TODO | TODO |
-| Remote | Carrier Management / Navigation | TODO | TODO | TODO |
-| Remote | Carrier galaxy map / destination confirmation | TODO | TODO | TODO |
-| Remote | Cancel jump / confirmation | TODO | TODO | TODO |
+| Remote | Right panel (opens on Home, then Squadrons by default) | TODO | TODO | none; no event at open |
+| Remote | Carrier Management, Summary (default) | TODO | TODO | `Music FleetCarrier_Managment`, then `CarrierStats` about 3 s later |
+| Remote | Navigation, then galaxy map | TODO | TODO | `Music Starport` then `Music GalaxyMap` about 1 s apart |
+| Remote | Set destination (confirm) | TODO | TODO | `CarrierJumpRequest` (target, `DepartureTime`), `Music Starport`, `Music FleetCarrier_Managment`, `CarrierStats` 3 s later |
+| Remote | Cancel jump | TODO | TODO | `Music Starport`, `Music GalaxyMap`, then `CarrierJumpCancelled`, `Music Starport`, `Music FleetCarrier_Managment`, `CarrierStats` 3 s later |
 
-Log timestamps/excerpts: TODO. Game/platform and access prerequisites: TODO. Reliable screen guards, ambiguous focus values, dropped presses and remaining unknowns: TODO. This evidence is input to a later automation mission; this probe does not automate menu navigation.
+Remote run, 2026-11-29 (UTC, game journal times; the probe notes are stamped when typed): note 4 "opened on Summary" 21:16:28 follows `CarrierStats` 21:16:20; note 5 "nav" 21:16:36 sits before `GalaxyMap` 21:16:44; note 6 "set new jump target" 21:17:10 lags `CarrierJumpRequest` 21:17:04 by 6 s; note 7 "cancelled jump" 21:17:32 lags `CarrierJumpCancelled` 21:17:26 by 6 s. Notes lag the action by a few seconds, so use event times, not note times. Music tracks work as screen proxies: `FleetCarrier_Managment` = carrier management open, `GalaxyMap` = galaxy map open, `Starport` = back on the base screen. `CarrierStats` fires on opening the screen and again after each request or cancel. The first two notes (right panel, moving onto Carrier Management) have no events. Game/platform: Elite Dangerous on the Windows peer, docked at a station, carrier managed remotely; access prerequisites TODO. Game/platform and access prerequisites: TODO. Reliable screen guards, ambiguous focus values, dropped presses and remaining unknowns: TODO. This evidence is input to a later automation mission; this probe does not automate menu navigation.
