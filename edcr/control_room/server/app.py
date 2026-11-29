@@ -48,6 +48,7 @@ from edcr.config import TIME_MODEL_SOURCES, ConfigError, save_time_model
 from edcr.eddn.routes import TimeModel
 from edcr.trip_time_fit import FitShip, TripTimeModels, model_from_payload, parse_fit_ship
 from edcr.haul_history import load_runs, parse_window, summarize
+from edcr import fleet_carrier
 from edcr.fleet_carrier import read_carrier_positions
 from edcr.journal_trade_ledger import journal_trade_ledger
 from edcr.market_compare import PricedMarket, compare_markets, pick_prices
@@ -62,6 +63,7 @@ from edcr.hub.protocol import (
     PEER_LINK_PATH,
     REQUEST_CARRIER_NAMES,
     REQUEST_FLEET_CARRIERS,
+    REQUEST_CARRIER_TARGETS,
     REQUEST_CHEAPEST_MARKETS,
     REQUEST_NEAREST_SERVICES,
     REQUEST_MARKET_PRICES,
@@ -141,6 +143,7 @@ CHEAPEST_WEB_URL_PATH = "/cheapest"
 SERVICES_WEB_URL_PATH = "/services"
 ROUTES_WEB_URL_PATH = "/routes"
 TRAVEL_WEB_URL_PATH = "/travel"
+FC_MANAGEMENT_WEB_URL_PATH = "/fleet-carrier"
 CONFIG_WEB_URL_PATH = "/config"
 HAUL_WEB_ASSET_URL_PATH = "/assets/{asset_name:str}"
 _MESSAGE_SCHEMA_PATH = (
@@ -157,6 +160,7 @@ _CHEAPEST_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "cheapest.htm
 _MARKETS_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "markets.html"
 _ROUTES_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "routes.html"
 _TRAVEL_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "travel.html"
+_FC_MANAGEMENT_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "fc-management.html"
 _CONFIG_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "config.html"
 _HAUL_WEB_ASSET_DIR = Path(__file__).resolve().parents[3] / "web"
 CONTROL_ROOM_MESSAGE_SCHEMA = json.loads(_MESSAGE_SCHEMA_PATH.read_text(encoding="utf-8"))
@@ -491,6 +495,21 @@ def build_observer_server_app(
             headers={"Cache-Control": "no-store"},
         )
 
+    async def fc_management_web(request):
+        data = data_provider()
+        return HTMLResponse(
+            _render_web_html(
+                _FC_MANAGEMENT_WEB_PATH,
+                web_config=_haul_web_config(
+                    data,
+                    auth=auth,
+                    request=request,
+                    web_default_access_token=web_default_access_token,
+                ),
+            ),
+            headers={"Cache-Control": "no-store"},
+        )
+
     async def haul_web_asset(request):
         asset_name = request.path_params["asset_name"]
         allowed_assets = {
@@ -508,6 +527,7 @@ def build_observer_server_app(
             "route-compare.js": "text/javascript; charset=utf-8",
             "active-route.js": "text/javascript; charset=utf-8",
             "fleet-carrier.js": "text/javascript; charset=utf-8",
+            "fc-management.js": "text/javascript; charset=utf-8",
             "speech.js": "text/javascript; charset=utf-8",
             "hub-status.js": "text/javascript; charset=utf-8",
             "hub-voice.js": "text/javascript; charset=utf-8",
@@ -1055,6 +1075,59 @@ def build_observer_server_app(
             return await ask_hub(REQUEST_FLEET_CARRIERS, {})
         return link_reply_response(await asyncio.to_thread(answer_fleet_carriers, {}))
 
+    def answer_carrier_targets(body: Any) -> LinkReply:
+        """The hub computes jump targets from its stores, independent of the viewed node."""
+        targets = body.get("targets") if isinstance(body, dict) else None
+        labels = ("current", "haul_from", "haul_to")
+        if not isinstance(targets, list) or len(targets) > len(labels) or not all(
+            isinstance(target, dict) and target.get("label") in labels
+            and isinstance(target.get("system"), str) and target["system"].strip()
+            for target in targets
+        ):
+            return LinkReply(400, {"detail": "body must contain targets with label and nonempty system"})
+        if journal_events_file is None or not journal_events_file.exists():
+            return LinkReply(200, {"carriers": []})
+        journal_db = None
+        market_db = None
+        try:
+            journal_db = sqlite3.connect(f"file:{journal_events_file}?mode=ro", uri=True)
+            carriers = read_carrier_positions(journal_db)
+            if market_database_file is not None and market_database_file.exists():
+                market_db = sqlite3.connect(f"file:{market_database_file}?mode=ro", uri=True)
+            names = [carrier.system for carrier in carriers if carrier.system]
+            names.extend(target["system"] for target in targets)
+            coords = {name.casefold(): value for name, value in
+                      fleet_carrier.read_system_coords(journal_db, market_db, names).items()}
+            return LinkReply(200, {"carriers": [
+                {"carrier_id": carrier.carrier_id, "targets": [
+                    asdict(fleet_carrier.jump_target(
+                        target["label"], target["system"], carrier=carrier,
+                        carrier_coords=coords.get((carrier.system or "").casefold()),
+                        target_coords=coords.get(target["system"].casefold()),
+                    )) for target in targets
+                ]} for carrier in carriers
+            ]})
+        except sqlite3.Error as exc:
+            return LinkReply(503, {"detail": f"Cannot read carrier target data: {exc}"})
+        finally:
+            if market_db is not None:
+                market_db.close()
+            if journal_db is not None:
+                journal_db.close()
+
+    async def carrier_targets_endpoint(request: Request) -> JSONResponse:
+        auth_failure = require_http_auth(request)
+        if auth_failure is not None:
+            return auth_failure
+        body = {"targets": [
+            {"label": label, "system": system}
+            for label in ("current", "haul_from", "haul_to")
+            if (system := request.query_params.get(label, "").strip())
+        ]}
+        if peer_link is not None:
+            return await ask_hub(REQUEST_CARRIER_TARGETS, body)
+        return link_reply_response(await asyncio.to_thread(answer_carrier_targets, body))
+
     def answer_measured(body: Any) -> LinkReply:
         """A peer's Best deal measured profit per hour, from the central history."""
         stations = body.get("stations") if isinstance(body, dict) else None
@@ -1464,6 +1537,7 @@ def build_observer_server_app(
         REQUEST_MEASURED: answer_measured,
         REQUEST_CARRIER_NAMES: answer_carrier_names,
         REQUEST_FLEET_CARRIERS: answer_fleet_carriers,
+        REQUEST_CARRIER_TARGETS: answer_carrier_targets,
         REQUEST_MARKET_PRICES: answer_market_prices,
     }
 
@@ -1932,6 +2006,7 @@ def build_observer_server_app(
             Route(SERVICES_WEB_URL_PATH, services_web),
             Route(ROUTES_WEB_URL_PATH, routes_web),
             Route(TRAVEL_WEB_URL_PATH, travel_web),
+            Route(FC_MANAGEMENT_WEB_URL_PATH, fc_management_web),
             Route(CONFIG_WEB_URL_PATH, config_web),
             Route("/api/route-compare", node_read_endpoint("/api/route-compare")),
             Route("/api/route-compare/config", node_read_endpoint("/api/route-compare/config")),
@@ -1943,6 +2018,7 @@ def build_observer_server_app(
             Route("/api/eddn-status", eddn_status_endpoint),
             Route("/api/carrier-names", carrier_names_endpoint),
             Route("/api/fleet-carriers", fleet_carriers_endpoint),
+            Route("/api/fleet-carrier-targets", carrier_targets_endpoint),
             Route("/api/eddn-routes", eddn_routes_endpoint),
             Route("/api/cheapest-markets", cheapest_markets_endpoint),
             Route("/api/nearest-services", nearest_services_endpoint),
