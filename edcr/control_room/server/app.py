@@ -58,6 +58,7 @@ from edcr.fleet_carrier import read_carrier_positions
 from edcr.journal_trade_ledger import journal_trade_ledger
 from edcr.market_compare import PricedMarket, compare_markets, pick_prices
 from edcr.market_db import StoredPrices, read_stored_prices
+from edcr.market_snapshot_refresh import _Stopped
 from edcr.hub.history import ALL, filter_runs, history_options, parse_node_filter, parse_ship_filter
 from edcr.hub.nodes import HubLinkSession, HubSide, RequestHandler
 from edcr.hub.peer import PeerLink, hub_unreachable_detail, with_hub_source
@@ -1267,6 +1268,9 @@ def build_observer_server_app(
                     if isinstance(exc, (NewerSchema, BadSnapshot)):
                         return JSONResponse({"detail": str(exc)}, status_code=409 if isinstance(exc, NewerSchema) else 400)
                     raise
+                except _Stopped:
+                    return JSONResponse({"detail": "Cannot import market database: Market store is shutting down"},
+                                        status_code=500)
                 except (OSError, RuntimeError, sqlite3.Error) as exc:
                     return JSONResponse({"detail": f"Cannot import market database: {exc}"}, status_code=500)
 

@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+import sqlite3
 import tempfile
+import threading
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -13,6 +15,7 @@ from edcr.control_room.server.app import build_observer_server_app
 from edcr.control_room.server.auth import SharedAccessTokenAuth
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.eddn.store import SnapshotImport
+from edcr.market_snapshot_refresh import SnapshotRefresh
 from tests.fixtures.eddn import unexpected_eddn_start
 from tests.shared_loop import TestClient
 
@@ -162,3 +165,36 @@ class DatabaseEndpointsTests(unittest.TestCase):
                 response = client.get("/api/eddn-export", headers=AUTH)
                 self.assertEqual(response.status_code, 500)
                 self.assertIn("export unavailable", response.json()["detail"])
+
+
+    def test_shutdown_with_and_without_snapshot_refresh_returns_same_json(self):
+        stop = threading.Event()
+        stop.set()
+        refresh = SnapshotRefresh(
+            SimpleNamespace(import_database=lambda *args, **kwargs: self.fail("closed store accessed")),
+            stop, {}, lambda: False)
+        paths = []
+        def stopped_refresh(path):
+            paths.append(path)
+            return refresh.import_database(path, min_updated_at=0)
+        def stopped_store(path):
+            paths.append(path)
+            raise RuntimeError("Market store is shutting down")
+        for ingest in (stopped_refresh, stopped_store):
+            with self.subTest(importer=ingest.__name__), TestClient(server(import_market_db=ingest)) as client:
+                response = client.post("/api/eddn-import", content=b"fixture", headers=AUTH)
+                self.assertEqual(response.status_code, 500)
+                self.assertEqual(response.json(), {"detail": "Cannot import market database: Market store is shutting down"})
+                self.assertFalse(paths[-1].parent.exists())
+
+    def test_live_database_failure_returns_server_error_and_allows_retry(self):
+        paths = []
+        def ingest(path):
+            paths.append(path)
+            raise sqlite3.DatabaseError("live database unavailable")
+        with TestClient(server(import_market_db=ingest)) as client:
+            for _ in range(2):
+                response = client.post("/api/eddn-import", content=b"fixture", headers=AUTH)
+                self.assertEqual(response.status_code, 500)
+                self.assertEqual(response.json(), {"detail": "Cannot import market database: live database unavailable"})
+                self.assertFalse(paths[-1].parent.exists())
