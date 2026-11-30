@@ -11,6 +11,7 @@ import unittest
 
 from edcr.eddn.messages import CarrierSighting, CommodityPrice, MarketSnapshot
 from edcr.eddn.store import EddnStore, SCHEMA_VERSION
+import edcr.market_snapshot as snapshot_module
 from edcr.market_snapshot import BadSnapshot, NewerSchema, import_file, write_export_file, write_snapshot
 from tools.market_snapshot import main
 from tests.test_eddn import memory_store
@@ -164,23 +165,25 @@ class MarketSnapshotTests(unittest.TestCase):
             database.write_bytes(self.empty_database)
             with closing(sqlite3.connect(database)) as db:
                 db.execute("INSERT INTO station_services_seen VALUES (1, 100)")
-                db.execute("INSERT INTO station_service (market_id, service) VALUES (1, 'repair')")
+                db.execute("INSERT INTO station_service (market_id, service) VALUES (1, 'service-marker-not-for-export')")
                 db.commit()
             for include in (True, False):
                 with self.subTest(include=include):
                     artifact = write_export_file(database, root / str(include), now=lambda: NOW,
                                                  include_services=include)
                     restored = root / "restored.sqlite3"
-                    restored.write_bytes(gzip.decompress(artifact.read_bytes()))
+                    raw = gzip.decompress(artifact.read_bytes())
+                    self.assertEqual(b'service-marker-not-for-export' in raw, include)
+                    restored.write_bytes(raw)
                     with closing(sqlite3.connect(restored)) as db:
                         tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
                         self.assertEqual('station_services_seen' in tables, include)
                         self.assertEqual('station_service' in tables, include)
                         self.assertIn('market', tables)
                         if include:
-                            self.assertEqual(db.execute('SELECT service FROM station_service').fetchall(), [('repair',)])
+                            self.assertEqual(db.execute('SELECT service FROM station_service').fetchall(), [('service-marker-not-for-export',)])
             with closing(sqlite3.connect(database)) as db:
-                self.assertEqual(db.execute('SELECT service FROM station_service').fetchall(), [('repair',)])
+                self.assertEqual(db.execute('SELECT service FROM station_service').fetchall(), [('service-marker-not-for-export',)])
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                 self.assertEqual(main(['write', str(database), str(root / 'cli'), '--no-services']), 0)
             manifest = json.loads((root / 'cli' / 'manifest.json').read_text())
@@ -270,21 +273,70 @@ class MarketSnapshotTests(unittest.TestCase):
             with self.assertRaisesRegex(BadSnapshot, 'integrity check'):
                 import_file(artifact, target, backup=unexpected_backup, now=lambda: 1000, max_age_s=100)
 
-    def test_invalid_market_shape_rolls_back_the_merge_and_keeps_backup(self) -> None:
+    def test_invalid_tables_and_columns_are_rejected_before_backup(self) -> None:
+        changes = [
+            'DROP TABLE price',
+            'ALTER TABLE market RENAME COLUMN updated_at TO wrong_name',
+            'ALTER TABLE carrier_seen ADD COLUMN extra TEXT',
+            'DROP TABLE station_service',
+            'DROP TABLE station_services_seen',
+            'ALTER TABLE station_service RENAME COLUMN service TO wrong_name',
+            'DROP TABLE system; CREATE VIEW system AS SELECT 1 AS address',
+        ]
         with TemporaryDirectory() as tmp, closing(memory_store()) as target:
             root = Path(tmp)
-            database = root / 'broken.sqlite3'
-            database.write_bytes(self.empty_database)
-            with closing(sqlite3.connect(database)) as db:
-                db.execute('DROP TABLE price')
-            artifact = root / 'broken.gz'
-            artifact.write_bytes(gzip.compress(database.read_bytes()))
-            target.save([MarketSnapshot(1, 'Sol', 'Station', False, 990, (), '')])
+            backup_path = root / 'backup.sqlite3'
+            backup_path.write_bytes(b'previous backup')
+            def unexpected_backup():
+                self.fail('Invalid tables must not replace the previous backup')
+            for change in changes:
+                with self.subTest(change=change):
+                    database = root / 'broken.sqlite3'
+                    database.write_bytes(self.empty_database)
+                    with closing(sqlite3.connect(database)) as db:
+                        db.executescript(change)
+                    artifact = root / 'broken.gz'
+                    artifact.write_bytes(gzip.compress(database.read_bytes()))
+                    with self.assertRaises(BadSnapshot):
+                        import_file(artifact, target, backup=unexpected_backup, now=lambda: 1000, max_age_s=100)
+                    self.assertEqual(backup_path.read_bytes(), b'previous backup')
+
+    def test_live_store_errors_propagate_unchanged_after_backup(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            artifact = root / 'upload.gz'
+            artifact.write_bytes(gzip.compress(self.empty_database))
             backup_path = root / 'backup.sqlite3'
             def backup():
-                backup_path.write_bytes(target._db.serialize())
+                backup_path.write_bytes(b'backup')
                 return backup_path
-            with self.assertRaises(BadSnapshot):
-                import_file(artifact, target, backup=backup, now=lambda: 1000, max_age_s=100)
-            self.assertEqual(target._db.execute('SELECT market_id FROM market').fetchall(), [(1,)])
-            self.assertTrue(backup_path.is_file())
+            for message in ('database is locked', 'database or disk is full'):
+                with self.subTest(message=message):
+                    failure = sqlite3.OperationalError(message)
+                    paths = []
+                    class UnavailableStore:
+                        def import_database(self, path, *, min_updated_at):
+                            paths.append(path)
+                            raise failure
+                    with self.assertRaises(sqlite3.OperationalError) as caught:
+                        import_file(artifact, UnavailableStore(), backup=backup, now=lambda: 1000, max_age_s=100)
+                    self.assertIs(caught.exception, failure)
+                    self.assertEqual(backup_path.read_bytes(), b'backup')
+                    self.assertFalse(paths[0].exists())
+
+    def test_uncompressed_size_limit_accepts_boundary_and_rejects_one_byte_over(self) -> None:
+        previous_limit = snapshot_module.MAX_UNCOMPRESSED_BYTES
+        self.addCleanup(setattr, snapshot_module, 'MAX_UNCOMPRESSED_BYTES', previous_limit)
+        self.assertEqual(previous_limit, 4 * 1024 ** 3)
+        with TemporaryDirectory() as tmp, closing(memory_store()) as target:
+            root = Path(tmp)
+            artifact = root / 'upload.gz'
+            artifact.write_bytes(gzip.compress(self.empty_database))
+            snapshot_module.MAX_UNCOMPRESSED_BYTES = len(self.empty_database)
+            result = import_file(artifact, target, backup=lambda: root / 'backup', now=lambda: 1000, max_age_s=100)
+            self.assertEqual(result.counts.markets, 0)
+            snapshot_module.MAX_UNCOMPRESSED_BYTES -= 1
+            def unexpected_backup():
+                self.fail('Oversized uploads must not back up the store')
+            with self.assertRaisesRegex(BadSnapshot, 'uncompressed limit'):
+                import_file(artifact, target, backup=unexpected_backup, now=lambda: 1000, max_age_s=100)

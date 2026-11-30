@@ -24,6 +24,9 @@ from typing import ContextManager, Protocol, TypedDict, cast
 from edcr.eddn.store import SCHEMA_VERSION, SnapshotImport, migrate_file
 
 
+MAX_UNCOMPRESSED_BYTES = 4 * 1024 ** 3
+
+
 class Manifest(TypedDict):
     file: str
     created_at: str
@@ -60,6 +63,7 @@ def write_snapshot(db_path: Path, out_dir: Path, *, now: Callable[[], datetime],
             if not include_services:
                 snapshot.execute("DROP TABLE IF EXISTS station_service")
                 snapshot.execute("DROP TABLE IF EXISTS station_services_seen")
+                snapshot.execute("VACUUM")
             markets, newest = snapshot.execute("SELECT COUNT(*), MAX(updated_at) FROM market").fetchone()
             prices = snapshot.execute("SELECT COUNT(*) FROM price").fetchone()[0]
         compressed = Path(tmp) / filename
@@ -195,6 +199,37 @@ class BadSnapshot(ValueError):
     """The uploaded file is not a supported, intact market snapshot."""
 
 
+# import_database uses SELECT * for these tables, so column order is part of
+# the snapshot format. Keep this contract aligned with the store migration ladder.
+_IMPORT_COLUMNS = {
+    "system": ("address", "name", "x", "y", "z", "updated_at"),
+    "station": ("market_id", "system_address", "system_name", "name", "type", "dist_ls", "max_pad", "updated_at"),
+    "market": ("market_id", "system_name", "station_name", "is_carrier", "updated_at"),
+    "price": ("market_id", "commodity", "buy", "sell", "supply", "demand"),
+    "carrier_access": ("market_id", "access", "updated_at"),
+    "carrier_name": ("callsign", "name", "updated_at"),
+    "carrier_seen": ("callsign", "system_address", "seen_at"),
+    "carrier_scan": ("system_address", "scanned_at"),
+}
+_SERVICE_COLUMNS = {
+    "station_services_seen": ("market_id", "updated_at"),
+    "station_service": ("service", "market_id"),
+}
+
+
+def _validate_import_tables(db: sqlite3.Connection) -> None:
+    tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    expected = dict(_IMPORT_COLUMNS)
+    if tables.intersection(_SERVICE_COLUMNS):
+        expected.update(_SERVICE_COLUMNS)
+    for table, columns in expected.items():
+        if table not in tables:
+            raise BadSnapshot(f"Snapshot is missing table {table}")
+        info = db.execute(f'PRAGMA table_xinfo("{table}")').fetchall()
+        if tuple(row[1] for row in info) != columns or any(row[6] for row in info):
+            raise BadSnapshot(f"Invalid snapshot columns in {table}")
+
+
 def import_file(gz_path: Path, store: SnapshotStore, *, backup: Callable[[], Path],
                 now: Callable[[], float], max_age_s: float) -> FileImport:
     """Validate a disposable copy, back up the live store, then merge newest wins."""
@@ -204,7 +239,12 @@ def import_file(gz_path: Path, store: SnapshotStore, *, backup: Callable[[], Pat
         path = Path(tmp) / "markets.sqlite3"
         try:
             with gzip.open(gz_path, "rb") as source, path.open("wb") as output:
-                shutil.copyfileobj(source, output, length=1024 * 1024)
+                size = 0
+                while chunk := source.read(min(1024 * 1024, MAX_UNCOMPRESSED_BYTES - size + 1)):
+                    size += len(chunk)
+                    if size > MAX_UNCOMPRESSED_BYTES:
+                        raise BadSnapshot(f"Snapshot exceeds the {MAX_UNCOMPRESSED_BYTES}-byte uncompressed limit")
+                    output.write(chunk)
         except (gzip.BadGzipFile, EOFError, zlib.error) as error:
             raise BadSnapshot("Invalid or incomplete gzip snapshot") from error
         try:
@@ -222,16 +262,14 @@ def import_file(gz_path: Path, store: SnapshotStore, *, backup: Callable[[], Pat
                 except ValueError as error:
                     raise BadSnapshot(str(error)) from error
             with closing(sqlite3.connect(path)) as db:
+                _validate_import_tables(db)
                 skipped_old = db.execute(
                     "SELECT COUNT(*) FROM market WHERE updated_at < ?", (min_updated_at,),
                 ).fetchone()[0]
         except sqlite3.DatabaseError as error:
             raise BadSnapshot("Invalid SQLite market snapshot") from error
         backup_path = backup()
-        try:
-            counts = store.import_database(path, min_updated_at=min_updated_at)
-        except sqlite3.DatabaseError as error:
-            raise BadSnapshot("Invalid SQLite market snapshot") from error
+        counts = store.import_database(path, min_updated_at=min_updated_at)
     return FileImport(counts, schema, backup_path, now() - started, skipped_old)
 
 
