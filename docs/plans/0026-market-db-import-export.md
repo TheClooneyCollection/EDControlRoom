@@ -2,7 +2,7 @@
 
 ## Status
 
-Decisions from the user 2026-11-30 (via main, user AFK); points marked *defaulted, confirm* still need the user's nod. Not built. Mission M16.
+Decisions from the user 2026-11-30 (via main, user AFK); points marked *defaulted, confirm* still need the user's nod. Built 2026-11-30 (M16). `FileImport` also carries `skipped_old`.
 
 ## Why
 
