@@ -308,14 +308,14 @@ class RelayTests(unittest.TestCase):
             unauthorized = hub.get("/api/eddn-routes", params={"node": "peer-node"})
         self.assertEqual(response.status_code, 200, response.text)
         query = response.json()["query"]
-        self.assertEqual((query["system"], query["capacity"], query["laden_jump_range_ly"]), ("Achenar", 720, 22))
+        self.assertEqual((query["system"], query["capacity"], query["laden_jump_range_ly"]), ("Achenar", 720, 31.5))
         self.assertEqual((query["filters"]["min_supply"], query["filters"]["min_pad"]), (123, "M"))
         self.assertEqual(response.json()["time_model"]["ship_id"], 8)
         query = overridden.json()["query"]
         self.assertEqual((query["system"], query["capacity"], query["filters"]["min_pad"]), ("Sol", 12, "S"))
         self.assertEqual(unauthorized.status_code, 401)
 
-    def test_haul_opts_into_peer_ship_range_without_changing_routes_defaults(self) -> None:
+    def test_routes_and_haul_use_viewed_ship_range_with_explicit_override_and_config_fallback(self) -> None:
         self.r.attach()
         self.background = lambda work: self.fail("Hub must answer from published peer state")
         defaults = {"max_route_distance_ly": "22"}
@@ -325,10 +325,27 @@ class RelayTests(unittest.TestCase):
             haul = hub.get("/api/eddn-routes", params={**params, "ship_range": "1"})
             explicit = hub.get("/api/eddn-routes", params={**params, "ship_range": "1", "laden_jump_range_ly": "40"})
             self.r.registry.set_state("peer-node", {"ship": {"cargo_capacity": 720, "id": 8}})
-            missing = hub.get("/api/eddn-routes", params={**params, "ship_range": "1"})
-        for response, expected in ((ordinary, 22), (haul, 31.5), (explicit, 40), (missing, 22)):
+            missing = hub.get("/api/eddn-routes", params={**params, "laden_jump_range_ly": " "})
+        for response, expected in ((ordinary, 31.5), (haul, 31.5), (explicit, 40), (missing, 22)):
             self.assertEqual(response.status_code, 200, response.text)
             self.assertEqual(response.json()["query"]["laden_jump_range_ly"], expected)
+        self.assertEqual(ordinary.json()["range_source"], {"source": "laden", "ship": "Lugger"})
+        self.assertEqual(explicit.json()["range_source"]["source"], "entered")
+        self.assertEqual(missing.json()["range_source"]["source"], "configured")
+
+    def test_local_routes_and_peer_page_use_their_own_ship_range(self) -> None:
+        self.r.attach()
+        params = {**PAGE, "view": "global", "max_age_hours": "any"}
+        local = server(data_provider=peer_data, market_database_file=self.database)
+        for app in (local, self.peer_app):
+            with self.subTest(app=app), TestClient(app) as client:
+                response = client.get("/api/eddn-routes", params=params)
+                override = client.get("/api/eddn-routes", params={**params, "laden_jump_range_ly": "40"})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["query"]["laden_jump_range_ly"], 31.5)
+            self.assertEqual(response.json()["range_source"], {"source": "laden", "ship": "Lugger"})
+            self.assertEqual(override.json()["query"]["laden_jump_range_ly"], 40)
+            self.assertEqual(override.json()["range_source"]["source"], "entered")
 
     def test_hub_routes_explain_missing_old_or_offline_peer_state_without_using_hub_ship(self) -> None:
         self.r.attach()

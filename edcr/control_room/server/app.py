@@ -44,7 +44,7 @@ from edcr.eddn.route_query import (
 from edcr.cheapest_markets import (
     CheapestResult, UnknownSystemError, cheapest_payload, hub_system_coordinates, merge_offers, parse_cheapest_query, query_hub_store,
 )
-from edcr.ship_types import ship_pad_size
+from edcr.ship_types import ship_pad_size, ship_type_name
 from edcr.station_services import (
     SERVICE_LABELS, parse_service_query, query_hub_services, merge_stations, services_payload,
 )
@@ -1428,9 +1428,21 @@ def build_observer_server_app(
         return LinkReply(200, {**payload, "time_model": time_models.payload(ship_id)})
 
     async def eddn_routes(query: Mapping[str, str]) -> JSONResponse:
-        params = dict(query)
-        if params.get("ship_range") == "1":
-            params = with_ship_laden_range(params, viewed_ship(params))
+        ship = viewed_ship(query)
+        params = with_ship_laden_range(query, ship)
+        source = ("entered" if (query.get("laden_jump_range_ly") or "").strip()
+                  else "laden" if (params.get("laden_jump_range_ly") or "").strip() else "configured")
+        response = await resolved_eddn_routes(params)
+        if response.status_code == 200:
+            payload = json.loads(response.body)
+            payload["range_source"] = {
+                "source": source,
+                "ship": getattr(ship, "ship_name", None) or ship_type_name(getattr(ship, "ship_type", None) or ""),
+            }
+            return JSONResponse(payload)
+        return response
+
+    async def resolved_eddn_routes(params: dict[str, str]) -> JSONResponse:
         if peer_link is not None:
             # The hub answers for this ship and this server's search settings, not its own.
             ship_inputs = await asyncio.to_thread(route_ship_inputs)

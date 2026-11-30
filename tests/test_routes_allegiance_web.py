@@ -39,8 +39,8 @@ const document = {getElementById: id => elements[id], createElement: element,
   querySelectorAll: selector => selector === '#route-allegiances input:checked' ? choices.filter(i => i.checked) : []};
 const requests = [];
 const station = {station: 'Port', system: 'Sol', allegiance: 'Federation', allegiance_source: 'system'};
-let payload = {query: {view: 'global', jumps: 4, max_route_ly: 68.8, filters: {}},
-  markets_considered: 2, markets_left_out: {}, allegiances: ['PilotsFederation'],
+let payload = {query: {view: 'global', jumps: 4, max_route_ly: 68.8, laden_jump_range_ly: 17.2, filters: {}},
+  range_source: {source: 'laden', ship: 'Panther Mk II'}, markets_considered: 2, markets_left_out: {}, allegiances: ['PilotsFederation'],
   routes: [{station_1: station, station_2: {...station, allegiance: null}, trip_s: 600}]};
 const window = {location: new URL('http://test/routes'), EDCR_WEB_CONFIG: {},
   localStorage: {getItem: () => null}, addEventListener() {}, setInterval() {}, clearInterval() {},
@@ -50,6 +50,9 @@ vm.runInNewContext(fs.readFileSync('web/routes.js', 'utf8'), {window, document, 
 (async () => {
   await new Promise(setImmediate);
   assert.equal(requests.at(-1).searchParams.get('allegiances'), '');
+  assert.equal(elements['route-laden-source'].textContent, '17.2 Ly laden, Panther Mk II');
+  assert.equal(elements['route-laden'].value, '');
+  assert.equal(requests.at(-1).searchParams.has('laden_jump_range_ly'), false);
   assert.ok(choices.some(i => i.value === 'PilotsFederation'));
   assert.match(elements['route-table'].innerHTML, /Federation \(system\)/);
   assert.match(elements['route-table'].innerHTML, /allegiance unknown/);
@@ -77,6 +80,18 @@ vm.runInNewContext(fs.readFileSync('web/routes.js', 'utf8'), {window, document, 
   assert.equal(addedLabels.at(-1), '<input type="checkbox" value="x&quot; onmouseover=&quot;y"> x&quot; onmouseover=&quot;y');
   assert.match(elements['route-table'].innerHTML, /Empire/);
   assert.doesNotMatch(elements['route-table'].innerHTML, /Empire \(system\)/);
+  elements['route-laden'].value = '40';
+  payload.query.laden_jump_range_ly = 40;
+  payload.range_source = {source: 'entered'};
+  await elements['routes-search'].handlers.click();
+  assert.equal(requests.at(-1).searchParams.get('laden_jump_range_ly'), '40');
+  assert.equal(elements['route-laden-source'].textContent, '40.0 Ly entered');
+  elements['route-laden'].value = '';
+  payload.query.laden_jump_range_ly = 22;
+  payload.range_source = {source: 'configured'};
+  await elements['routes-search'].handlers.click();
+  assert.equal(requests.at(-1).searchParams.has('laden_jump_range_ly'), false);
+  assert.equal(elements['route-laden-source'].textContent, '22.0 Ly configured');
   payload.routes = [];
   payload.markets_left_out = {allegiance: 5};
   await group.handlers.change();

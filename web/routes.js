@@ -286,6 +286,13 @@ function renderRoutes(payload) {
   renderAllegiances(payload.allegiances || []);
   const table = document.getElementById("route-table");
   const query = payload.query;
+  const rangeSource = payload.range_source;
+  if (rangeSource) {
+    const ship = rangeSource.source === "laden" && rangeSource.ship ? `, ${rangeSource.ship}` : "";
+    const label = `${query.laden_jump_range_ly.toFixed(1)} Ly ${rangeSource.source}${ship}`;
+    setText("route-laden-source", label);
+    document.getElementById("route-laden").placeholder = label;
+  }
   const reach = range.jumps ? `${query.jumps} jumps (${query.max_route_ly.toFixed(1)} Ly)` : `${query.max_route_ly} Ly`;
   const away = payload.distance_system ? ` (Ly away from ${payload.distance_system})` : "";
   const where = query.view === "near" ? `near ${query.system}${away}` : `anywhere${away}`;
@@ -394,9 +401,9 @@ function pressOnly(selector, button) {
 }
 
 applyWebConfigLabels();
-// Blank fields fall back to haul_search.toml (cargo: the ship) on the server; show those values so they are easy to override.
+// Search responses show the viewed ship range; other blank fields use these server defaults.
 [
-  ["route-laden", "maxRouteDistanceLy", "haul search"], ["route-capacity", "cargoCapacity", "ship"],
+  ["route-capacity", "cargoCapacity", "ship"],
   ["route-min-supply", "minSupply", "haul search"], ["route-station-ls", "maxStationDistanceLs", "haul search"],
   ["route-age", "maxPriceAgeHours", "haul search"]
 ].forEach(([id, key, source]) => {

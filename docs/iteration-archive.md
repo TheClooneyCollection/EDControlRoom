@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `421`
-- Latest generated iteration number: `554`
+- Generated iteration count: `422`
+- Latest generated iteration number: `555`
 
 ## Iteration 134
 
@@ -12030,3 +12030,19 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 ## Follow-ups
 
 - The migration goes live on the VPS on push; check the listener after the deploy.
+
+## Iteration 555
+
+- When: `2026-11-30 23:16`
+- Area: `routes`
+- Title: `routes-laden-range-default`
+- Source: [2026-11-30-23-16____routes____routes-laden-range-default.md](iteration-logs/2026-11-30-23-16____routes____routes-laden-range-default.md)
+
+# Routes laden range default
+
+- `/routes` now shares `/haul` and recommendations' `with_ship_laden_range` default; the range remains derived by `loadout_laden_jump_range`, with no new formula.
+- Explicit range wins. When no usable laden range has been reported, search keeps the configured fallback. Successful responses identify the source as laden, configured, or entered; the page shows the resolved value and ship beside the input without turning the default into an override.
+- Hub searches use the selected peer's published ship state, without requesting work from the peer. Standalone and peer-hosted pages use their own ship, with the hub still executing peer searches.
+- HTTP and DOM flows cover ship defaults, manual overrides, blank fallback, hub-owned peer searches, and source labels.
+- Full suite: 1466 tests passed, one skipped, 1.244 s. Timing budget (1.0262 s) remains exceeded; unchanged main also exceeds its budget (1465 tests, 1.342 s). Timing report identifies existing Node process-based web flows as the largest costs; no unrelated performance refactor included.
+- Live browser/game validation remains pending; incomplete legacy Loadout data follows the existing shared helper's configured fallback.
