@@ -40,6 +40,7 @@ class RouteMarket:
     carrier_access: str
     # A carrier's display name from its signal; "" when unknown.
     carrier_name: str
+    allegiance: str | None
     # commodity -> (buy price, supply) where the station sells to us
     exports: dict[str, tuple[int, int]] = field(default_factory=dict)
     # commodity -> (sell price, demand) where the station buys from us
@@ -55,6 +56,7 @@ class RouteFilters:
     carriers_open_only: bool = True
     max_station_distance_ls: float | None = 5000.0
     min_supply: int = 0
+    allegiances: tuple[str, ...] = ()
     max_age_s: float = 2 * 86400
 
 
@@ -155,7 +157,9 @@ def load_route_market_selection(
                st.type, st.dist_ls, st.max_pad,
                COALESCE(sa.x, sn.x), COALESCE(sa.y, sn.y), COALESCE(sa.z, sn.z),
                ca.access, cn.name,
-               sn.address, st.system_name, st.updated_at, cs.system_address, cs.seen_at, sc.scanned_at
+               sn.address, st.system_name, st.updated_at, cs.system_address, cs.seen_at, sc.scanned_at,
+               COALESCE(NULLIF(TRIM(st.allegiance), ''), NULLIF(TRIM(sa.allegiance), ''),
+                        NULLIF(TRIM(sn.allegiance), ''))
         FROM market m
         LEFT JOIN station st ON st.market_id = m.market_id
         LEFT JOIN carrier_access ca ON ca.market_id = m.market_id
@@ -169,8 +173,9 @@ def load_route_market_selection(
         (now - filters.max_age_s,),
     ).fetchall()
     markets: dict[int, RouteMarket] = {}
+    allegiances = {value.casefold() for value in filters.allegiances}
     for (market_id, station, system, is_carrier, updated_at, station_type, dist_ls, max_pad, x, y, z,
-         access, carrier_name, address, station_system, station_at, seen_address, seen_at, scanned_at) in rows:
+         access, carrier_name, address, station_system, station_at, seen_address, seen_at, scanned_at, allegiance) in rows:
         station_type = station_type or ""
         # A newer commodity message rewrites market.is_carrier from the name alone, so a
         # named carrier ("VAON") loses the flag; its station type still says FleetCarrier.
@@ -205,10 +210,14 @@ def load_route_market_selection(
         if filters.max_station_distance_ls is not None and dist_ls is not None and dist_ls > filters.max_station_distance_ls:
             left_out["station_distance"] += 1
             continue
+        if allegiances and allegiance is not None and allegiance.casefold() not in allegiances:
+            left_out["allegiance"] += 1
+            continue
         markets[market_id] = RouteMarket(
             market_id=market_id, station=station, system=system, x=x, y=y, z=z,
             station_type=station_type, dist_ls=dist_ls, is_surface=is_surface, updated_at=updated_at,
-            is_carrier=is_carrier, carrier_access=access, carrier_name=(carrier_name or "") if is_carrier else "",
+            allegiance=allegiance, is_carrier=is_carrier, carrier_access=access,
+            carrier_name=(carrier_name or "") if is_carrier else "",
         )
     for market_id, commodity, buy, sell, supply, demand in db.execute(
         "SELECT market_id, commodity, buy, sell, supply, demand FROM price"

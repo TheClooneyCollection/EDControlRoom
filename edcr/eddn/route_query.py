@@ -36,7 +36,7 @@ _ROUTE_PARAM_DEFAULT_KEYS = {
 }
 _ROUTE_PARAMS = (
     "view", "system", "jumps", "laden_jump_range_ly", "max_route_ly", "radius_ly", "capacity", "pad", "surface",
-    "carriers", "carrier_access", "max_station_distance_ls", "min_supply", "max_age_hours", "limit",
+    "carriers", "carrier_access", "allegiances", "max_station_distance_ls", "min_supply", "max_age_hours", "limit",
 )
 
 
@@ -113,6 +113,7 @@ def parse_route_query(
         capacity=int(number("capacity", cargo_capacity)),
         filters=RouteFilters(
             min_pad=pad,
+            allegiances=tuple(dict.fromkeys(item.strip() for item in value("allegiances").split(",") if item.strip())),
             include_surface=_include_surface(value("surface")),
             include_carriers=_flag(value("carriers")),
             carriers_open_only=_carriers_open_only(value("carrier_access")),
@@ -175,6 +176,9 @@ def run_route_query(
         if near and origin is None:
             raise RouteQueryError(f"{query.system} has no coordinates in the EDDN database yet.")
         markets, left_out = load_route_market_selection(db, query.filters, now=now)
+        allegiances = sorted({row[0].strip() for row in db.execute(
+            "SELECT allegiance FROM station UNION SELECT allegiance FROM system"
+        ) if row[0] and row[0].strip()}, key=str.casefold)
     finally:
         db.close()
     routes = find_routes(
@@ -192,6 +196,7 @@ def run_route_query(
         "generated_at": now,
         "markets_considered": len(markets),
         "markets_left_out": left_out,
+        "allegiances": allegiances,
         # The system each station's `ly_from_system` is measured from; None when it has no coordinates.
         "distance_system": query.system if origin is not None else None,
         "routes": [route_payload(route, display_names=display_names, now=now, origin=origin) for route in routes],
@@ -208,6 +213,7 @@ def route_payload(
             "age_s": max(0.0, now - market.updated_at),
             "is_carrier": market.is_carrier, "carrier_access": market.carrier_access,
             "carrier_name": market.carrier_name,
+            "allegiance": market.allegiance,
             "ly_from_system": None if origin is None else round(math.dist(origin, (market.x, market.y, market.z)), 2),
         }
 

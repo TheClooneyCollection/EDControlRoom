@@ -25,6 +25,15 @@
       border-color: var(--amber);
       color: var(--amber);
     }
+    .route-allegiance-filter {
+      min-width: 0;
+      margin: 0 0 12px;
+      padding: 10px;
+      border: 1px solid var(--border);
+    }
+    .route-allegiance-filter legend {
+      color: var(--text-2);
+    }
     .route-table-scroll {
       max-width: 100%;
       overflow-x: auto;
@@ -251,6 +260,17 @@
                 <span class="filter-left-out" id="route-age-left-out"></span>
               </label>
             </div>
+            <fieldset class="route-allegiance-filter">
+              <legend>Allegiance (both stations)</legend>
+              <div class="routes-tools" id="route-allegiances">
+                <label><input type="checkbox" value="Federation"> Federation</label>
+                <label><input type="checkbox" value="Empire"> Empire</label>
+                <label><input type="checkbox" value="Alliance"> Alliance</label>
+                <label><input type="checkbox" value="Independent"> Independent</label>
+              </div>
+              <p class="field-hint">None selected: any allegiance. Unknown allegiance is always kept.</p>
+              <span class="filter-left-out" id="route-allegiances-left-out"></span>
+            </fieldset>
             <div class="routes-tools">
               <label><input type="checkbox" id="route-surface"> Surface stations<span class="filter-left-out" id="route-surface-left-out"></span></label>
               <label><input type="checkbox" id="route-carriers"> Fleet carriers<span class="filter-left-out" id="route-carriers-left-out"></span></label>

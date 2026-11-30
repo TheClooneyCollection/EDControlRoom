@@ -20,7 +20,7 @@ from edcr.control_room.server.auth import SharedAccessTokenAuth
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.eddn.listener import apply_payload
 from edcr.eddn.messages import CarrierSighting
-from edcr.eddn.route_query import parse_route_query, run_route_query
+from edcr.eddn.route_query import parse_route_query, resolve_route_params, run_route_query
 from edcr.eddn.routes import RouteFilters, TimeModel, find_routes, load_route_market_selection, load_route_markets
 from edcr.eddn.store import EddnStore
 from edcr.trip_time_fit import TripTimeModels
@@ -55,6 +55,9 @@ LARGE = {"Small": 4, "Medium": 4, "Large": 2}
 @cache
 def _galaxy_database() -> bytes:
     store = memory_store()
+    for table in ("station", "system"):
+        if "allegiance" not in {row[1] for row in store._db.execute(f"PRAGMA table_info({table})")}:
+            store._db.execute(f"ALTER TABLE {table} ADD COLUMN allegiance TEXT")
     add_station(store, 1, "Galileo", "Sol", 0.0, "Ocellus", LARGE,
                 [price("gold", buy=9000, stock=5000), price("silver", sell=5200, demand=9000)])
     add_station(store, 2, "Alpha Port", "Alpha", 10.0, "Coriolis", LARGE,
@@ -263,6 +266,46 @@ class EddnRouteFinderTests(unittest.TestCase):
 
 
 class EddnRoutesApiTests(unittest.TestCase):
+    def test_allegiance_selection_checks_both_ends_keeps_unknown_and_reports_exclusions(self) -> None:
+        store = galaxy()
+        self.addCleanup(store.close)
+        store._db.execute("UPDATE system SET allegiance = 'Federation' WHERE name = 'Sol'")
+        store._db.execute("UPDATE system SET allegiance = 'Empire' WHERE name = 'Alpha'")
+        store._db.execute("UPDATE station SET allegiance = 'Alliance' WHERE market_id = 2")
+        store._db.execute("UPDATE station SET allegiance = 'Independent' WHERE market_id = 5")
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "eddn.sqlite3"
+
+            def search(selected):
+                store.commit()
+                path.write_bytes(store._db.serialize())
+                params = resolve_route_params({"allegiances": selected}, search_defaults={},
+                                              current_system="Sol", cargo_capacity=1137)
+                return run_route_query(path, parse_route_query(params, search_defaults={},
+                    current_system="", cargo_capacity=0), time_model=TimeModel(), display_names={}, now=NOW)
+
+            payload = search("")
+            route = payload["routes"][0]
+            self.assertEqual([route[end]["allegiance"] for end in ("station_1", "station_2")],
+                             ["Federation", "Alliance"])
+            self.assertEqual(payload["allegiances"], ["Alliance", "Empire", "Federation", "Independent"])
+            for selected in ("Federation", "Alliance"):
+                filtered = search(selected)
+                self.assertEqual(filtered["routes"], [])
+                self.assertEqual(filtered["markets_left_out"]["allegiance"], 2)
+            self.assertEqual(len(search(" Federation, Alliance, Federation ")["routes"]), 1)
+            self.assertEqual(len(search("federation,alliance")["routes"]), 1)
+            store._db.execute("UPDATE station SET allegiance = '' WHERE market_id = 2")
+            self.assertEqual(search("Federation,Empire")["routes"][0]["station_2"]["allegiance"], "Empire")
+            store._db.execute("UPDATE system SET allegiance = NULL WHERE name = 'Alpha'")
+            unknown = search("Federation")
+            self.assertIsNone(unknown["routes"][0]["station_2"]["allegiance"])
+            self.assertEqual(unknown["markets_left_out"]["allegiance"], 1)
+            store._db.execute("UPDATE station SET allegiance = 'PilotsFederation' WHERE market_id = 2")
+            custom = search("Federation,PilotsFederation")
+            self.assertIn("PilotsFederation", custom["allegiances"])
+            self.assertEqual(len(custom["routes"]), 1)
+
     def test_api_runs_near_search_from_the_database_file(self) -> None:
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "eddn.sqlite3"

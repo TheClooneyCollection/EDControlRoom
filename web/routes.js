@@ -192,6 +192,7 @@ function stationCell(station) {
   ].filter(Boolean).join(" · ");
   const details = [
     station.system,
+    station.allegiance || "allegiance unknown",
     station.dist_ls == null ? null : `${count(Math.round(station.dist_ls))} Ls`,
     station.is_carrier && access !== "all" ? carrierAccessLabel(access) : null
   ].filter(Boolean).join(" · ");
@@ -224,7 +225,7 @@ function timeModelLabel(timeModel) {
 
 const LEFT_OUT_FIELDS = {
   station_distance: "route-station-ls", age: "route-age", carriers: "route-carriers",
-  carrier_access: "route-carriers-open", surface: "route-surface"
+  carrier_access: "route-carriers-open", surface: "route-surface", allegiance: "route-allegiances"
 };
 const LEFT_OUT_TOOLTIP = "Each market counts only against its first failed filter; a market over both the age and distance limits counts only as age.";
 
@@ -267,7 +268,20 @@ function marketsLeftOutLabel(payload) {
     .join("; ");
 }
 
+function renderAllegiances(values) {
+  const choices = document.getElementById("route-allegiances");
+  const existing = new Set(Array.from(choices.querySelectorAll("input"), (input) => input.value));
+  values.forEach((value) => {
+    if (existing.has(value)) return;
+    const label = document.createElement("label");
+    label.innerHTML = `<input type="checkbox" value="${escapeHtml(value)}"> ${escapeHtml(value)}`;
+    choices.appendChild(label);
+    existing.add(value);
+  });
+}
+
 function renderRoutes(payload) {
+  renderAllegiances(payload.allegiances || []);
   const table = document.getElementById("route-table");
   const query = payload.query;
   const reach = range.jumps ? `${query.jumps} jumps (${query.max_route_ly.toFixed(1)} Ly)` : `${query.max_route_ly} Ly`;
@@ -324,6 +338,7 @@ async function search() {
   if (view === "global") delete params.system;
   if (range.jumps) params.jumps = range.jumps;
   if (range.ly) params.max_route_ly = range.ly;
+  params.allegiances = Array.from(document.querySelectorAll("#route-allegiances input:checked"), (input) => input.value).join(",");
   params.surface = document.getElementById("route-surface").checked ? "yes" : "no";
   params.carriers = document.getElementById("route-carriers").checked ? "yes" : "no";
   params.carrier_access = document.getElementById("route-carriers-open").checked ? "all" : "any";
@@ -433,6 +448,7 @@ document.querySelectorAll("[data-jumps], [data-range]").forEach((button) => butt
   pressOnly("[data-jumps], [data-range]", button);
   search();
 }));
+document.getElementById("route-allegiances").addEventListener("change", search);
 document.getElementById("routes-search").addEventListener("click", search);
 document.getElementById("route-table").addEventListener("click", (event) => {
   const button = event.target.closest("[data-copy-route]");
