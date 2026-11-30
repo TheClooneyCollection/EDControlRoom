@@ -57,9 +57,10 @@ def write_snapshot(db_path: Path, out_dir: Path, *, now: Callable[[], datetime],
             if version not in (0, SCHEMA_VERSION):
                 raise ValueError(f"Unsupported market schema {version}; expected {SCHEMA_VERSION}")
             source.execute("VACUUM INTO ?", (str(frozen),))
+        # Upgrade the disposable copy, never relabel an old shape or alter the live source.
+        if version == 0:
+            migrate_file(frozen)
         with closing(sqlite3.connect(frozen)) as snapshot:
-            # A store created before SCHEMA_VERSION existed is still 0; the copy always carries the version.
-            snapshot.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
             if not include_services:
                 snapshot.execute("DROP TABLE IF EXISTS station_service")
                 snapshot.execute("DROP TABLE IF EXISTS station_services_seen")

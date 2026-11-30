@@ -147,8 +147,21 @@ class MarketSnapshotTests(unittest.TestCase):
                 db.execute("ALTER TABLE system DROP COLUMN allegiance")
                 db.execute("ALTER TABLE station DROP COLUMN allegiance")
                 db.execute("PRAGMA user_version = 0")
+                db.execute("INSERT INTO system VALUES (7, 'Sol', 1, 2, 3, 950)")
+                db.execute("INSERT INTO station VALUES (1, 7, 'Sol', 'Port', 'Ocellus', 50, 'L', 950)")
+                db.commit()
+            original = database.read_bytes()
             manifest = write_snapshot(database, root / "out", now=lambda: NOW, include_services=True)
             self.assertEqual(manifest['schema'], SCHEMA_VERSION)
+            self.assertEqual(database.read_bytes(), original)
+            with closing(memory_store()) as target:
+                result = import_file(root / "out" / manifest['file'], target,
+                                     backup=lambda: root / "backup", now=lambda: 1000, max_age_s=100)
+                self.assertEqual((result.counts.systems, result.counts.stations), (1, 1))
+                self.assertEqual(target._db.execute("SELECT name, allegiance FROM system").fetchall(),
+                                 [('Sol', None)])
+                self.assertEqual(target._db.execute("SELECT name, allegiance FROM station").fetchall(),
+                                 [('Port', None)])
             with closing(sqlite3.connect(database)) as db:
                 self.assertEqual(db.execute("PRAGMA user_version").fetchone()[0], 0)
             copy = root / "copy.sqlite3"
