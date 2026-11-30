@@ -9,7 +9,7 @@ import unittest
 from edcr.ardent import ArdentLookup
 from edcr.eddn.messages import StationInfo, StationTypeSeen, parse_eddn_message
 from edcr.eddn.store import EddnStore
-from tests.test_eddn import docked_envelope
+from tests.test_eddn import commodity_envelope, docked_envelope
 
 
 class StationServicesStoreTests(unittest.TestCase):
@@ -112,3 +112,52 @@ class StationServicesStoreTests(unittest.TestCase):
                 self.store.import_database(path, min_updated_at=0)
             self.assertEqual(self.db.execute('SELECT type FROM station').fetchone(), ('Ocellus',))
             self.assertEqual(self.services(), [('dock',), ('shipyard',)])
+
+
+class StoreBackupTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.path = Path(self.directory.name) / "market's backup.sqlite3"
+        self.db = sqlite3.connect(":memory:")
+        self.store = EddnStore(self.db, backup=lambda start, target: None)
+        self.addCleanup(self.store.close)
+        self.updates = parse_eddn_message(docked_envelope(StationServices=["dock", "repair"]))
+        self.updates += parse_eddn_message(commodity_envelope())
+        for update in self.updates:
+            self.store.apply(update)
+
+    def test_backup_contains_pending_rows_and_schema_in_a_valid_sqlite_file(self):
+        self.assertEqual(self.store.backup_to(self.path), self.path)
+        with closing(sqlite3.connect(self.path)) as backup:
+            self.assertEqual(backup.execute("PRAGMA quick_check").fetchall(), [("ok",)])
+            self.assertEqual(backup.execute("PRAGMA user_version").fetchone(),
+                             self.db.execute("PRAGMA user_version").fetchone())
+            tables = self.db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+            for (table,) in tables:
+                with self.subTest(table=table):
+                    self.assertEqual(backup.execute(f'SELECT * FROM "{table}"').fetchall(),
+                                     self.db.execute(f'SELECT * FROM "{table}"').fetchall())
+        self.assertEqual(list(self.path.parent.iterdir()), [self.path])
+
+    def test_second_backup_replaces_the_previous_snapshot(self):
+        self.store.backup_to(self.path)
+        for update in parse_eddn_message(commodity_envelope(market_id=42)):
+            self.store.apply(update)
+        self.store.backup_to(self.path)
+        with closing(sqlite3.connect(self.path)) as backup:
+            self.assertEqual(backup.execute("SELECT COUNT(*) FROM market").fetchone(), (2,))
+        self.assertEqual(list(self.path.parent.iterdir()), [self.path])
+
+    def test_failed_vacuum_keeps_old_backup_and_removes_temporary_file(self):
+        self.store.backup_to(self.path)
+        previous = self.path.read_bytes()
+        # SQLite denies VACUUM's internal ATTACH, exercising an actual database failure.
+        self.db.set_authorizer(lambda *args: sqlite3.SQLITE_DENY)
+        try:
+            with self.assertRaises(sqlite3.DatabaseError):
+                self.store.backup_to(self.path)
+        finally:
+            self.db.set_authorizer(None)
+        self.assertEqual(self.path.read_bytes(), previous)
+        self.assertEqual(list(self.path.parent.iterdir()), [self.path])

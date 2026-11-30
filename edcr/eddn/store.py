@@ -11,6 +11,7 @@ from collections.abc import Callable, Mapping
 from contextlib import closing
 import sqlite3
 import threading
+from tempfile import NamedTemporaryFile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -224,6 +225,21 @@ class EddnStore:
     def commit(self) -> None:
         with self._lock:
             self._db.commit()
+
+    def backup_to(self, path: Path) -> Path:
+        """VACUUM INTO a temporary sibling, then atomically replace the backup."""
+        with self._lock:
+            with NamedTemporaryFile(dir=path.parent, prefix=path.name + ".", suffix=".tmp",
+                                    delete=False) as temporary:
+                staged = Path(temporary.name)
+            try:
+                # VACUUM cannot run in a transaction; retain pending listener writes.
+                self._db.commit()
+                self._db.execute("VACUUM INTO ?", (str(staged),))
+                staged.replace(path)
+            finally:
+                staged.unlink(missing_ok=True)
+        return path
 
     def close(self) -> None:
         with self._lock:
