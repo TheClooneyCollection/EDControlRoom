@@ -7,6 +7,13 @@ import unittest
 
 @unittest.skipUnless(shutil.which("node"), "Node is required for web behavior checks")
 class EddnStatusWebTests(unittest.TestCase):
+    def test_database_export_import_confirmation_errors_and_retry(self):
+        result = subprocess.run(
+            [shutil.which("node"), "-e", DATABASE_FLOW],
+            cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_off_snapshot_peer_enable_failure_and_retry(self):
         result = subprocess.run(
             [shutil.which("node"), "-e", WEB_FLOW],
@@ -87,5 +94,157 @@ const client = window.EDCREddnStatus.create({accessToken: () => 'secret'});
     assert.ok(html.indexOf('/assets/eddn-status.js') < html.indexOf('/assets/' + script));
     assert.match(html, /id="eddn-banner"/);
   }
+})().catch(error => {console.error(error); process.exitCode = 1;});
+'''
+
+
+DATABASE_FLOW = r'''
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const html = fs.readFileSync('web/routes.html', 'utf8');
+const elements = {};
+for (const match of html.matchAll(/<[^>]+id="(eddn-[^"]+)"[^>]*>/g)) {
+  elements[match[1]] = {hidden: /\bhidden\b/.test(match[0]), checked: /\bchecked\b/.test(match[0]),
+    textContent: '', dataset: {}, handlers: {}, files: [], clicks: 0,
+    click() { this.clicks++; }, addEventListener(type, fn) {this.handlers[type] = fn;}};
+}
+assert.match(html, /Merge this file into the market database\? Newer local markets are kept, and a backup is written first\./);
+assert.match(html, /type="file" id="eddn-import-file" accept=".gz" hidden/);
+const el = id => elements['eddn-' + id];
+let status = {database_io: true, listener: {}, store: {markets: 0}};
+const requests = [], downloads = [], revoked = [];
+let failure = null, offline = false, release;
+let pause = false, observed, statusOffline = false;
+const summary = {imported: {markets: 1, prices: 2, systems: 3, stations: 4, carriers: 5, services: 6},
+  skipped_old: 7, backup: 'data/markets.pre-import.bak', duration_s: 1.25};
+const blob = {};
+class BrowserURL extends URL {}
+BrowserURL.createObjectURL = value => {assert.equal(value, blob); return 'blob:snapshot';};
+BrowserURL.revokeObjectURL = value => revoked.push(value);
+const window = {location: new URL('http://test/routes?node=peer'),
+  EDCR_WEB_CONFIG: {authQueryParameterName: 'token'},
+  dispatchEvent: event => {observed = event.detail;}};
+vm.runInNewContext(fs.readFileSync('web/eddn-status.js', 'utf8'), {
+  window, URL: BrowserURL, setTimeout: fn => fn(),
+  CustomEvent: function(type, init) {this.detail = init.detail;},
+  document: {getElementById: id => elements[id], body: {appendChild() {}},
+    createElement: tag => {assert.equal(tag, 'a'); return {
+      click() {downloads.push({href: this.href, download: this.download});}, remove() {}
+    };}},
+  fetch: async (url, options) => {
+    requests.push({url, ...options});
+    if (pause) await new Promise(resolve => {release = resolve;});
+    if (offline || (statusOffline && url.pathname === '/api/eddn-status')) throw Error('offline');
+    if (failure) return {ok: false, status: failure.code, json: async () => failure.body};
+    if (url.pathname === '/api/eddn-export') return {ok: true, blob: async () => blob,
+      headers: {get: name => {assert.equal(name, 'Content-Disposition');
+        return 'attachment; filename="markets-20261130.sqlite3.gz"';}}};
+    return {ok: true, json: async () => url.pathname === '/api/eddn-import' ? summary : status};
+  }
+});
+const client = window.EDCREddnStatus.create({accessToken: () => 'secret'});
+const click = id => el(id).handlers.click();
+const file = {name: '<market>.sqlite3.gz'};
+function chooseFile() {
+  el('import-file').files = [file];
+  el('import-file').handlers.change();
+}
+(async () => {
+  assert.equal(el('database').hidden, true);
+  for (const availability of [false, undefined, true]) {
+    status.database_io = availability;
+    await client.refresh();
+    assert.equal(el('database').hidden, availability !== true);
+  }
+  assert.equal(el('export-services').checked, true);
+  for (const include of [true, false]) {
+    el('export-services').checked = include;
+    pause = true;
+    const exporting = click('export');
+    assert.equal(el('export').textContent, 'Exporting…');
+    assert.equal(el('import').disabled, true);
+    const count = requests.length;
+    await click('export'); await click('import');
+    assert.equal(requests.length, count);
+    pause = false; release(); await exporting;
+    assert.equal(requests.at(-1).url.searchParams.get('services'), include ? '1' : '0');
+    assert.equal(downloads.at(-1).download, 'markets-20261130.sqlite3.gz');
+    assert.equal(downloads.at(-1).href, 'blob:snapshot');
+    assert.equal(el('export').disabled, false);
+  }
+  assert.equal(revoked.length, 2);
+  await click('import');
+  assert.equal(el('import-file').clicks, 1);
+  const before = requests.length;
+  chooseFile();
+  assert.equal(el('import-confirm').hidden, false);
+  assert.equal(el('import-name').textContent, file.name);
+  assert.equal(el('import-file').value, '');
+  assert.equal(requests.length, before);
+  await click('import-cancel'); await click('import-merge');
+  assert.equal(requests.length, before);
+  assert.equal(el('import-confirm').hidden, true);
+  chooseFile();
+  for (failure of [
+    {code: 400, body: {message: 'Invalid gzip'}},
+    {code: 409, body: {message: 'An import or export is already running'}},
+    {code: 413, body: {detail: 'File too large'}},
+    {code: 503, body: {}},
+  ]) {
+    await click('import-merge');
+    assert.equal(el('database-error').hidden, false);
+    assert.match(el('database-error').textContent,
+      new RegExp(failure.body.message || failure.body.detail || 'HTTP 503'));
+    assert.equal(el('import-confirm').hidden, false);
+    assert.equal(el('import').disabled, false);
+  }
+  await click('export');
+  assert.match(el('database-error').textContent, /HTTP 503/);
+  failure = null;
+  offline = true;
+  await click('export');
+  assert.match(el('database-error').textContent, /offline/);
+  await click('import-merge');
+  assert.match(el('database-error').textContent, /offline/);
+  offline = false;
+  pause = true;
+  const importing = click('import-merge');
+  assert.equal(el('import').textContent, 'Importing…');
+  assert.equal(el('export').disabled, true);
+  assert.equal(el('import-cancel').disabled, true);
+  const upload = requests.at(-1);
+  assert.equal(upload.body, file);
+  assert.equal(upload.headers['Content-Type'], 'application/gzip');
+  assert.equal(upload.method, 'POST');
+  assert.equal(upload.url.pathname, '/api/eddn-import');
+  status = {...status, store: {markets: 1}};
+  pause = false; release(); await importing;
+  assert.equal(requests.at(-1).url.pathname, '/api/eddn-status');
+  assert.equal(observed.store.markets, 1);
+  assert.equal(el('import-confirm').hidden, true);
+  assert.equal(el('database-error').hidden, true);
+  assert.equal(el('import').textContent, 'Import');
+  assert.equal(el('export').disabled, false);
+  for (const text of ['1 markets', '2 prices', '3 systems', '4 stations', '5 carriers',
+    '6 station services', 'Skipped too old: 7', summary.backup, '1.25 s']) {
+    assert.ok(el('database-result').textContent.includes(text), text);
+  }
+  for (const request of requests) {
+    assert.equal(request.url.searchParams.get('token'), 'secret');
+    assert.equal(request.url.searchParams.has('node'), false);
+  }
+  chooseFile();
+  statusOffline = true;
+  await click('import-merge');
+  assert.equal(el('database').hidden, false);
+  assert.match(el('database-result').textContent, /Imported 1 markets/);
+  assert.match(el('database-error').textContent, /refresh EDDN status after import: offline/);
+  statusOffline = false;
+  status.database_io = false;
+  await client.refresh();
+  const count = requests.length;
+  await click('export'); await click('import'); await click('import-merge');
+  assert.equal(requests.length, count);
 })().catch(error => {console.error(error); process.exitCode = 1;});
 '''

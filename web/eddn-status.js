@@ -5,20 +5,34 @@
     const message = document.getElementById("eddn-message");
     const button = document.getElementById("eddn-enable");
     const errorText = document.getElementById("eddn-error");
+    const database = document.getElementById("eddn-database");
+    let databasePending = false;
     let pending = false;
     let revision = 0;
 
-    async function request(path, method) {
+    function requestUrl(path) {
       const url = new URL(path, window.location.origin);
       const token = accessToken();
       if (token) url.searchParams.set((window.EDCR_WEB_CONFIG || {}).authQueryParameterName || "access_token", token);
-      const response = await fetch(url, { method });
+      return url;
+    }
+
+    async function checkResponse(response) {
+      if (!response.ok) {
+        const status = await response.json();
+        throw new Error(status.message || status.detail || `HTTP ${response.status}`);
+      }
+      return response;
+    }
+
+    async function request(path, method) {
+      const response = await checkResponse(await fetch(requestUrl(path), { method }));
       const status = await response.json();
-      if (!response.ok) throw new Error(status.message || status.detail || `HTTP ${response.status}`);
       return status;
     }
 
     function render(status) {
+      if (database) database.hidden = status.database_io !== true;
       banner.hidden = Boolean(status.listener);
       const hasData = Number(status.store?.markets || 0) > 0;
       const location = status.hub ? ` on hub ${status.hub}` : "";
@@ -65,6 +79,108 @@
         button.textContent = "Enable EDDN";
       }
     });
+    if (database) {
+      const exportButton = document.getElementById("eddn-export");
+      const services = document.getElementById("eddn-export-services");
+      const importButton = document.getElementById("eddn-import");
+      const fileInput = document.getElementById("eddn-import-file");
+      const confirmation = document.getElementById("eddn-import-confirm");
+      const fileName = document.getElementById("eddn-import-name");
+      const mergeButton = document.getElementById("eddn-import-merge");
+      const cancelButton = document.getElementById("eddn-import-cancel");
+      const result = document.getElementById("eddn-database-result");
+      const databaseError = document.getElementById("eddn-database-error");
+      let selectedFile = null;
+
+      function busy(operation) {
+        databasePending = Boolean(operation);
+        for (const control of [exportButton, services, importButton, fileInput, mergeButton, cancelButton]) {
+          control.disabled = databasePending;
+        }
+        exportButton.textContent = operation === "export" ? "Exporting…" : "Export";
+        importButton.textContent = operation === "import" ? "Importing…" : "Import";
+      }
+
+      function clearMessage() {
+        result.textContent = "";
+        databaseError.textContent = "";
+        databaseError.hidden = true;
+      }
+
+      function showError(operation, error) {
+        databaseError.textContent = `Could not ${operation}: ${error.message}`;
+        databaseError.hidden = false;
+      }
+
+      exportButton.addEventListener("click", async () => {
+        if (databasePending || database.hidden) return;
+        busy("export");
+        clearMessage();
+        try {
+          const response = await checkResponse(await fetch(
+            requestUrl(`/api/eddn-export?services=${services.checked ? "1" : "0"}`), { method: "GET" }));
+          const blob = await response.blob();
+          const disposition = response.headers.get("Content-Disposition") || "";
+          const filename = /filename="?([^";]+)"?/i.exec(disposition);
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = filename ? filename[1] : "markets.sqlite3.gz";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 0);
+          result.textContent = `Exported ${link.download}`;
+        } catch (error) {
+          showError("export market database", error);
+        } finally {
+          busy("");
+        }
+      });
+
+      importButton.addEventListener("click", () => {
+        if (databasePending || database.hidden) return;
+        fileInput.click();
+      });
+      fileInput.addEventListener("change", () => {
+        if (databasePending || database.hidden) return;
+        selectedFile = fileInput.files[0] || null;
+        fileInput.value = "";
+        confirmation.hidden = !selectedFile;
+        fileName.textContent = selectedFile ? selectedFile.name : "";
+        clearMessage();
+      });
+      cancelButton.addEventListener("click", () => {
+        if (databasePending) return;
+        selectedFile = null;
+        confirmation.hidden = true;
+      });
+      mergeButton.addEventListener("click", async () => {
+        if (databasePending || database.hidden || !selectedFile) return;
+        busy("import");
+        clearMessage();
+        try {
+          const response = await checkResponse(await fetch(requestUrl("/api/eddn-import"), {
+            method: "POST", headers: { "Content-Type": "application/gzip" }, body: selectedFile,
+          }));
+          const summary = await response.json();
+          const counts = summary.imported;
+          result.textContent = `Imported ${counts.markets} markets, ${counts.prices} prices, ${counts.systems} systems, ${counts.stations} stations, ${counts.carriers} carriers, ${counts.services} station services. Skipped too old: ${summary.skipped_old}. Backup: ${summary.backup}. Duration: ${summary.duration_s} s.`;
+          selectedFile = null;
+          confirmation.hidden = true;
+        } catch (error) {
+          showError("import market database", error);
+          return;
+        } finally {
+          busy("");
+        }
+        try {
+          await refresh();
+        } catch (error) {
+          showError("refresh EDDN status after import", error);
+        }
+      });
+    }
     return { refresh };
   }
   window.EDCREddnStatus = { create };

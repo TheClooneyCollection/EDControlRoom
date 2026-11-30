@@ -1978,7 +1978,8 @@
   transform: rotate(180deg);
 }
 
-.activity-panel:not(.expanded) .activity-list {
+.activity-panel:not(.expanded) .activity-list,
+.activity-panel:not(.expanded) .eddn-database {
   display: none;
 }
 
@@ -2123,3 +2124,6 @@
 .eddn-banner p { margin: 0 0 8px; }
 .eddn-banner p:empty { display: none; }
 .eddn-banner [role="alert"] { margin-top: 8px; }
+
+.eddn-database p { overflow-wrap: anywhere; }
+.eddn-database p:empty { display: none; }
