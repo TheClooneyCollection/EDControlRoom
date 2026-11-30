@@ -202,8 +202,8 @@ class BadSnapshot(ValueError):
 # import_database uses SELECT * for these tables, so column order is part of
 # the snapshot format. Keep this contract aligned with the store migration ladder.
 _IMPORT_COLUMNS = {
-    "system": ("address", "name", "x", "y", "z", "updated_at"),
-    "station": ("market_id", "system_address", "system_name", "name", "type", "dist_ls", "max_pad", "updated_at"),
+    "system": ("address", "name", "x", "y", "z", "updated_at", "allegiance"),
+    "station": ("market_id", "system_address", "system_name", "name", "type", "dist_ls", "max_pad", "updated_at", "allegiance"),
     "market": ("market_id", "system_name", "station_name", "is_carrier", "updated_at"),
     "price": ("market_id", "commodity", "buy", "sell", "supply", "demand"),
     "carrier_access": ("market_id", "access", "updated_at"),

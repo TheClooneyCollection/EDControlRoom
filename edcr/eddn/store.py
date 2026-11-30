@@ -26,11 +26,19 @@ from edcr.eddn.messages import (
     is_carrier_station,
 )
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+
+def _add_allegiance(db: sqlite3.Connection) -> None:
+    for table in ("system", "station"):
+        # Early unversioned stores can predate these tables; additive setup creates them.
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
+            db.execute(f"ALTER TABLE {table} ADD COLUMN allegiance TEXT")
+
 
 # Each step upgrades its input shape by one version, before additive schema setup.
 # Steps must use db.execute only, never executescript or commit: the ladder owns transactions.
-MIGRATIONS: dict[int, Callable[[sqlite3.Connection], None]] = {}
+MIGRATIONS: dict[int, Callable[[sqlite3.Connection], None]] = {1: _add_allegiance}
 
 
 def migrate(db: sqlite3.Connection, *, target: int,
@@ -77,7 +85,8 @@ CREATE TABLE IF NOT EXISTS system (
     x REAL NOT NULL,
     y REAL NOT NULL,
     z REAL NOT NULL,
-    updated_at REAL NOT NULL
+    updated_at REAL NOT NULL,
+    allegiance TEXT
 );
 CREATE INDEX IF NOT EXISTS system_name ON system (name COLLATE NOCASE);
 CREATE TABLE IF NOT EXISTS station (
@@ -88,7 +97,8 @@ CREATE TABLE IF NOT EXISTS station (
     type TEXT NOT NULL,
     dist_ls REAL,
     max_pad TEXT NOT NULL,
-    updated_at REAL NOT NULL
+    updated_at REAL NOT NULL,
+    allegiance TEXT
 );
 CREATE TABLE IF NOT EXISTS station_services_seen (
     market_id INTEGER PRIMARY KEY,
@@ -307,7 +317,8 @@ class EddnStore:
                 systems = db.execute(
                     "INSERT INTO main.system SELECT * FROM snapshot.system WHERE true"
                     " ON CONFLICT(address) DO UPDATE SET name=excluded.name, x=excluded.x,"
-                    " y=excluded.y, z=excluded.z, updated_at=excluded.updated_at"
+                    " y=excluded.y, z=excluded.z, updated_at=excluded.updated_at,"
+                    " allegiance=COALESCE(excluded.allegiance, system.allegiance)"
                     " WHERE excluded.updated_at >= system.updated_at"
                 ).rowcount
                 # Capture accepted station facts before upsert, so older facts cannot mark a market.
@@ -321,6 +332,7 @@ class EddnStore:
                     " ON CONFLICT(market_id) DO UPDATE SET system_address=excluded.system_address,"
                     " system_name=excluded.system_name, name=excluded.name, type=excluded.type,"
                     " dist_ls=COALESCE(excluded.dist_ls, station.dist_ls),"
+                    " allegiance=COALESCE(excluded.allegiance, station.allegiance),"
                     " max_pad=CASE WHEN excluded.max_pad != '' THEN excluded.max_pad ELSE station.max_pad END,"
                     " updated_at=excluded.updated_at"
                 ).rowcount
@@ -422,20 +434,22 @@ class EddnStore:
 
     def _apply_system(self, position: SystemPosition) -> bool:
         cursor = self._db.execute(
-            "INSERT INTO system (address, name, x, y, z, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
+            "INSERT INTO system (address, name, x, y, z, updated_at, allegiance) VALUES (?, ?, ?, ?, ?, ?, ?)"
             " ON CONFLICT (address) DO UPDATE SET name = excluded.name, x = excluded.x, y = excluded.y,"
-            " z = excluded.z, updated_at = excluded.updated_at WHERE excluded.updated_at >= system.updated_at",
-            (position.address, position.name, position.x, position.y, position.z, position.timestamp),
+            " z = excluded.z, allegiance = COALESCE(excluded.allegiance, system.allegiance),"
+            " updated_at = excluded.updated_at WHERE excluded.updated_at >= system.updated_at",
+            (position.address, position.name, position.x, position.y, position.z, position.timestamp, position.allegiance),
         )
         return cursor.rowcount > 0
 
     def _apply_station(self, station: StationInfo) -> bool:
         cursor = self._db.execute(
-            "INSERT INTO station (market_id, system_address, system_name, name, type, dist_ls, max_pad, updated_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+            "INSERT INTO station (market_id, system_address, system_name, name, type, dist_ls, max_pad, updated_at, allegiance)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
             " ON CONFLICT (market_id) DO UPDATE SET system_address = excluded.system_address,"
             " system_name = excluded.system_name, name = excluded.name, type = excluded.type,"
             " dist_ls = COALESCE(excluded.dist_ls, station.dist_ls),"
+            " allegiance = COALESCE(excluded.allegiance, station.allegiance),"
             " max_pad = CASE WHEN excluded.max_pad != '' THEN excluded.max_pad ELSE station.max_pad END,"
             " updated_at = excluded.updated_at WHERE excluded.updated_at >= station.updated_at",
             (
@@ -447,6 +461,7 @@ class EddnStore:
                 station.dist_ls,
                 station.max_pad,
                 station.timestamp,
+                station.allegiance,
             ),
         )
         if cursor.rowcount > 0 and is_carrier_station(station.name, station.type):

@@ -1,7 +1,7 @@
 """Station services survive relay and local journal parsing."""
 import unittest
 
-from edcr.eddn.messages import StationInfo, journal_event_updates, parse_eddn_message
+from edcr.eddn.messages import StationInfo, SystemPosition, journal_event_updates, parse_eddn_message
 from tests.test_eddn import docked_envelope
 
 
@@ -27,3 +27,26 @@ class StationServicesMessageTests(unittest.TestCase):
     def test_undocked_location_does_not_publish_station_services(self):
         updates = parse_eddn_message(docked_envelope(event='Location', Docked=False, StationServices=['dock']))
         self.assertFalse(any(isinstance(update, StationInfo) for update in updates))
+
+
+class AllegianceMessageTests(unittest.TestCase):
+    def test_relay_and_own_journal_keep_system_and_station_allegiances_separate(self):
+        for event in ('Docked', 'Location', 'CarrierJump', 'FSDJump'):
+            with self.subTest(event=event):
+                envelope = docked_envelope(event=event, Docked=True,
+                                          SystemAllegiance='Federation', StationAllegiance='Independent')
+                for updates in (parse_eddn_message(envelope), journal_event_updates(envelope['message'])):
+                    system = next(item for item in updates if isinstance(item, SystemPosition))
+                    self.assertEqual(system.allegiance, 'Federation')
+                    stations = [item for item in updates if isinstance(item, StationInfo)]
+                    self.assertEqual([item.allegiance for item in stations],
+                                     [] if event == 'FSDJump' else ['Independent'])
+
+    def test_absent_empty_and_invalid_allegiance_are_unknown(self):
+        for fields in ({}, {'SystemAllegiance': '', 'StationAllegiance': ''},
+                       {'SystemAllegiance': None, 'StationAllegiance': None},
+                       {'SystemAllegiance': 7, 'StationAllegiance': []}):
+            with self.subTest(fields=fields):
+                envelope = docked_envelope(**fields)
+                for updates in (parse_eddn_message(envelope), journal_event_updates(envelope['message'])):
+                    self.assertEqual([item.allegiance for item in updates], [None, None])

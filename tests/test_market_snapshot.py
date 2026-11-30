@@ -144,6 +144,8 @@ class MarketSnapshotTests(unittest.TestCase):
             database = root / "markets.sqlite3"
             database.write_bytes(self.empty_database)
             with closing(sqlite3.connect(database)) as db:
+                db.execute("ALTER TABLE system DROP COLUMN allegiance")
+                db.execute("ALTER TABLE station DROP COLUMN allegiance")
                 db.execute("PRAGMA user_version = 0")
             manifest = write_snapshot(database, root / "out", now=lambda: NOW, include_services=True)
             self.assertEqual(manifest['schema'], SCHEMA_VERSION)
@@ -190,6 +192,42 @@ class MarketSnapshotTests(unittest.TestCase):
             restored.write_bytes(gzip.decompress((root / 'cli' / manifest['file']).read_bytes()))
             with closing(sqlite3.connect(restored)) as db:
                 self.assertEqual(db.execute("SELECT name FROM sqlite_master WHERE name='station_service'").fetchall(), [])
+
+    def test_import_v1_snapshot_upgrades_before_validation_and_preserves_rows(self):
+        self.check_allegiance_snapshot_import(version=1)
+
+    def test_import_v2_snapshot_keeps_allegiance_and_schema_version(self):
+        self.check_allegiance_snapshot_import(version=2)
+
+    def check_allegiance_snapshot_import(self, *, version):
+        from tests.test_eddn_store_migrations import V1_SCHEMA
+
+        with TemporaryDirectory() as tmp, closing(memory_store()) as target:
+            root = Path(tmp)
+            source = root / 'source.db'
+            with closing(sqlite3.connect(source)) as db:
+                db.executescript(V1_SCHEMA)
+                db.execute(f'PRAGMA user_version={version}')
+                db.execute("INSERT INTO system VALUES (7, 'Sol', 1, 2, 3, 950)")
+                db.execute("INSERT INTO station VALUES (1, 7, 'Sol', 'Port', 'Ocellus', 50, 'L', 950)")
+                if version == 2:
+                    db.execute('ALTER TABLE system ADD COLUMN allegiance TEXT')
+                    db.execute('ALTER TABLE station ADD COLUMN allegiance TEXT')
+                    db.execute("UPDATE system SET allegiance='Federation'")
+                    db.execute("UPDATE station SET allegiance='Independent'")
+                db.commit()
+            original = source.read_bytes()
+            artifact = root / 'snapshot.gz'
+            artifact.write_bytes(gzip.compress(original))
+            result = import_file(artifact, target, backup=lambda: root / 'backup',
+                                 now=lambda: 1000, max_age_s=100)
+            self.assertEqual((result.counts.systems, result.counts.stations, result.schema), (1, 1, version))
+            self.assertEqual(target._db.execute('PRAGMA user_version').fetchone(), (2,))
+            self.assertEqual(target._db.execute('SELECT name, allegiance FROM system').fetchall(),
+                             [('Sol', 'Federation' if version == 2 else None)])
+            self.assertEqual(target._db.execute('SELECT name, allegiance FROM station').fetchall(),
+                             [('Port', 'Independent' if version == 2 else None)])
+            self.assertEqual(source.read_bytes(), original)
 
     def test_import_merges_newest_markets_keeps_backup_and_reports_age_floor(self) -> None:
         with TemporaryDirectory() as tmp, closing(memory_store()) as source, closing(memory_store()) as target:

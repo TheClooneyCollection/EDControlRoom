@@ -55,6 +55,7 @@ class SystemPosition:
     y: float
     z: float
     timestamp: float
+    allegiance: str | None = None
 
 
 @dataclass(frozen=True)
@@ -69,6 +70,7 @@ class StationInfo:
     timestamp: float
     # None means no services list was supplied; an empty tuple is a known empty list.
     services: tuple[str, ...] | None = None
+    allegiance: str | None = None
 
 
 @dataclass(frozen=True)
@@ -259,7 +261,8 @@ def _journal_updates(message: dict[str, Any], timestamp: float) -> list[EddnUpda
         and all(isinstance(value, (int, float)) for value in position)
     ):
         x, y, z = (float(value) for value in position)
-        updates.append(SystemPosition(address=address, name=system_name, x=x, y=y, z=z, timestamp=timestamp))
+        updates.append(SystemPosition(address=address, name=system_name, x=x, y=y, z=z, timestamp=timestamp,
+                                      allegiance=_allegiance(message.get("SystemAllegiance"))))
     docked = event in _STATION_EVENTS or (event == "Location" and message.get("Docked") is True)
     station = _station_info(message, address, system_name, timestamp) if docked else None
     if station is not None:
@@ -283,9 +286,14 @@ def _station_info(message: dict[str, Any], address: int, system_name: str, times
         dist_ls=float(dist) if isinstance(dist, (int, float)) else None,
         max_pad=_max_pad(message.get("LandingPads")),
         timestamp=timestamp,
+        allegiance=_allegiance(message.get("StationAllegiance")),
         services=tuple(dict.fromkeys(item.lower() for item in services))
         if isinstance(services, list) and all(isinstance(item, str) for item in services) else None,
     )
+
+
+def _allegiance(value: object) -> str | None:
+    return value if isinstance(value, str) and value else None
 
 
 def _max_pad(pads: object) -> str:

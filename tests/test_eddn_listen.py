@@ -63,7 +63,7 @@ class EddnListenTests(unittest.TestCase):
         import sqlite3
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / 'check.sqlite3'
-            for version in (None, 0, 1, 2):
+            for version in (None, 0, 1, 2, 3):
                 with self.subTest(version=version):
                     if version is not None:
                         with closing(sqlite3.connect(path)) as db:
@@ -72,8 +72,8 @@ class EddnListenTests(unittest.TestCase):
                     output = io.StringIO()
                     with redirect_stdout(output):
                         result = main(['--check', '--db', str(path)], listen=lambda *_: self.fail('Must not listen'))
-                    self.assertEqual(result, int(version == 2))
-                    self.assertEqual(output.getvalue(), f'schema db={version or 0} code=1\n')
+                    self.assertEqual(result, int(version == 3))
+                    self.assertEqual(output.getvalue(), f'schema db={version or 0} code=2\n')
                     self.assertEqual(path.read_bytes() if path.exists() else None, before)
                     self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), [] if version is None else ['check.sqlite3'])
 
@@ -98,7 +98,7 @@ class EddnListenTests(unittest.TestCase):
             self.assertEqual(list(before), ['wal.sqlite3'])
             with redirect_stdout(io.StringIO()) as output:
                 self.assertEqual(main(['--check', '--db', str(path)]), 0)
-            self.assertEqual(output.getvalue(), 'schema db=1 code=1\n')
+            self.assertEqual(output.getvalue(), 'schema db=1 code=2\n')
             self.assertEqual({p.name: p.read_bytes() for p in Path(tmp).iterdir()}, before)
 
     def test_check_reports_invalid_default_config(self):
@@ -118,7 +118,7 @@ class EddnListenTests(unittest.TestCase):
             path = Path(tmp) / 'wal.sqlite3'
             with closing(sqlite3.connect(path)) as db:
                 db.execute('PRAGMA journal_mode=WAL')
-                db.execute('PRAGMA user_version=2')
+                db.execute('PRAGMA user_version=3')
                 with redirect_stdout(io.StringIO()) as output:
                     self.assertEqual(main(['--check', '--db', str(path)]), 1)
-                self.assertEqual(output.getvalue(), 'schema db=2 code=1\n')
+                self.assertEqual(output.getvalue(), 'schema db=3 code=2\n')

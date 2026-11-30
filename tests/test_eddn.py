@@ -16,7 +16,7 @@ from edcr.eddn.service import start_eddn_service
 from edcr.eddn.messages import (
     COMMODITY_SCHEMA, JOURNAL_SCHEMA, SIGNAL_SCHEMA, CarrierName, CarrierSighting, journal_event_updates, parse_eddn_message,
 )
-from edcr.eddn.store import _SCHEMA, EddnStore
+from edcr.eddn.store import _SCHEMA, SCHEMA_VERSION, EddnStore
 from edcr.recent_markets import save_recent_markets, snapshot_from_market_json
 
 LIVE_HEADER = {"softwareName": "EDMC", "gameversion": "4.0.0.1904", "uploaderID": "x"}
@@ -99,6 +99,7 @@ def frame(envelope: dict[str, object]) -> bytes:
 # Building the schema costs most of a new store; each store copies it from this one instead.
 _schema_template = sqlite3.connect(":memory:", check_same_thread=False)
 _schema_template.executescript(_SCHEMA)
+_schema_template.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
 
 
 def memory_store() -> EddnStore:

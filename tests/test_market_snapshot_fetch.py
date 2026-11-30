@@ -77,8 +77,8 @@ class SnapshotFetchTests(unittest.TestCase):
             self.assertEqual(db.execute('SELECT commodity FROM price').fetchall(), [('platinum',)])
 
     def test_older_snapshot_is_migrated_before_exact_version_import(self):
-        with patch('edcr.eddn.store.SCHEMA_VERSION', 2), patch('edcr.market_snapshot.SCHEMA_VERSION', 2), patch(
-            'edcr.eddn.store.MIGRATIONS', {1: lambda db: db.execute('CREATE TABLE upgraded (value)')}
+        with patch('edcr.eddn.store.SCHEMA_VERSION', 3), patch('edcr.market_snapshot.SCHEMA_VERSION', 3), patch(
+            'edcr.eddn.store.MIGRATIONS', {2: lambda db: db.execute('CREATE TABLE upgraded (value)')}
         ), closing(memory_store()) as store:
             result, _ = self.fetch(store)
             self.assertEqual(result.counts.markets, 1)

@@ -23,10 +23,10 @@ class StationServicesStoreTests(unittest.TestCase):
         return self.db.execute('SELECT service FROM station_service WHERE market_id=? ORDER BY service',
                                (market_id,)).fetchall()
 
-    def test_listener_open_upgrades_v1_without_a_manual_migration(self):
+    def test_listener_open_restores_missing_service_tables(self):
         self.db.executescript('DROP TABLE station_service; DROP TABLE station_services_seen;')
         EddnStore(self.db, backup=lambda start, target: None)
-        self.assertEqual(self.db.execute('PRAGMA user_version').fetchone(), (1,))
+        self.assertEqual(self.db.execute('PRAGMA user_version').fetchone(), (2,))
         for event in ('Docked', 'Location'):
             self.store.save(parse_eddn_message(docked_envelope(event=event, Docked=True, MarketID=1,
                                                               StationServices=['techBroker', 'Dock', 'dock'])))
@@ -161,3 +161,53 @@ class StoreBackupTests(unittest.TestCase):
             self.db.set_authorizer(None)
         self.assertEqual(self.path.read_bytes(), previous)
         self.assertEqual(list(self.path.parent.iterdir()), [self.path])
+
+
+class AllegianceStoreTests(unittest.TestCase):
+    def test_newer_facts_replace_allegiance_but_unknown_and_older_facts_preserve_it(self):
+        with closing(sqlite3.connect(':memory:')) as db:
+            store = EddnStore(db, backup=lambda *_: self.fail('Fresh database'))
+            for minute, fields, expected in (
+                (0, {}, (None, None)),
+                (1, {'SystemAllegiance': 'Federation', 'StationAllegiance': 'Independent'},
+                 ('Federation', 'Independent')),
+                (2, {}, ('Federation', 'Independent')),
+                (3, {'SystemAllegiance': '', 'StationAllegiance': ''}, ('Federation', 'Independent')),
+                (1, {'SystemAllegiance': 'Alliance', 'StationAllegiance': 'Alliance'},
+                 ('Federation', 'Independent')),
+                (4, {'SystemAllegiance': 'Empire', 'StationAllegiance': 'Empire'}, ('Empire', 'Empire')),
+            ):
+                with self.subTest(minute=minute, fields=fields):
+                    store.save(parse_eddn_message(docked_envelope(
+                        timestamp=f'2026-11-10T14:0{minute}:00Z', **fields)))
+                    self.assertEqual((db.execute('SELECT allegiance FROM system').fetchone()[0],
+                                      db.execute('SELECT allegiance FROM station').fetchone()[0]), expected)
+
+    def test_snapshot_imports_between_new_and_migrated_stores_preserve_allegiance(self):
+        from tests.test_eddn_store_migrations import V1_SCHEMA
+
+        for migrated_source in (False, True):
+            with self.subTest(migrated_source=migrated_source), TemporaryDirectory() as tmp:
+                source_path, target_path = (Path(tmp) / name for name in ('source.db', 'target.db'))
+                with closing(sqlite3.connect(source_path if migrated_source else target_path)) as legacy:
+                    legacy.executescript(V1_SCHEMA + 'PRAGMA user_version=1;')
+                with closing(EddnStore.open(source_path)) as source, closing(EddnStore.open(target_path)) as target:
+                    for minute, fields, expected in (
+                        (0, {'SystemAllegiance': 'Federation', 'StationAllegiance': 'Independent'},
+                         ('Federation', 'Independent')),
+                        (1, {}, ('Federation', 'Independent')),
+                        (2, {'SystemAllegiance': 'Empire', 'StationAllegiance': 'Alliance'},
+                         ('Empire', 'Alliance')),
+                    ):
+                        source.save(parse_eddn_message(docked_envelope(
+                            timestamp=f'2026-11-10T14:0{minute}:00Z', **fields)))
+                        # A snapshot with unknown allegiance must preserve the target's known facts.
+                        if minute == 1:
+                            with closing(sqlite3.connect(source_path)) as db:
+                                db.execute('UPDATE system SET allegiance=NULL')
+                                db.execute('UPDATE station SET allegiance=NULL')
+                                db.commit()
+                        target.import_database(source_path, min_updated_at=0)
+                        with closing(sqlite3.connect(target_path)) as db:
+                            self.assertEqual((db.execute('SELECT allegiance FROM system').fetchone()[0],
+                                              db.execute('SELECT allegiance FROM station').fetchone()[0]), expected)
