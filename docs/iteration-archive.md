@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `416`
-- Latest generated iteration number: `549`
+- Generated iteration count: `417`
+- Latest generated iteration number: `550`
 
 ## Iteration 134
 
@@ -11892,3 +11892,28 @@ _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/ite
 
 - Not tried against the live relay; `enabled` means the service started, `connected` comes from the listener.
 - Full suite runs slightly over the 0.0007 s/test budget (existing Node web fixtures dominate; main was already over before this change).
+
+## Iteration 550
+
+- When: `2026-11-30 04:26`
+- Area: `haul`
+- Title: `market-db-import-export-plan`
+- Source: [2026-11-30-04-26_____haul_____market-db-import-export-plan.md](iteration-logs/2026-11-30-04-26_____haul_____market-db-import-export-plan.md)
+
+# Iteration Log
+
+- Area: `haul`
+- Title: `market-db-import-export-plan`
+- Started: `2026-11-30 04:26`
+
+## Summary
+
+- M16: designed Import/Export buttons for the EDDN market database on `/routes` ([plan 0026](../plans/0026-market-db-import-export.md)). User decisions (via main): market store only, station services optional at export, merge newest-wins, hub/standalone only with peer 409.
+
+## Changes
+
+- Added `docs/plans/0026-market-db-import-export.md`; nine points defaulted while the user was AFK, logged as M16 decisions and marked *defaulted, confirm*.
+
+## Follow-ups
+
+- User confirms the defaulted points, then one worker per part (A snapshot functions, B store backup, C server, D page, E docs).
