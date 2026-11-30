@@ -73,7 +73,7 @@ def publish(
     if settings.keep < 1:
         raise ValueError("keep must be a positive integer")
     generated = now()
-    manifest = write_snapshot(db_path, work_dir, now=lambda: generated)
+    manifest = write_snapshot(db_path, work_dir, now=lambda: generated, include_services=True)
     with closing(sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         recent = db.execute(
             "SELECT COUNT(*) FROM market WHERE updated_at >= ? AND updated_at <= ?",

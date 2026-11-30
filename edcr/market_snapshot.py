@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 import shutil
 import sqlite3
+import zlib
 from tempfile import TemporaryDirectory, NamedTemporaryFile
 from time import perf_counter
 from urllib.parse import urljoin
@@ -38,7 +39,8 @@ def _utc(value: datetime) -> str:
     return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-def write_snapshot(db_path: Path, out_dir: Path, *, now: Callable[[], datetime]) -> Manifest:
+def write_snapshot(db_path: Path, out_dir: Path, *, now: Callable[[], datetime],
+                   include_services: bool) -> Manifest:
     """Copy a live WAL database read-only and describe the resulting frozen copy."""
     created = now()
     if created.utcoffset() is None:
@@ -55,6 +57,9 @@ def write_snapshot(db_path: Path, out_dir: Path, *, now: Callable[[], datetime])
         with closing(sqlite3.connect(frozen)) as snapshot:
             # A store created before SCHEMA_VERSION existed is still 0; the copy always carries the version.
             snapshot.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+            if not include_services:
+                snapshot.execute("DROP TABLE IF EXISTS station_service")
+                snapshot.execute("DROP TABLE IF EXISTS station_services_seen")
             markets, newest = snapshot.execute("SELECT COUNT(*), MAX(updated_at) FROM market").fetchone()
             prices = snapshot.execute("SELECT COUNT(*) FROM price").fetchone()[0]
         compressed = Path(tmp) / filename
@@ -73,6 +78,13 @@ def write_snapshot(db_path: Path, out_dir: Path, *, now: Callable[[], datetime])
         compressed.replace(out_dir / filename)
         staged_manifest.replace(out_dir / "manifest.json")
     return manifest
+
+
+def write_export_file(db_path: Path, out_dir: Path, *, now: Callable[[], datetime],
+                      include_services: bool) -> Path:
+    """Write an export in the caller-owned directory and return its gzip path."""
+    manifest = write_snapshot(db_path, out_dir, now=now, include_services=include_services)
+    return out_dir / manifest["file"]
 
 
 def prune_snapshots(out_dir: Path, keep: int) -> None:
@@ -164,6 +176,63 @@ def download_snapshot(manifest: Manifest, base_url: str, dest_dir: Path, *, urlo
 
 class SnapshotStore(Protocol):
     def import_database(self, path: Path, *, min_updated_at: float) -> SnapshotImport: ...
+
+
+@dataclass(frozen=True)
+class FileImport:
+    counts: SnapshotImport
+    schema: int
+    backup: Path
+    duration_s: float
+    skipped_old: int
+
+
+class NewerSchema(ValueError):
+    """The uploaded file requires a newer EDCR."""
+
+
+class BadSnapshot(ValueError):
+    """The uploaded file is not a supported, intact market snapshot."""
+
+
+def import_file(gz_path: Path, store: SnapshotStore, *, backup: Callable[[], Path],
+                now: Callable[[], float], max_age_s: float) -> FileImport:
+    """Validate a disposable copy, back up the live store, then merge newest wins."""
+    started = now()
+    min_updated_at = started - max_age_s
+    with TemporaryDirectory(prefix="market-file-import-") as tmp:
+        path = Path(tmp) / "markets.sqlite3"
+        try:
+            with gzip.open(gz_path, "rb") as source, path.open("wb") as output:
+                shutil.copyfileobj(source, output, length=1024 * 1024)
+        except (gzip.BadGzipFile, EOFError, zlib.error) as error:
+            raise BadSnapshot("Invalid or incomplete gzip snapshot") from error
+        try:
+            with closing(sqlite3.connect(path)) as db:
+                if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
+                    raise BadSnapshot("Snapshot integrity check failed")
+                schema = db.execute("PRAGMA user_version").fetchone()[0]
+            if schema > SCHEMA_VERSION:
+                raise NewerSchema("This file is from a newer EDCR; update this hub first")
+            if schema < 1:
+                raise BadSnapshot(f"Unsupported market schema {schema}")
+            if schema < SCHEMA_VERSION:
+                try:
+                    migrate_file(path)
+                except ValueError as error:
+                    raise BadSnapshot(str(error)) from error
+            with closing(sqlite3.connect(path)) as db:
+                skipped_old = db.execute(
+                    "SELECT COUNT(*) FROM market WHERE updated_at < ?", (min_updated_at,),
+                ).fetchone()[0]
+        except sqlite3.DatabaseError as error:
+            raise BadSnapshot("Invalid SQLite market snapshot") from error
+        backup_path = backup()
+        try:
+            counts = store.import_database(path, min_updated_at=min_updated_at)
+        except sqlite3.DatabaseError as error:
+            raise BadSnapshot("Invalid SQLite market snapshot") from error
+    return FileImport(counts, schema, backup_path, now() - started, skipped_old)
 
 
 def fetch_and_import(

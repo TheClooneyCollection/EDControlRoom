@@ -38,6 +38,7 @@ def main(argv: list[str] | None) -> int:
     write = commands.add_parser("write", help="Write a snapshot from a database")
     write.add_argument("db_path", type=Path)
     write.add_argument("out_dir", type=Path)
+    write.add_argument("--no-services", action="store_true", help="Exclude station services")
     write.add_argument("--keep", type=positive_int, help="Keep the newest N snapshots (default: keep all)")
     publishing = commands.add_parser("publish", help="Publish to an S3-compatible bucket")
     publishing.add_argument("db_path", type=Path)
@@ -62,7 +63,8 @@ def main(argv: list[str] | None) -> int:
                   f"{result.seconds:.3f} seconds")
             return 0
         if args.command == "write":
-            manifest = write_snapshot(args.db_path, args.out_dir, now=lambda: datetime.now(timezone.utc))
+            manifest = write_snapshot(args.db_path, args.out_dir, now=lambda: datetime.now(timezone.utc),
+                                      include_services=not args.no_services)
             if args.keep is not None:
                 prune_snapshots(args.out_dir, args.keep)
         else:
