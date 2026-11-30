@@ -19,13 +19,22 @@ The EDDN listener is on by default on hub and standalone servers; peers use thei
 
 ## Sharing a snapshot as files
 
-To give someone your market data without hosting anything, export a snapshot and send them the folder:
+To share market data without hosting anything, open **Routes** (`/routes`) on the hub or standalone server and use the **EDDN listener** panel. Peers use their hub's `/routes`; the buttons are hidden on a peer.
+
+1. Leave **Include station services** checked to share service listings too, or uncheck it to leave them out. Click **Export** and send the downloaded `markets-<time>.sqlite3.gz` file.
+2. On the receiving server, click **Import**, choose the `.gz` file and confirm the merge inline. A `.gz` from a CLI export folder also works; no manifest is needed for the browser import.
+
+Import merges newest-wins: newer local markets are kept. Before merging, the server writes `<db>.pre-import.bak` beside the market database, replacing the previous backup. The listener can stay running. Markets older than `eddn.max_age_days` (7 days by default) are skipped; the result shows imported counts, how many were skipped, the backup path and duration. Browser uploads are capped at 512 MB compressed.
+
+Snapshots contain the market store (systems, stations, markets, prices, carriers and optionally station services). Haul history, journal events and the recent-markets list are not included.
+
+For command-line sharing, export a snapshot folder:
 
 ```sh
 uv run python3 tools/market_snapshot.py write .eddn_markets.sqlite3 artifacts/snapshot-export
 ```
 
-This writes `manifest.json` and a `markets-<time>.sqlite3.gz` (about 30 MB). Keep both files in one folder; the manifest names the data file. The market database holds only EDDN data (systems, stations, markets, carriers); journal events live in a separate database and are not included.
+This writes `manifest.json` and a `markets-<time>.sqlite3.gz` (about 30 MB), including station services by default; add `--no-services` to omit them. Keep both files in one folder for a CLI import; the manifest names the data file.
 
 The receiver imports it with a `file://` URL to the manifest (on Windows, `file:///C:/path/to/manifest.json`):
 
