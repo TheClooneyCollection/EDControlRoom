@@ -46,7 +46,12 @@ powershell -ExecutionPolicy Bypass -File tools\windows\edcr.ps1 -Mode peer
 
 `-ExecutionPolicy Bypass` applies only to that PowerShell process; it does not change your saved execution policy. Run only a script you trust.
 
-The launcher window is titled `EDCR <mode>`. It closes older launcher/app processes identified by this repo's absolute paths, pulls with `git pull --ff-only`, syncs dependencies when the pull changes `uv.lock`, and opens Control Room in a separate console. In the **launcher window**, press **R** to stop Control Room, pull and restart, or **Q** to stop it and quit. After an update error, fix the reported problem and press R to retry. Manually started processes without this repo's absolute path in their command line cannot be identified and must be closed manually.
+The launcher reopens itself once in its own window, titled `EDCR <mode>`. Supported modes are `serve`, `lan`, `local`, `hub` and `peer`; `connect` needs a server target and is not offered here.
+
+- It closes older launcher/app processes identified by this repo's absolute paths. Manually started processes without the absolute script path must be closed manually.
+- It pulls with `git pull --ff-only`, syncs when the pull changes `uv.lock`, and opens Control Room in a separate console. If pulling fails, it warns and starts the current checkout; a sync failure prevents that launch.
+- In the **launcher window**, press **R** to stop Control Room, pull and restart, or **Q** to stop it and quit. Use **Q**, not the window close button, to ensure the child process is stopped.
+- If Control Room exits within about two seconds, the launcher prints its exit code and stays open. Fix any reported problem and press R to retry.
 
 For an optional desktop shortcut, use the same command with a quoted absolute path to `tools\windows\edcr.ps1` as its target; the launcher finds the repo from its own location, so no particular **Start in** folder is required.
 

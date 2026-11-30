@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `423`
-- Latest generated iteration number: `556`
+- Generated iteration count: `424`
+- Latest generated iteration number: `557`
 
 ## Iteration 134
 
@@ -12075,3 +12075,32 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 ## Follow-ups
 
 - Live-validate on Windows: paths with spaces, older same-repo windows, another checkout left running, R/Q cleanup, pull/sync failures and lockfile updates. No PowerShell runtime was available locally.
+
+## Iteration 557
+
+- When: `2026-11-30 23:32`
+- Area: `windows`
+- Title: `windows-launcher-review-fixes`
+- Source: [2026-11-30-23-32___windows____windows-launcher-review-fixes.md](iteration-logs/2026-11-30-23-32___windows____windows-launcher-review-fixes.md)
+
+# Iteration Log
+
+- Area: `windows`
+- Title: `windows-launcher-review-fixes`
+- Started: `2026-11-30 23:32`
+
+## Summary
+
+- Applied launcher review feedback; Windows execution remains untested.
+
+## Changes
+
+- Failed pulls now warn and launch the existing checkout; failed explicit dependency sync still prevents launch. Native Git/uv calls use Continue and exit-code checks, with Stop restored afterward.
+- Excluded connect (requires a target) from supported modes and updated the static parity check.
+- A hidden Relaunched switch limits reopening to once; cleanup excludes the bootstrap parent, waits briefly after taskkill, and child startup reports early exit codes after two seconds while keeping R/Q available.
+- Installation instructions use short bullets and explain the dedicated window, supported modes, fallback behavior and using Q instead of the close button.
+- Full suite passed: 1468 tests in 1.254s, 1 skipped. Timing exceeds the 1.0276s budget; the required timing report was rerun. Existing web tests remain the main hotspots.
+
+## Follow-ups
+
+- Validate PowerShell parsing and live Windows process/window behavior, offline startup, sync failure and early child exit before describing the launcher as Windows-tested.
