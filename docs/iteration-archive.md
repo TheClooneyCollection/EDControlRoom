@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `422`
-- Latest generated iteration number: `555`
+- Generated iteration count: `423`
+- Latest generated iteration number: `556`
 
 ## Iteration 134
 
@@ -12046,3 +12046,32 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 - HTTP and DOM flows cover ship defaults, manual overrides, blank fallback, hub-owned peer searches, and source labels.
 - Full suite: 1466 tests passed, one skipped, 1.244 s. Timing budget (1.0262 s) remains exceeded; unchanged main also exceeds its budget (1465 tests, 1.342 s). Timing report identifies existing Node process-based web flows as the largest costs; no unrelated performance refactor included.
 - Live browser/game validation remains pending; incomplete legacy Loadout data follows the existing shared helper's configured fallback.
+
+## Iteration 556
+
+- When: `2026-11-30 23:28`
+- Area: `windows`
+- Title: `windows-launcher-script`
+- Source: [2026-11-30-23-28___windows____windows-launcher-script.md](iteration-logs/2026-11-30-23-28___windows____windows-launcher-script.md)
+
+# Iteration Log
+
+- Area: `windows`
+- Title: `windows-launcher-script`
+- Started: `2026-11-30 23:28`
+
+## Summary
+
+- Added a Windows pull-and-restart launcher; it has not been run on Windows yet.
+
+## Changes
+
+- `tools/windows/edcr.ps1` resolves its own repo, accepts the Control Room modes, cleans up only processes identified by that checkout's absolute script paths, pulls fast-forward only, syncs on a pulled lockfile change, and offers R/Q controls in a separate launcher console.
+- Relative launcher invocations reopen using the absolute script path so later launches can identify them. Control Room also receives an absolute path. Manually launched relative commands cannot be identified safely.
+- Windows install instructions cover execution policy, shortcut setup, keys and the live-validation gap; runtime status retains its 20-line limit.
+- Two cheap packaging tests check the documented launcher and parity with argparse modes.
+- Full suite: 1468 tests in 1.271s, OK (1 skipped). Sandbox socket restrictions required an unrestricted rerun. Runtime exceeds the 1.0276s budget; timing report identifies existing web/HTTP tests as hotspots, outside this launcher slice.
+
+## Follow-ups
+
+- Live-validate on Windows: paths with spaces, older same-repo windows, another checkout left running, R/Q cleanup, pull/sync failures and lockfile updates. No PowerShell runtime was available locally.

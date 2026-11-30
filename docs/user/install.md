@@ -34,6 +34,24 @@ With `uv` (recommended):
 4. Run `uv sync`.
 5. Start Elite Dangerous.
 
+### Pull and restart launcher
+
+With Git and `uv` on PATH, run the [Windows launcher](../../tools/windows/edcr.ps1) from the repo in a Windows desktop PowerShell session:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\windows\edcr.ps1
+# Optional mode (default: lan):
+powershell -ExecutionPolicy Bypass -File tools\windows\edcr.ps1 -Mode peer
+```
+
+`-ExecutionPolicy Bypass` applies only to that PowerShell process; it does not change your saved execution policy. Run only a script you trust.
+
+The launcher window is titled `EDCR <mode>`. It closes older launcher/app processes identified by this repo's absolute paths, pulls with `git pull --ff-only`, syncs dependencies when the pull changes `uv.lock`, and opens Control Room in a separate console. In the **launcher window**, press **R** to stop Control Room, pull and restart, or **Q** to stop it and quit. After an update error, fix the reported problem and press R to retry. Manually started processes without this repo's absolute path in their command line cannot be identified and must be closed manually.
+
+For an optional desktop shortcut, use the same command with a quoted absolute path to `tools\windows\edcr.ps1` as its target; the launcher finds the repo from its own location, so no particular **Start in** folder is required.
+
+This launcher has **not been run on Windows yet**. Its static checks do not validate Windows process cleanup or console interaction.
+
 ## Steam Deck / Linux
 
 Run these in Konsole (Desktop Mode) or over `ssh`. Everything goes into your home folder, which SteamOS updates leave alone; the system partition is read-only, so do not use `sudo` or `pacman`.
