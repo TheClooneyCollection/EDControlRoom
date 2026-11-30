@@ -91,6 +91,63 @@
       const result = document.getElementById("eddn-database-result");
       const databaseError = document.getElementById("eddn-database-error");
       let selectedFile = null;
+      let stopTimer = () => {};
+
+      const megabytes = bytes => (bytes / 1048576).toFixed(1);
+
+      function startTimer(label) {
+        stopTimer();
+        const started = Date.now();
+        const tick = () => {
+          const seconds = Math.floor((Date.now() - started) / 1000);
+          result.textContent = `${label} ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+        };
+        tick();
+        const id = setInterval(tick, 1000);
+        stopTimer = () => { clearInterval(id); stopTimer = () => {}; };
+      }
+
+      async function readDownload(response) {
+        const total = Number(response.headers.get("Content-Length")) || 0;
+        const reader = response.body.getReader();
+        const chunks = [];
+        let received = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          received += value.length;
+          result.textContent = `Downloading ${megabytes(received)}${total ? ` / ${megabytes(total)}` : ""} MB`;
+        }
+        return new Blob(chunks, { type: "application/gzip" });
+      }
+
+      function upload(url, file) {
+        return new Promise((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open("POST", url.toString());
+          xhr.setRequestHeader("Content-Type", "application/gzip");
+          xhr.upload.onprogress = (event) => {
+            if (!event.lengthComputable) return;
+            const percent = Math.floor(event.loaded / event.total * 100);
+            result.textContent = `Uploading ${percent}% (${megabytes(event.loaded)} / ${megabytes(event.total)} MB)`;
+          };
+          xhr.upload.onload = () => startTimer("Merging...");
+          xhr.onerror = () => reject(new Error("network error"));
+          xhr.onabort = () => reject(new Error("upload aborted"));
+          xhr.onload = () => {
+            let body = {};
+            try { body = JSON.parse(xhr.responseText); } catch (error) { /* plain text error */ }
+            if (xhr.status < 200 || xhr.status >= 300) {
+              reject(new Error(body?.message || body?.detail || `HTTP ${xhr.status}`));
+            } else {
+              resolve(body);
+            }
+          };
+          result.textContent = "Uploading 0%";
+          xhr.send(file);
+        });
+      }
 
       function busy(operation) {
         databasePending = Boolean(operation);
@@ -117,9 +174,11 @@
         busy("export");
         clearMessage();
         try {
+          startTimer("Preparing file...");
           const response = await checkResponse(await fetch(
             requestUrl(`/api/eddn-export?services=${services.checked ? "1" : "0"}`), { method: "GET" }));
-          const blob = await response.blob();
+          stopTimer();
+          const blob = await readDownload(response);
           const disposition = response.headers.get("Content-Disposition") || "";
           const filename = /filename="?([^";]+)"?/i.exec(disposition);
           const url = URL.createObjectURL(blob);
@@ -132,8 +191,10 @@
           setTimeout(() => URL.revokeObjectURL(url), 0);
           result.textContent = `Exported ${link.download}`;
         } catch (error) {
+          result.textContent = "";
           showError("export market database", error);
         } finally {
+          stopTimer();
           busy("");
         }
       });
@@ -160,18 +221,17 @@
         busy("import");
         clearMessage();
         try {
-          const response = await checkResponse(await fetch(requestUrl("/api/eddn-import"), {
-            method: "POST", headers: { "Content-Type": "application/gzip" }, body: selectedFile,
-          }));
-          const summary = await response.json();
+          const summary = await upload(requestUrl("/api/eddn-import"), selectedFile);
           const counts = summary.imported;
           result.textContent = `Imported ${counts.markets} markets, ${counts.prices} prices, ${counts.systems} systems, ${counts.stations} stations, ${counts.carriers} carriers, ${counts.services} station services. Skipped too old: ${summary.skipped_old}. Backup: ${summary.backup}. Duration: ${summary.duration_s.toFixed(1)} s.`;
           selectedFile = null;
           confirmation.hidden = true;
         } catch (error) {
+          result.textContent = "";
           showError("import market database", error);
           return;
         } finally {
+          stopTimer();
           busy("");
         }
         try {

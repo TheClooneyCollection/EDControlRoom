@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `419`
-- Latest generated iteration number: `552`
+- Generated iteration count: `420`
+- Latest generated iteration number: `553`
 
 ## Iteration 134
 
@@ -11975,3 +11975,29 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 ## Follow-ups
 
 - Not yet seen in a browser; restart the hub to pick up the markup.
+
+## Iteration 553
+
+- When: `2026-11-30 11:44`
+- Area: `control-room`
+- Title: `db-io-progress`
+- Source: [2026-11-30-11-44_control-room_db-io-progress.md](iteration-logs/2026-11-30-11-44_control-room_db-io-progress.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `db-io-progress`
+- Started: `2026-11-30 11:44`
+
+## Summary
+
+- M18: client-side progress for the /routes Market database Export and Import. Server unchanged.
+
+## Changes
+
+- `web/eddn-status.js`: Export shows "Preparing file... m:ss" until headers, then reads the body with `getReader()` and shows "Downloading X / Y MB" (Y from Content-Length when present). Import uploads with `XMLHttpRequest` ("Uploading NN% (X / Y MB)"), then "Merging... m:ss" after `upload.onload`. Timers stop on every exit path; error parsing (`message`/`detail`/`HTTP n`) and disabled controls are unchanged.
+- `tests/test_eddn_status_web.py`: fake XHR, body reader, Blob and timers.
+
+## Follow-ups
+
+- Nobody has checked this in a browser yet; a large real export/import would confirm the progress text.

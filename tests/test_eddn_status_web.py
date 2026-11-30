@@ -115,18 +115,44 @@ const el = id => elements['eddn-' + id];
 let status = {database_io: true, listener: {}, store: {markets: 0}};
 const requests = [], downloads = [], revoked = [];
 let failure = null, offline = false, release;
+const observedProgress = [];
 let pause = false, observed, statusOffline = false;
 const summary = {imported: {markets: 1, prices: 2, systems: 3, stations: 4, carriers: 5, services: 6},
   skipped_old: 7, backup: 'data/markets.pre-import.bak', duration_s: 1.25};
-const blob = {};
+let blob = null;
+class BrowserBlob {constructor(chunks, options) {this.chunks = chunks; this.options = options; blob = this;}}
 class BrowserURL extends URL {}
 BrowserURL.createObjectURL = value => {assert.equal(value, blob); return 'blob:snapshot';};
 BrowserURL.revokeObjectURL = value => revoked.push(value);
+const timers = [], cleared = [], uploads = [];
+let clock = 0, contentLength = '3145728';
+class FakeXHR {
+  constructor() {this.upload = {}; this.headers = {}; uploads.push(this);}
+  open(method, url) {this.method = method; this.url = new URL(url);}
+  setRequestHeader(name, value) {this.headers[name] = value;}
+  async send(body) {
+    this.body = body;
+    if (pause) await new Promise(resolve => {release = resolve;});
+    if (offline) return this.onerror();
+    this.upload.onprogress({lengthComputable: true, loaded: 1572864, total: 3145728});
+    this.upload.onprogress({lengthComputable: false});
+    this.upload.onload();
+    if (failure) {
+      this.status = failure.code;
+      this.responseText = failure.plainText ? 'Unexpected token' : JSON.stringify(failure.body);
+    } else {
+      this.status = 200; this.responseText = JSON.stringify(summary);
+    }
+    this.onload();
+  }
+}
 const window = {location: new URL('http://test/routes?node=peer'),
   EDCR_WEB_CONFIG: {authQueryParameterName: 'token'},
   dispatchEvent: event => {observed = event.detail;}};
 vm.runInNewContext(fs.readFileSync('web/eddn-status.js', 'utf8'), {
-  window, URL: BrowserURL, setTimeout: fn => fn(),
+  window, URL: BrowserURL, Blob: BrowserBlob, XMLHttpRequest: FakeXHR, setTimeout: fn => fn(),
+  setInterval: fn => {timers.push(fn); return timers.length;}, clearInterval: id => cleared.push(id),
+  Date: {now: () => clock},
   CustomEvent: function(type, init) {this.detail = init.detail;},
   document: {getElementById: id => elements[id], body: {appendChild() {}},
     createElement: tag => {assert.equal(tag, 'a'); return {
@@ -136,14 +162,22 @@ vm.runInNewContext(fs.readFileSync('web/eddn-status.js', 'utf8'), {
     requests.push({url, ...options});
     if (pause) await new Promise(resolve => {release = resolve;});
     if (offline || (statusOffline && url.pathname === '/api/eddn-status')) throw Error('offline');
-    if (failure) return {ok: false, status: failure.code, json: async () => {
+    if (failure && url.pathname === '/api/eddn-export') return {ok: false, status: failure.code, json: async () => {
       if (failure.plainText) throw new SyntaxError('Unexpected token');
       return failure.body;
     }};
-    if (url.pathname === '/api/eddn-export') return {ok: true, blob: async () => blob,
-      headers: {get: name => {assert.equal(name, 'Content-Disposition');
-        return 'attachment; filename="markets-20261130.sqlite3.gz"';}}};
-    return {ok: true, json: async () => url.pathname === '/api/eddn-import' ? summary : status};
+    if (url.pathname === '/api/eddn-export') {
+      const chunks = [{length: 1048576}, {length: 2097152}];
+      return {ok: true, body: {getReader: () => ({read: async () => {
+        if (pause) await new Promise(resolve => {release = resolve;});
+        const value = chunks.shift();
+        if (value) observedProgress.push(el('database-result').textContent);
+        return value ? {done: false, value} : {done: true};
+      }})},
+        headers: {get: name => name === 'Content-Length' ? contentLength : (assert.equal(name, 'Content-Disposition'),
+          'attachment; filename="markets-20261130.sqlite3.gz"')}};
+    }
+    return {ok: true, json: async () => status};
   }
 });
 const client = window.EDCREddnStatus.create({accessToken: () => 'secret'});
@@ -166,14 +200,20 @@ function chooseFile() {
     pause = true;
     const exporting = click('export');
     assert.equal(el('export').textContent, 'Exporting…');
+    assert.equal(el('database-result').textContent, 'Preparing file... 0:00');
+    observedProgress.length = 0;
     assert.equal(el('import').disabled, true);
     const count = requests.length;
     await click('export'); await click('import');
     assert.equal(requests.length, count);
     pause = false; release(); await exporting;
+    assert.equal(observedProgress[1], 'Downloading 1.0 / 3.0 MB');
+    assert.equal(el('database-result').textContent, 'Exported markets-20261130.sqlite3.gz');
+    assert.equal(cleared.length, timers.length);
     assert.equal(requests.at(-1).url.searchParams.get('services'), include ? '1' : '0');
     assert.equal(downloads.at(-1).download, 'markets-20261130.sqlite3.gz');
     assert.equal(downloads.at(-1).href, 'blob:snapshot');
+    assert.equal(blob.chunks.length, 2);
     assert.equal(el('export').disabled, false);
   }
   assert.equal(revoked.length, 2);
@@ -218,20 +258,26 @@ function chooseFile() {
   await click('export');
   assert.match(el('database-error').textContent, /offline/);
   await click('import-merge');
-  assert.match(el('database-error').textContent, /offline/);
+  assert.equal(el('database-error').textContent, 'Could not import market database: network error');
+  assert.equal(el('database-result').textContent, '');
   offline = false;
   pause = true;
   const importing = click('import-merge');
   assert.equal(el('import').textContent, 'Importing…');
   assert.equal(el('export').disabled, true);
   assert.equal(el('import-cancel').disabled, true);
-  const upload = requests.at(-1);
+  const upload = uploads.at(-1);
+  assert.equal(el('database-result').textContent, 'Uploading 0%');
   assert.equal(upload.body, file);
   assert.equal(upload.headers['Content-Type'], 'application/gzip');
   assert.equal(upload.method, 'POST');
   assert.equal(upload.url.pathname, '/api/eddn-import');
+  assert.equal(upload.url.searchParams.get('token'), 'secret');
+  const timersBefore = timers.length;
   status = {...status, store: {markets: 1}};
   pause = false; release(); await importing;
+  assert.equal(timers.length, timersBefore + 1);
+  assert.equal(cleared.length, timers.length);
   assert.equal(requests.at(-1).url.pathname, '/api/eddn-status');
   assert.equal(observed.store.markets, 1);
   assert.equal(el('import-confirm').hidden, true);
