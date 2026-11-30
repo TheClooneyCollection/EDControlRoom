@@ -136,7 +136,10 @@ vm.runInNewContext(fs.readFileSync('web/eddn-status.js', 'utf8'), {
     requests.push({url, ...options});
     if (pause) await new Promise(resolve => {release = resolve;});
     if (offline || (statusOffline && url.pathname === '/api/eddn-status')) throw Error('offline');
-    if (failure) return {ok: false, status: failure.code, json: async () => failure.body};
+    if (failure) return {ok: false, status: failure.code, json: async () => {
+      if (failure.plainText) throw new SyntaxError('Unexpected token');
+      return failure.body;
+    }};
     if (url.pathname === '/api/eddn-export') return {ok: true, blob: async () => blob,
       headers: {get: name => {assert.equal(name, 'Content-Disposition');
         return 'attachment; filename="markets-20261130.sqlite3.gz"';}}};
@@ -201,6 +204,15 @@ function chooseFile() {
   }
   await click('export');
   assert.match(el('database-error').textContent, /HTTP 503/);
+  for (const code of [500, 413]) {
+    failure = {code, plainText: true};
+    await click('export');
+    assert.equal(el('database-error').textContent, `Could not export market database: HTTP ${code}`);
+    assert.equal(el('export').disabled, false);
+    await click('import-merge');
+    assert.equal(el('database-error').textContent, `Could not import market database: HTTP ${code}`);
+    assert.equal(el('import').disabled, false);
+  }
   failure = null;
   offline = true;
   await click('export');
@@ -227,7 +239,7 @@ function chooseFile() {
   assert.equal(el('import').textContent, 'Import');
   assert.equal(el('export').disabled, false);
   for (const text of ['1 markets', '2 prices', '3 systems', '4 stations', '5 carriers',
-    '6 station services', 'Skipped too old: 7', summary.backup, '1.25 s']) {
+    '6 station services', 'Skipped too old: 7', summary.backup, '1.3 s']) {
     assert.ok(el('database-result').textContent.includes(text), text);
   }
   for (const request of requests) {

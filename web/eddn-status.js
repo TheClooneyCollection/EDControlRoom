@@ -19,8 +19,8 @@
 
     async function checkResponse(response) {
       if (!response.ok) {
-        const status = await response.json();
-        throw new Error(status.message || status.detail || `HTTP ${response.status}`);
+        const status = await response.json().catch(() => ({}));
+        throw new Error(status?.message || status?.detail || `HTTP ${response.status}`);
       }
       return response;
     }
@@ -165,7 +165,7 @@
           }));
           const summary = await response.json();
           const counts = summary.imported;
-          result.textContent = `Imported ${counts.markets} markets, ${counts.prices} prices, ${counts.systems} systems, ${counts.stations} stations, ${counts.carriers} carriers, ${counts.services} station services. Skipped too old: ${summary.skipped_old}. Backup: ${summary.backup}. Duration: ${summary.duration_s} s.`;
+          result.textContent = `Imported ${counts.markets} markets, ${counts.prices} prices, ${counts.systems} systems, ${counts.stations} stations, ${counts.carriers} carriers, ${counts.services} station services. Skipped too old: ${summary.skipped_old}. Backup: ${summary.backup}. Duration: ${summary.duration_s.toFixed(1)} s.`;
           selectedFile = null;
           confirmation.hidden = true;
         } catch (error) {
