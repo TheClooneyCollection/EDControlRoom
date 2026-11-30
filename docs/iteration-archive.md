@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `418`
-- Latest generated iteration number: `551`
+- Generated iteration count: `419`
+- Latest generated iteration number: `552`
 
 ## Iteration 134
 
@@ -11947,3 +11947,31 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 
 - Not tried in a live browser or against a real 30 MB snapshot; no pre-existing older-schema fixture exists (`SCHEMA_VERSION` is 1), so the migrate branch only delegates to `migrate_file`.
 - Full-suite time was already over the 0.0007 s/test budget before this mission (about 1.3 s for 1450 tests); existing web fixtures dominate.
+
+## Iteration 552
+
+- When: `2026-11-30 11:24`
+- Area: `control-room`
+- Title: `move-db-io-controls-top`
+- Source: [2026-11-30-11-24_control-room_move-db-io-controls-top.md](iteration-logs/2026-11-30-11-24_control-room_move-db-io-controls-top.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `move-db-io-controls-top`
+- Started: `2026-11-30 11:24`
+
+## Summary
+
+- M17: moved the market database Export/Import controls on `/routes` out of the collapsed EDDN listener panel into their own always-visible panel above the routes panel.
+
+## Changes
+
+- `web/routes.html`: `div#eddn-database` (same ids) now sits in a new "Market database" section before the routes panel.
+- `web/haul-ui.css`: dropped `.eddn-database` from the collapsed-panel hide rule.
+- `web/eddn-status.js` untouched; still hidden when `database_io` is false.
+- `docs/status/control-room.md`: location updated.
+
+## Follow-ups
+
+- Not yet seen in a browser; restart the hub to pick up the markup.

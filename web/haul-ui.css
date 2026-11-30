@@ -1978,8 +1978,7 @@
   transform: rotate(180deg);
 }
 
-.activity-panel:not(.expanded) .activity-list,
-.activity-panel:not(.expanded) .eddn-database {
+.activity-panel:not(.expanded) .activity-list {
   display: none;
 }
 
