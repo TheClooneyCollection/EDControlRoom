@@ -41,6 +41,7 @@ class RouteMarket:
     # A carrier's display name from its signal; "" when unknown.
     carrier_name: str
     allegiance: str | None
+    allegiance_source: str | None
     # commodity -> (buy price, supply) where the station sells to us
     exports: dict[str, tuple[int, int]] = field(default_factory=dict)
     # commodity -> (sell price, demand) where the station buys from us
@@ -159,7 +160,10 @@ def load_route_market_selection(
                ca.access, cn.name,
                sn.address, st.system_name, st.updated_at, cs.system_address, cs.seen_at, sc.scanned_at,
                COALESCE(NULLIF(TRIM(st.allegiance), ''), NULLIF(TRIM(sa.allegiance), ''),
-                        NULLIF(TRIM(sn.allegiance), ''))
+                        NULLIF(TRIM(sn.allegiance), '')),
+               CASE WHEN NULLIF(TRIM(st.allegiance), '') IS NOT NULL THEN 'station'
+                    WHEN COALESCE(NULLIF(TRIM(sa.allegiance), ''), NULLIF(TRIM(sn.allegiance), ''))
+                         IS NOT NULL THEN 'system' END
         FROM market m
         LEFT JOIN station st ON st.market_id = m.market_id
         LEFT JOIN carrier_access ca ON ca.market_id = m.market_id
@@ -175,7 +179,7 @@ def load_route_market_selection(
     markets: dict[int, RouteMarket] = {}
     allegiances = {value.casefold() for value in filters.allegiances}
     for (market_id, station, system, is_carrier, updated_at, station_type, dist_ls, max_pad, x, y, z,
-         access, carrier_name, address, station_system, station_at, seen_address, seen_at, scanned_at, allegiance) in rows:
+         access, carrier_name, address, station_system, station_at, seen_address, seen_at, scanned_at, allegiance, allegiance_source) in rows:
         station_type = station_type or ""
         # A newer commodity message rewrites market.is_carrier from the name alone, so a
         # named carrier ("VAON") loses the flag; its station type still says FleetCarrier.
@@ -216,7 +220,7 @@ def load_route_market_selection(
         markets[market_id] = RouteMarket(
             market_id=market_id, station=station, system=system, x=x, y=y, z=z,
             station_type=station_type, dist_ls=dist_ls, is_surface=is_surface, updated_at=updated_at,
-            allegiance=allegiance, is_carrier=is_carrier, carrier_access=access,
+            allegiance=allegiance, allegiance_source=allegiance_source, is_carrier=is_carrier, carrier_access=access,
             carrier_name=(carrier_name or "") if is_carrier else "",
         )
     for market_id, commodity, buy, sell, supply, demand in db.execute(

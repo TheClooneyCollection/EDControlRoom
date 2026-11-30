@@ -55,9 +55,6 @@ LARGE = {"Small": 4, "Medium": 4, "Large": 2}
 @cache
 def _galaxy_database() -> bytes:
     store = memory_store()
-    for table in ("station", "system"):
-        if "allegiance" not in {row[1] for row in store._db.execute(f"PRAGMA table_info({table})")}:
-            store._db.execute(f"ALTER TABLE {table} ADD COLUMN allegiance TEXT")
     add_station(store, 1, "Galileo", "Sol", 0.0, "Ocellus", LARGE,
                 [price("gold", buy=9000, stock=5000), price("silver", sell=5200, demand=9000)])
     add_station(store, 2, "Alpha Port", "Alpha", 10.0, "Coriolis", LARGE,
@@ -288,6 +285,8 @@ class EddnRoutesApiTests(unittest.TestCase):
             route = payload["routes"][0]
             self.assertEqual([route[end]["allegiance"] for end in ("station_1", "station_2")],
                              ["Federation", "Alliance"])
+            self.assertEqual([route[end]["allegiance_source"] for end in ("station_1", "station_2")],
+                             ["system", "station"])
             self.assertEqual(payload["allegiances"], ["Alliance", "Empire", "Federation", "Independent"])
             for selected in ("Federation", "Alliance"):
                 filtered = search(selected)
@@ -300,6 +299,7 @@ class EddnRoutesApiTests(unittest.TestCase):
             store._db.execute("UPDATE system SET allegiance = NULL WHERE name = 'Alpha'")
             unknown = search("Federation")
             self.assertIsNone(unknown["routes"][0]["station_2"]["allegiance"])
+            self.assertIsNone(unknown["routes"][0]["station_2"]["allegiance_source"])
             self.assertEqual(unknown["markets_left_out"]["allegiance"], 1)
             store._db.execute("UPDATE station SET allegiance = 'PilotsFederation' WHERE market_id = 2")
             custom = search("Federation,PilotsFederation")

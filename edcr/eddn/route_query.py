@@ -177,7 +177,8 @@ def run_route_query(
             raise RouteQueryError(f"{query.system} has no coordinates in the EDDN database yet.")
         markets, left_out = load_route_market_selection(db, query.filters, now=now)
         allegiances = sorted({row[0].strip() for row in db.execute(
-            "SELECT allegiance FROM station UNION SELECT allegiance FROM system"
+            "SELECT DISTINCT allegiance FROM station WHERE allegiance IS NOT NULL "
+            "UNION ALL SELECT DISTINCT allegiance FROM system WHERE allegiance IS NOT NULL"
         ) if row[0] and row[0].strip()}, key=str.casefold)
     finally:
         db.close()
@@ -214,6 +215,7 @@ def route_payload(
             "is_carrier": market.is_carrier, "carrier_access": market.carrier_access,
             "carrier_name": market.carrier_name,
             "allegiance": market.allegiance,
+            "allegiance_source": market.allegiance_source,
             "ly_from_system": None if origin is None else round(math.dist(origin, (market.x, market.y, market.z)), 2),
         }
 

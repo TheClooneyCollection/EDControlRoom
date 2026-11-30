@@ -192,7 +192,9 @@ function stationCell(station) {
   ].filter(Boolean).join(" · ");
   const details = [
     station.system,
-    station.allegiance || "allegiance unknown",
+    station.allegiance
+      ? `${station.allegiance}${station.allegiance_source === "system" ? " (system)" : ""}`
+      : "allegiance unknown",
     station.dist_ls == null ? null : `${count(Math.round(station.dist_ls))} Ls`,
     station.is_carrier && access !== "all" ? carrierAccessLabel(access) : null
   ].filter(Boolean).join(" · ");

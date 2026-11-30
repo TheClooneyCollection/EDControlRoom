@@ -25,16 +25,20 @@ function element() {
 const elements = {};
 for (const match of html.matchAll(/<[^>]+id="([^"]+)"[^>]*>/g)) elements[match[1]] = element();
 const choices = [];
+const addedLabels = [];
 const group = elements['route-allegiances'];
 const groupHtml = html.slice(html.indexOf('id="route-allegiances"'), html.indexOf('None selected:'));
 for (const match of groupHtml.matchAll(/value="([^"]+)"/g)) choices.push({...element(), value: match[1]});
 assert.deepEqual(choices.map(i => i.value), ['Federation', 'Empire', 'Alliance', 'Independent']);
 group.querySelectorAll = () => choices;
-group.appendChild = label => choices.push({...element(), value: label.innerHTML.match(/value="([^"]+)"/)[1]});
+group.appendChild = label => {
+  addedLabels.push(label.innerHTML);
+  choices.push({...element(), value: label.innerHTML.match(/value="([^"]+)"/)[1]});
+};
 const document = {getElementById: id => elements[id], createElement: element,
   querySelectorAll: selector => selector === '#route-allegiances input:checked' ? choices.filter(i => i.checked) : []};
 const requests = [];
-const station = {station: 'Port', system: 'Sol', allegiance: 'Federation'};
+const station = {station: 'Port', system: 'Sol', allegiance: 'Federation', allegiance_source: 'system'};
 let payload = {query: {view: 'global', jumps: 4, max_route_ly: 68.8, filters: {}},
   markets_considered: 2, markets_left_out: {}, allegiances: ['PilotsFederation'],
   routes: [{station_1: station, station_2: {...station, allegiance: null}, trip_s: 600}]};
@@ -47,7 +51,7 @@ vm.runInNewContext(fs.readFileSync('web/routes.js', 'utf8'), {window, document, 
   await new Promise(setImmediate);
   assert.equal(requests.at(-1).searchParams.get('allegiances'), '');
   assert.ok(choices.some(i => i.value === 'PilotsFederation'));
-  assert.match(elements['route-table'].innerHTML, /Federation/);
+  assert.match(elements['route-table'].innerHTML, /Federation \(system\)/);
   assert.match(elements['route-table'].innerHTML, /allegiance unknown/);
   choices[0].checked = true;
   choices[1].checked = true;
@@ -67,6 +71,12 @@ vm.runInNewContext(fs.readFileSync('web/routes.js', 'utf8'), {window, document, 
   assert.equal(requests.at(-1).searchParams.get('allegiances'), '');
   assert.equal(elements['route-allegiances-left-out'].textContent, '');
   assert.match(elements['route-table'].innerHTML, /&lt;Empire&gt;/);
+  payload.allegiances.push('x" onmouseover="y');
+  payload.routes[0].station_1 = {...station, allegiance: 'Empire', allegiance_source: 'station'};
+  await group.handlers.change();
+  assert.equal(addedLabels.at(-1), '<input type="checkbox" value="x&quot; onmouseover=&quot;y"> x&quot; onmouseover=&quot;y');
+  assert.match(elements['route-table'].innerHTML, /Empire/);
+  assert.doesNotMatch(elements['route-table'].innerHTML, /Empire \(system\)/);
   payload.routes = [];
   payload.markets_left_out = {allegiance: 5};
   await group.handlers.change();
