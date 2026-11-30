@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, replace
+from datetime import datetime, timezone
+import shutil
+import tempfile
 import logging
 from pathlib import Path
 import socket
@@ -9,7 +12,10 @@ import sys
 import threading
 import time
 from urllib.request import urlopen
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable
+
+if TYPE_CHECKING:
+    from edcr.market_snapshot import FileImport
 
 import uvicorn
 
@@ -249,6 +255,7 @@ def serve_observer_mode(
     recent_markets_file = loaded.config.control_room.recent_markets_file
     haul_runs_file = loaded.config.control_room.haul_runs_file
     stop_background = threading.Event()
+    database_io_guard = threading.Lock()
     snapshot = None
     if store is not None and eddn_config.snapshot_url:
         snapshot = start_snapshot_refresh(
@@ -258,6 +265,28 @@ def serve_observer_mode(
             urlopen=urlopen, now=time.time, log=logging.getLogger("edcr.eddn").info,
             stop=stop_background,
         )
+
+    def export_market_db(include_services: bool) -> Path:
+        from edcr.market_snapshot import write_export_file
+        with database_io_guard:
+            if stop_background.is_set():
+                raise RuntimeError("Market store is shutting down")
+            directory = Path(tempfile.mkdtemp(prefix="edcr-export-"))
+            try:
+                return write_export_file(eddn_config.database_file, directory,
+                                         now=lambda: datetime.now(timezone.utc), include_services=include_services)
+            except BaseException:
+                shutil.rmtree(directory)
+                raise
+
+    def import_market_db(path: Path) -> FileImport:
+        from edcr.market_snapshot import import_file
+        with database_io_guard:
+            if stop_background.is_set():
+                raise RuntimeError("Market store is shutting down")
+            return import_file(path, snapshot if snapshot is not None else store,
+                               backup=lambda: store.backup_to(Path(str(eddn_config.database_file) + ".pre-import.bak")),
+                               now=time.time, max_age_s=eddn_config.max_age_days * 86400)
 
     def market_status() -> dict[str, Any]:
         status = eddn.status()
@@ -387,6 +416,8 @@ def serve_observer_mode(
         recent_markets_file=recent_markets_file,
         eddn_status=market_status,
         start_eddn=eddn.start,
+        export_market_db=export_market_db if store is not None else None,
+        import_market_db=import_market_db if store is not None else None,
         market_database_file=eddn_config.database_file if store is not None else None,
         journal_events_file=hub_config.journal_events_file if journal_store is not None else None,
         # Never save into the example config a server without config.toml runs on.
@@ -470,4 +501,5 @@ def serve_observer_mode(
         eddn.close()
         runtime_host.close()
         if store is not None:
-            store.close()
+            with database_io_guard:
+                store.close()

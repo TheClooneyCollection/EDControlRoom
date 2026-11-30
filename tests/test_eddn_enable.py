@@ -39,7 +39,7 @@ class EnableEddnTests(unittest.TestCase):
                 self.assertFalse(client.get('/api/eddn-status', params=params).json()['enabled'])
                 enabled = client.post('/api/eddn', params=params)
                 self.assertEqual(enabled.status_code, 200)
-                self.assertEqual(enabled.json(), {"enabled": True, "listener": {"connected": True}})
+                self.assertEqual(enabled.json(), {"enabled": True, "listener": {"connected": True}, "database_io": False})
                 self.assertEqual(client.get('/api/eddn-status', params=params).json(), enabled.json())
                 self.assertEqual(tomllib.loads(config.read_text())["eddn"], {"enabled": True, "relay": "keep"})
                 config.write_text('# already running\n', encoding='utf-8')

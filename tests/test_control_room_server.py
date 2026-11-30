@@ -453,7 +453,7 @@ class ControlRoomServerTests(unittest.TestCase):
 
     def test_http_endpoints_and_websocket_observer_stream(self) -> None:
         broker = InMemoryObserverSessionBroker()
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
             data_provider=_base_data_read_model,
             command_handler=None,
             broker=broker,
@@ -538,7 +538,7 @@ class ControlRoomServerTests(unittest.TestCase):
 
     def test_http_endpoints_include_cors_headers_for_browser_clients(self) -> None:
         broker = InMemoryObserverSessionBroker()
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
             data_provider=_base_data_read_model,
             command_handler=None,
             broker=broker,
@@ -571,7 +571,7 @@ class ControlRoomServerTests(unittest.TestCase):
 
     def test_message_schema_endpoint_is_public_and_matches_loaded_schema(self) -> None:
         broker = InMemoryObserverSessionBroker()
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
             data_provider=_base_data_read_model,
             command_handler=None,
             broker=broker,
@@ -589,7 +589,7 @@ class ControlRoomServerTests(unittest.TestCase):
 
     def test_haul_stats_api_auth_default_window_and_invalid_window(self) -> None:
         from datetime import datetime
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start, data_provider=_base_data_read_model, command_handler=None,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start, data_provider=_base_data_read_model, command_handler=None,
                                         broker=InMemoryObserverSessionBroker(), auth=SharedAccessTokenAuth("secret-token"))
         with TestClient(app) as client:
             self.assertEqual(client.get("/api/haul-stats").status_code, 401)
@@ -613,7 +613,7 @@ class ControlRoomServerTests(unittest.TestCase):
 
     def test_command_api_runs_command_text_and_rejects_bad_requests(self) -> None:
         recorder = _CommandHandlerRecorder()
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start, data_provider=_base_data_read_model, command_handler=recorder,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start, data_provider=_base_data_read_model, command_handler=recorder,
                                         broker=InMemoryObserverSessionBroker(), auth=SharedAccessTokenAuth("secret-token"))
         auth = {"Authorization": "Bearer secret-token"}
         with TestClient(app) as client:
@@ -630,7 +630,7 @@ class ControlRoomServerTests(unittest.TestCase):
         self.assertEqual(recorder.submitted_inputs, [("undock", True), ("dock", None)])
 
     def test_command_api_reports_unavailable_handler(self) -> None:
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start, data_provider=_base_data_read_model, command_handler=None,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start, data_provider=_base_data_read_model, command_handler=None,
                                         broker=InMemoryObserverSessionBroker(), auth=SharedAccessTokenAuth("secret-token"))
         with TestClient(app) as client:
             response = client.post("/api/command?access_token=secret-token", json={"raw_input": "undock"})
@@ -642,7 +642,7 @@ class ControlRoomServerTests(unittest.TestCase):
             host._controls = object()
             host._routine_active = True
             host._active_routine_name = "haul"
-            app = build_observer_server_app(start_eddn=unexpected_eddn_start, data_provider=host.dependencies.data_source.current, command_handler=host,
+            app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start, data_provider=host.dependencies.data_source.current, command_handler=host,
                                             broker=InMemoryObserverSessionBroker(), auth=SharedAccessTokenAuth("secret-token"))
             with TestClient(app) as client:
                 refused = client.post("/api/command?access_token=secret-token", json={"raw_input": "undock"})
@@ -665,7 +665,7 @@ class ControlRoomServerTests(unittest.TestCase):
                                               (tracking, None, 200, ["now"]),
                                               (busy, {"mode": "toggle"}, 400, []), (_base_data_read_model, None, 409, [])):
             recorder.cancel_modes.clear()
-            app = build_observer_server_app(start_eddn=unexpected_eddn_start, data_provider=provider, command_handler=recorder,
+            app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start, data_provider=provider, command_handler=recorder,
                                             broker=InMemoryObserverSessionBroker(), auth=SharedAccessTokenAuth("secret-token"))
             with TestClient(app) as client:
                 self.assertEqual(client.post("/api/stop").status_code, 401)
@@ -689,13 +689,13 @@ class ControlRoomServerTests(unittest.TestCase):
                                  (lambda: {"enabled": True, "listener": {"messages": 3}}, {"enabled": True, "listener": {"messages": 3}}),
                                  (lambda: {"enabled": False, "store": {"markets": 8}, "snapshot": {"mode": "timer"}},
                                   {"enabled": False, "store": {"markets": 8}, "snapshot": {"mode": "timer"}})):
-            app = build_observer_server_app(start_eddn=unexpected_eddn_start, data_provider=_base_data_read_model, command_handler=None,
+            app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start, data_provider=_base_data_read_model, command_handler=None,
                                             broker=InMemoryObserverSessionBroker(), auth=SharedAccessTokenAuth("secret-token"),
                                             eddn_status=status)
             with TestClient(app) as client:
                 self.assertEqual(client.get("/api/eddn-status").status_code, 401)
                 response = client.get("/api/eddn-status?access_token=secret-token")
-                self.assertEqual(response.json(), expected)
+                self.assertEqual(response.json(), {**expected, "database_io": False})
 
     def test_haul_stats_api_reads_configured_files_and_optional_journal(self) -> None:
         import json
@@ -709,7 +709,7 @@ class ControlRoomServerTests(unittest.TestCase):
             (root / "Journal.2020-01-01T000000.01.log").write_text(json.dumps(dict(
                 event="MarketSell", timestamp="2020-01-01T01:00:00Z", Type="gold", Count=1,
                 TotalSale=50, AvgPricePaid=10)) + "\n")
-            app = build_observer_server_app(start_eddn=unexpected_eddn_start, data_provider=_base_data_read_model, command_handler=None,
+            app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start, data_provider=_base_data_read_model, command_handler=None,
                 broker=InMemoryObserverSessionBroker(), auth=SharedAccessTokenAuth("secret-token"),
                 haul_runs_file=path, journal_dir=root)
             with TestClient(app) as client:
@@ -720,7 +720,7 @@ class ControlRoomServerTests(unittest.TestCase):
                 self.assertEqual(payload["runs"]["completed"]["profit"], 40)
                 self.assertEqual(payload["journal"]["sell_margin"], 40)
                 self.assertEqual(payload["journal"]["coverage"]["files"], 1)
-            unavailable = build_observer_server_app(start_eddn=unexpected_eddn_start, data_provider=_base_data_read_model, command_handler=None,
+            unavailable = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start, data_provider=_base_data_read_model, command_handler=None,
                 broker=InMemoryObserverSessionBroker(), auth=SharedAccessTokenAuth("secret-token"),
                 haul_runs_file=path, journal_dir=root / "missing")
             with TestClient(unavailable) as client:
@@ -731,7 +731,7 @@ class ControlRoomServerTests(unittest.TestCase):
 
     def test_browser_probe_endpoint_is_public_html(self) -> None:
         broker = InMemoryObserverSessionBroker()
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
             data_provider=_base_data_read_model,
             command_handler=None,
             broker=broker,
@@ -761,7 +761,7 @@ class ControlRoomServerTests(unittest.TestCase):
 
     def test_haul_web_endpoint_serves_static_page(self) -> None:
         broker = InMemoryObserverSessionBroker()
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
             data_provider=_base_data_read_model,
             command_handler=None,
             broker=broker,
@@ -787,7 +787,7 @@ class ControlRoomServerTests(unittest.TestCase):
 
     def test_root_endpoint_serves_haul_web_entry_point(self) -> None:
         broker = InMemoryObserverSessionBroker()
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
             data_provider=_base_data_read_model,
             command_handler=None,
             broker=broker,
@@ -805,7 +805,7 @@ class ControlRoomServerTests(unittest.TestCase):
 
     def test_multi_haul_endpoint_serves_shared_web_shell(self) -> None:
         broker = InMemoryObserverSessionBroker()
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
             data_provider=_base_data_read_model,
             command_handler=None,
             broker=broker,
@@ -842,7 +842,7 @@ class ControlRoomServerTests(unittest.TestCase):
                 {"Name": "$gold_name;", "Name_Localised": "Gold", "SellPrice": 9600, "Demand": 500},
                 {"Name": "$tea_name;", "Name_Localised": "Tea", "BuyPrice": 1500, "Stock": 1000},
             ]), lambda _: None, limit=10)
-            app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+            app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
                 data_provider=data_provider,
                 command_handler=None,
                 broker=InMemoryObserverSessionBroker(),
@@ -935,12 +935,12 @@ class ControlRoomServerTests(unittest.TestCase):
             store.save([eddn_market(1, "Chauhan Dock", "2026-11-14T19:29:00Z", buy=9000, supply=50),
                         eddn_market(2, "Sitterly", "2026-11-13T08:00:00Z", sell=20000, demand=9)])
             store.close()
-            app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+            app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
                 data_provider=data_provider, command_handler=None, broker=InMemoryObserverSessionBroker(),
                 auth=SharedAccessTokenAuth("secret-token"), recent_markets_file=recent,
                 market_database_file=database,
             )
-            without_store = build_observer_server_app(start_eddn=unexpected_eddn_start,
+            without_store = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
                 data_provider=data_provider, command_handler=None, broker=InMemoryObserverSessionBroker(),
                 auth=SharedAccessTokenAuth("secret-token"), recent_markets_file=recent,
             )
@@ -1000,7 +1000,7 @@ class ControlRoomServerTests(unittest.TestCase):
                 {"event": "Docked", "timestamp": "2026-11-10T10:45:00Z", "StarSystem": "Alpha", "SystemAddress": 20,
                  "MarketID": 2, "StationName": "Alpha Port", "StationType": "CraterOutpost", "DistFromStarLS": 80.0},
             ])
-            app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+            app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
                 data_provider=flying_ship_7, command_handler=None, broker=InMemoryObserverSessionBroker(),
                 auth=SharedAccessTokenAuth("secret-token"), recent_markets_file=store, haul_runs_file=runs,
                 market_database_file=database,
@@ -1058,7 +1058,7 @@ class ControlRoomServerTests(unittest.TestCase):
                 {"event": "FSDJump", "timestamp": "2026-11-10T10:40:00Z", "StarSystem": "Alpha", "SystemAddress": 20,
                  "StarPos": [30.0, 0, 0]},
             ])
-            app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+            app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
                 data_provider=flying_ship_7, command_handler=None, broker=InMemoryObserverSessionBroker(),
                 auth=SharedAccessTokenAuth("secret-token"), recent_markets_file=store,
                 market_database_file=database, ardent_lookup=ardent,
@@ -1116,7 +1116,7 @@ class ControlRoomServerTests(unittest.TestCase):
                 {"event": "FSDJump", "timestamp": "2026-11-10T09:00:00Z", "StarSystem": "Down", "SystemAddress": 30,
                  "StarPos": [50.0, 0, 0]},
             ])
-            app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+            app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
                 data_provider=_base_data_read_model, command_handler=None, broker=InMemoryObserverSessionBroker(),
                 auth=SharedAccessTokenAuth("secret-token"), recent_markets_file=store, ardent_lookup=ardent,
                 market_database_file=database,
@@ -1158,7 +1158,7 @@ class ControlRoomServerTests(unittest.TestCase):
         self.assertIn('document.addEventListener("DOMContentLoaded"', nav)
 
     def test_travel_page_hosts_the_route_panels_and_its_scripts_are_served(self) -> None:
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start, data_provider=_base_data_read_model, command_handler=None,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start, data_provider=_base_data_read_model, command_handler=None,
                                         broker=InMemoryObserverSessionBroker(), auth=SharedAccessTokenAuth("secret-token"))
         with TestClient(app) as client:
             page = client.get("/travel")
@@ -1181,7 +1181,7 @@ class ControlRoomServerTests(unittest.TestCase):
             self.assertIn(hook, assets["travel.js"].text)
 
     def test_routes_page_and_script_are_served(self) -> None:
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start, data_provider=_base_data_read_model, command_handler=None,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start, data_provider=_base_data_read_model, command_handler=None,
                                         broker=InMemoryObserverSessionBroker(), auth=SharedAccessTokenAuth("secret-token"))
         with TestClient(app) as client:
             page = client.get("/routes")
@@ -1206,7 +1206,7 @@ class ControlRoomServerTests(unittest.TestCase):
             return replace(data, server_status=replace(
                 data.server_status, web_form_defaults={"allowPlanetary": "true", "surfaceStations": "yes_with_odyssey"}))
 
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start, data_provider=data_provider, command_handler=None,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start, data_provider=data_provider, command_handler=None,
                                         broker=InMemoryObserverSessionBroker(), auth=SharedAccessTokenAuth("secret-token"))
         with TestClient(app) as client:
             page = client.get("/routes")
@@ -1223,7 +1223,7 @@ class ControlRoomServerTests(unittest.TestCase):
 
     def test_controls_endpoint_serves_button_board(self) -> None:
         broker = InMemoryObserverSessionBroker()
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
             data_provider=_base_data_read_model,
             command_handler=None,
             broker=broker,
@@ -1268,7 +1268,7 @@ class ControlRoomServerTests(unittest.TestCase):
 
     def test_haul_web_endpoint_can_inject_implicit_serve_token(self) -> None:
         broker = InMemoryObserverSessionBroker()
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
             data_provider=_base_data_read_model,
             command_handler=None,
             broker=broker,
@@ -1300,7 +1300,7 @@ class ControlRoomServerTests(unittest.TestCase):
             )
 
         broker = InMemoryObserverSessionBroker()
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
             data_provider=data_provider,
             command_handler=None,
             broker=broker,
@@ -1319,7 +1319,7 @@ class ControlRoomServerTests(unittest.TestCase):
 
     def test_haul_web_assets_are_served_without_cache(self) -> None:
         broker = InMemoryObserverSessionBroker()
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
             data_provider=_base_data_read_model,
             command_handler=None,
             broker=broker,
@@ -1364,7 +1364,7 @@ class ControlRoomServerTests(unittest.TestCase):
 
     def test_haul_rest_action_endpoints_are_not_registered(self) -> None:
         broker = InMemoryObserverSessionBroker()
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
             data_provider=_base_data_read_model,
             command_handler=None,
             broker=broker,
@@ -1618,7 +1618,7 @@ class ControlRoomServerTests(unittest.TestCase):
 
         broker = InMemoryObserverSessionBroker()
         command_handler = _CommandHandlerRecorder()
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
             data_provider=_base_data_read_model,
             command_handler=command_handler,
             broker=broker,
@@ -1732,7 +1732,7 @@ class ControlRoomServerTests(unittest.TestCase):
 
     def test_websocket_clients_are_all_active_operators(self) -> None:
         broker = InMemoryObserverSessionBroker()
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
             data_provider=_base_data_read_model,
             command_handler=None,
             broker=broker,
@@ -1782,7 +1782,7 @@ class ControlRoomServerTests(unittest.TestCase):
             broker = InMemoryObserverSessionBroker()
             host = HeadlessControlRoomHost(_make_context(Path(temp_dir)), speech_backend=NullSpeechBackend(), version_source=_FakeVersionSource(), record_station_facts=_drop_facts, write_state_file=write_text_plain)
             host._controls = object()
-            app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+            app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
                 data_provider=host.dependencies.data_source.current,
                 command_handler=host,
                 broker=broker,
@@ -1824,7 +1824,7 @@ class ControlRoomServerTests(unittest.TestCase):
             self.fail(f"Did not receive {expected_type}")
 
         broker = InMemoryObserverSessionBroker()
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
             data_provider=_base_data_read_model,
             command_handler=None,
             broker=broker,
@@ -1930,7 +1930,7 @@ class ControlRoomServerTests(unittest.TestCase):
 
     def test_snapshot_endpoint_is_not_registered(self) -> None:
         broker = InMemoryObserverSessionBroker()
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
             data_provider=_base_data_read_model,
             command_handler=None,
             broker=broker,
@@ -2304,7 +2304,7 @@ class ControlRoomServerTests(unittest.TestCase):
 
     def test_observer_endpoints_reject_missing_token(self) -> None:
         broker = InMemoryObserverSessionBroker()
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
             data_provider=_base_data_read_model,
             command_handler=None,
             broker=broker,

@@ -317,7 +317,7 @@ class EddnRoutesApiTests(unittest.TestCase):
             self.assertIsNone(unknown_system["distance_system"])
             self.assertIsNone(unknown_system["routes"][0]["station_1"]["ly_from_system"])
 
-            app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+            app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
                 data_provider=lambda: type("Data", (), {"ship": ShipState(system="Nowhere", cargo_capacity=1137)})(),
                 command_handler=None, broker=InMemoryObserverSessionBroker(),
                 auth=SharedAccessTokenAuth("secret-token"), market_database_file=path,

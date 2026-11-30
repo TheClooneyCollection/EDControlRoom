@@ -125,7 +125,7 @@ def server(**options: object):
     options.setdefault("data_provider", ship_data)
     options.setdefault("broker", InMemoryObserverSessionBroker())
     options.setdefault("command_handler", None)
-    return build_observer_server_app(auth=SharedAccessTokenAuth(TOKEN), **options)
+    return build_observer_server_app(export_market_db=None, import_market_db=None, auth=SharedAccessTokenAuth(TOKEN), **options)
 
 
 def roundtrip(frame: Any) -> Any:
@@ -691,7 +691,7 @@ class LinkedServerTests(unittest.TestCase):
         self.assertEqual(asked[0]["system"], "Achenar")
         self.assertEqual((asked[0]["capacity"], asked[0]["laden_jump_range_ly"]), ("720", "17.2"))
         self.assertEqual(routes.json()["hub"], "Home")
-        self.assertEqual(status.json(), {"enabled": True, "store": {"markets": 3}, "hub": "Home"})
+        self.assertEqual(status.json(), {"enabled": True, "store": {"markets": 3}, "hub": "Home", "database_io": False})
         galileo = deal.json()["trip"]["stations"]["x"]
         self.assertEqual((galileo["dist_ls"], galileo["station_type"], galileo["coords_source"]), (505.0, "Ocellus", "store"))
         self.assertEqual((deal.json()["trip"]["hub"], deal.json()["trip"]["hint"]), ("Home", None))
@@ -963,7 +963,7 @@ class LinkedServerTests(unittest.TestCase):
         self.assertEqual(ack, {"type": "ack", "seq": 7})
         self.assertEqual(self.r.store.counts().markets, 1)
         self.assertEqual(response, {"type": "response", "id": "1", "status": 200,
-                                    "body": {"enabled": True, "store": {"markets": 3}}})
+                                    "body": {"enabled": True, "store": {"markets": 3}, "database_io": False}})
         self.assertEqual(pong, {"type": "pong"})
         self.assertFalse(self.r.registry.nodes()[1]["connected"])
 

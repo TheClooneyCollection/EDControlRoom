@@ -178,7 +178,7 @@ class TimeModelPageTests(unittest.TestCase):
             config.write_text('[paths]\n[controls]\n[runtime]\n\n[eddn.time_model]\ndocked_s = 60.0\n', encoding="utf-8")
             models = TripTimeModels(configured=load_config(config).eddn.time_model, source="config", fit_days=14.0, fit_ship="current",
                                     connect=None, clock=lambda: NOW)
-            app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+            app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
                 data_provider=lambda: type("Data", (), {"ship": ShipState(ship_id=4)})(),
                 command_handler=None, broker=InMemoryObserverSessionBroker(), auth=SharedAccessTokenAuth("t"),
                 time_models=models, config_file=config,
@@ -212,7 +212,7 @@ class TimeModelPageTests(unittest.TestCase):
             self.assertEqual(models.active(4).model.first_jump_s, 150.0)
 
     def test_a_server_without_a_config_file_cannot_save(self) -> None:
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start, data_provider=lambda: object(), command_handler=None,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start, data_provider=lambda: object(), command_handler=None,
                                         broker=InMemoryObserverSessionBroker(), auth=SharedAccessTokenAuth("t"))
         with TestClient(app) as client:
             response = client.post("/api/time-model", params={"access_token": "t"}, json={"source": "fitted"})

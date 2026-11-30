@@ -13,7 +13,7 @@ from tests.test_control_room_server import _base_data_read_model
 
 class CheapestPageTests(unittest.TestCase):
     def test_open_page_and_load_its_assets_from_navigation(self):
-        app = build_observer_server_app(start_eddn=unexpected_eddn_start,
+        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
             data_provider=_base_data_read_model,
             command_handler=None,
             broker=InMemoryObserverSessionBroker(),

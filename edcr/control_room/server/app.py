@@ -11,21 +11,26 @@ import logging
 import math
 from pathlib import Path
 import shlex
+import shutil
+import tempfile
 import socket
 import sqlite3
 import threading
 import time
 from types import SimpleNamespace
-from typing import Any, Awaitable, Callable, Mapping
+from typing import TYPE_CHECKING, Any, Awaitable, Callable, Mapping
 
 import httpx
+
+if TYPE_CHECKING:
+    from edcr.market_snapshot import FileImport
 
 logger = logging.getLogger(__name__)
 
 from starlette.applications import Starlette
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, JSONResponse, Response
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
@@ -274,6 +279,10 @@ class NodeLoop:
 def build_observer_server_app(
     *,
     start_eddn: Callable[[], None],
+    # Export returns a file in its own temporary directory; the response owns cleanup.
+    export_market_db: Callable[[bool], Path] | None,
+    import_market_db: Callable[[Path], FileImport] | None,
+    database_upload_limit: int = 512 * 1024 * 1024,
     data_provider: Callable[[], object],
     command_handler: ObserverSessionCommandHandler | None,
     broker: InMemoryObserverSessionBroker,
@@ -1153,17 +1162,113 @@ def build_observer_server_app(
         return LinkReply(200, {"measured": asdict(found) if found is not None else None})
 
     def answer_eddn_status(_body: Any) -> LinkReply:
-        if eddn_status is None:
-            return LinkReply(200, {"enabled": False})
-        return LinkReply(200, eddn_status())
+        status = eddn_status() if eddn_status is not None else {"enabled": False}
+        return LinkReply(200, {**status, "database_io": peer_link is None and
+                              export_market_db is not None and import_market_db is not None})
 
     async def eddn_status_endpoint(request: Request) -> JSONResponse:
         auth_failure = require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
         if peer_link is not None:
-            return await ask_hub(REQUEST_EDDN_STATUS, {})
+            response = await ask_hub(REQUEST_EDDN_STATUS, {})
+            payload = json.loads(response.body)
+            return JSONResponse({**payload, "database_io": False}, status_code=response.status_code)
         return link_reply_response(await asyncio.to_thread(answer_eddn_status, {}))
+
+    database_io_lock = asyncio.Lock()
+
+    def database_io_failure(request: Request, available: bool) -> JSONResponse | None:
+        failure = require_http_auth(request)
+        if failure is not None:
+            return failure
+        if peer_link is not None:
+            return JSONResponse({"detail": "The market database lives on the hub; import/export on "
+                                 + peer_link.hub_label}, status_code=409)
+        if not available:
+            return JSONResponse({"detail": "This server has no market store"}, status_code=503)
+        if database_io_lock.locked():
+            return JSONResponse({"detail": "An import or export is already running"}, status_code=409)
+        return None
+
+    async def database_work(callback: Callable[..., Any], *args: Any) -> Any:
+        # Keep temporary files alive until their worker finishes, even if HTTP is cancelled.
+        task = asyncio.create_task(asyncio.to_thread(callback, *args))
+        try:
+            return await asyncio.shield(task)
+        except asyncio.CancelledError:
+            try:
+                await task
+            finally:
+                raise
+
+    class ExportResponse(FileResponse):
+        async def __call__(self, scope, receive, send):
+            try:
+                await super().__call__(scope, receive, send)
+            finally:
+                try:
+                    await asyncio.to_thread(shutil.rmtree, Path(self.path).parent)
+                finally:
+                    database_io_lock.release()
+
+    async def eddn_export_endpoint(request: Request) -> Response:
+        failure = database_io_failure(request, export_market_db is not None)
+        if failure is not None:
+            return failure
+        services = request.query_params.get("services", "1")
+        if services not in ("0", "1"):
+            return JSONResponse({"detail": "services must be 1 or 0"}, status_code=400)
+        await database_io_lock.acquire()
+        task = asyncio.create_task(asyncio.to_thread(export_market_db, services == "1"))
+        try:
+            path = await asyncio.shield(task)
+            return ExportResponse(path, media_type="application/gzip", filename=path.name)
+        except asyncio.CancelledError:
+            try:
+                path = await task
+                await asyncio.to_thread(shutil.rmtree, path.parent)
+            finally:
+                database_io_lock.release()
+            raise
+        except Exception as exc:
+            database_io_lock.release()
+            return JSONResponse({"detail": f"Cannot export market database: {exc}"}, status_code=500)
+
+    async def eddn_import_endpoint(request: Request) -> JSONResponse:
+        failure = database_io_failure(request, import_market_db is not None)
+        if failure is not None:
+            return failure
+        async with database_io_lock:
+            length = request.headers.get("content-length")
+            if length is not None:
+                try:
+                    oversized = int(length) > database_upload_limit
+                except ValueError:
+                    return JSONResponse({"detail": "Invalid Content-Length"}, status_code=400)
+                if oversized:
+                    return JSONResponse({"detail": "Upload exceeds the compressed size limit"}, status_code=413)
+            with tempfile.TemporaryDirectory(prefix="edcr-import-") as directory:
+                path = Path(directory) / "upload.sqlite3.gz"
+                try:
+                    with path.open("wb") as output:
+                        size = 0
+                        async for chunk in request.stream():
+                            size += len(chunk)
+                            if size > database_upload_limit:
+                                return JSONResponse({"detail": "Upload exceeds the compressed size limit"}, status_code=413)
+                            await database_work(output.write, chunk)
+                    result = await database_work(import_market_db, path)
+                    return JSONResponse({"imported": asdict(result.counts), "skipped_old": result.skipped_old,
+                                         "schema": result.schema, "backup": str(result.backup),
+                                         "duration_s": result.duration_s})
+                except ValueError as exc:
+                    from edcr.market_snapshot import NewerSchema, BadSnapshot
+                    if isinstance(exc, (NewerSchema, BadSnapshot)):
+                        return JSONResponse({"detail": str(exc)}, status_code=409 if isinstance(exc, NewerSchema) else 400)
+                    raise
+                except (OSError, RuntimeError, sqlite3.Error) as exc:
+                    return JSONResponse({"detail": f"Cannot import market database: {exc}"}, status_code=500)
 
     eddn_enable_lock = asyncio.Lock()
 
@@ -2039,6 +2144,8 @@ def build_observer_server_app(
             Route("/api/market-compare", market_compare),
             Route("/api/haul-trips", haul_trips, methods=["POST"]),
             Route("/api/eddn-status", eddn_status_endpoint),
+            Route("/api/eddn-export", eddn_export_endpoint),
+            Route("/api/eddn-import", eddn_import_endpoint, methods=["POST"]),
             Route("/api/eddn", enable_eddn_endpoint, methods=["POST"]),
             Route("/api/carrier-names", carrier_names_endpoint),
             Route("/api/fleet-carriers", fleet_carriers_endpoint),
