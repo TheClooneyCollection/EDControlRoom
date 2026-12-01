@@ -315,6 +315,15 @@ class RelayTests(unittest.TestCase):
         self.assertEqual((query["system"], query["capacity"], query["filters"]["min_pad"]), ("Sol", 12, "S"))
         self.assertEqual(unauthorized.status_code, 401)
 
+    def test_hub_routes_without_range_default_to_viewed_ship_laden_range(self) -> None:
+        self.r.attach()
+        self.background = lambda work: self.fail("Hub must answer from published peer state")
+        with TestClient(self.hub_app) as hub:
+            response = hub.get("/api/eddn-routes", params={**PAGE, "node": "peer-node", "view": "global"})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["query"]["laden_jump_range_ly"], 31.5)
+        self.assertEqual(response.json()["range_source"], {"source": "laden", "ship": "Lugger"})
+
     def test_routes_and_haul_use_viewed_ship_range_with_explicit_override_and_config_fallback(self) -> None:
         self.r.attach()
         self.background = lambda work: self.fail("Hub must answer from published peer state")
@@ -322,11 +331,10 @@ class RelayTests(unittest.TestCase):
         params = {**PAGE, "node": "peer-node", "view": "global", "max_age_hours": "any"}
         with patch("edcr.control_room.server.app.load_haul_search_config", return_value=defaults), TestClient(self.hub_app) as hub:
             ordinary = hub.get("/api/eddn-routes", params=params)
-            haul = hub.get("/api/eddn-routes", params={**params, "ship_range": "1"})
-            explicit = hub.get("/api/eddn-routes", params={**params, "ship_range": "1", "laden_jump_range_ly": "40"})
+            explicit = hub.get("/api/eddn-routes", params={**params, "laden_jump_range_ly": "40"})
             self.r.registry.set_state("peer-node", {"ship": {"cargo_capacity": 720, "id": 8}})
             missing = hub.get("/api/eddn-routes", params={**params, "laden_jump_range_ly": " "})
-        for response, expected in ((ordinary, 31.5), (haul, 31.5), (explicit, 40), (missing, 22)):
+        for response, expected in ((ordinary, 31.5), (explicit, 40), (missing, 22)):
             self.assertEqual(response.status_code, 200, response.text)
             self.assertEqual(response.json()["query"]["laden_jump_range_ly"], expected)
         self.assertEqual(ordinary.json()["range_source"], {"source": "laden", "ship": "Lugger"})

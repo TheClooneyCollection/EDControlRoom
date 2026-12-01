@@ -1,4 +1,4 @@
-"""Use the viewed ship's laden range when a route consumer explicitly requests it."""
+"""Default route queries to the viewed ship's laden range unless explicitly overridden."""
 from __future__ import annotations
 
 import math

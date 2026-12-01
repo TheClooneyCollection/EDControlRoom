@@ -155,7 +155,7 @@ const search = () => get('search-form').handlers.submit({preventDefault() {}});
   assert.match(get('max-age').placeholder, /48/);
   await search();
   const query = requests[0].url.searchParams;
-  assert.equal(query.get('view'), 'global'); assert.equal(query.get('ship_range'), '1');
+  assert.equal(query.get('view'), 'global'); assert.equal(query.has('ship_range'), false);
   assert.equal(query.get('node'), 'forge'); assert.equal(query.get('access_token'), 'test');
   assert.equal(query.get('max_route_ly'), '140');
   for (const key of ['capacity', 'system', 'surface', 'min_supply', 'max_age_hours', 'max_station_distance_ls'])

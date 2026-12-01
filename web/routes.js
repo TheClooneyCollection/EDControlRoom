@@ -12,6 +12,7 @@ let range = { jumps: 4 };
 let searchRequest = 0;
 let searchTimer = null;
 let shownRoutes = [];
+let defaultRangeLabel = "";
 let lastListener = null;
 let lastSnapshotFetch = null;
 let eddnOffLogged = false;
@@ -291,7 +292,10 @@ function renderRoutes(payload) {
     const ship = rangeSource.source === "laden" && rangeSource.ship ? `, ${rangeSource.ship}` : "";
     const label = `${query.laden_jump_range_ly.toFixed(1)} Ly ${rangeSource.source}${ship}`;
     setText("route-laden-source", label);
-    document.getElementById("route-laden").placeholder = label;
+    if (rangeSource.source !== "entered") {
+      defaultRangeLabel = label;
+      document.getElementById("route-laden").placeholder = label;
+    }
   }
   const reach = range.jumps ? `${query.jumps} jumps (${query.max_route_ly.toFixed(1)} Ly)` : `${query.max_route_ly} Ly`;
   const away = payload.distance_system ? ` (Ly away from ${payload.distance_system})` : "";
@@ -459,6 +463,9 @@ document.querySelectorAll("[data-jumps], [data-range]").forEach((button) => butt
 }));
 document.getElementById("route-allegiances").addEventListener("change", search);
 document.getElementById("routes-search").addEventListener("click", search);
+document.getElementById("route-laden").addEventListener("input", (event) => {
+  if (!event.target.value.trim()) setText("route-laden-source", defaultRangeLabel);
+});
 document.getElementById("route-table").addEventListener("click", (event) => {
   const button = event.target.closest("[data-copy-route]");
   if (button) copyRoute(button);

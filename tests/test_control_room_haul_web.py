@@ -137,7 +137,7 @@ class ControlRoomHaulWebTests(unittest.TestCase):
         self.assertNotIn('id="inara-search-link"', html)
         self.assertNotIn('command.search_haul_routes', html)
         self.assertIn('/api/eddn-routes', html)
-        self.assertIn('"ship_range", "1"', html)
+        self.assertNotIn('"ship_range"', html)
 
     def test_haul_web_route_length_offers_global_presets(self) -> None:
         html = _haul_web_source()

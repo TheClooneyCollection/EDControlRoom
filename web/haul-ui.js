@@ -1498,7 +1498,6 @@ let routes = [];
         surface: "surface-stations", max_age_hours: "max-age"
       };
       url.searchParams.set("view", "global");
-      url.searchParams.set("ship_range", "1");
       for (const [key, id] of Object.entries(fields)) {
         const value = document.getElementById(id).value.trim();
         url.searchParams.set(key, key === "max_route_ly" ? value || recommendationRouteLimit() : value);
