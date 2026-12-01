@@ -1,5 +1,9 @@
 # Haul Status Archive
 
+## 2026-12-01 — displaced by M23
+
+- Two-way/multi-leg haul now retry galaxy-map route setting twice, TTS/log an unconfirmed-route warning, skip automatic FSD engage when route confirmation fails so the pilot can set the route manually, still skip galaxy-map setup for same-system station pairs, and still ignore intermediate `FSDJump` arrivals in multi-jump routes.
+
 ## 2026-11-30 — FC long-haul research result
 
 - M10 [FC long-haul research](../research/0011-fc-long-haul.md): best sampled gross return 87.9M Cr/h versus 200–300M Cr/h for good two-way hauls; no feature planned. Recheck only if margins change materially.
