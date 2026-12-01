@@ -39,6 +39,7 @@ def build_routine_runtime(
             step_delay_s=cfg.step_delay_seconds,
             dock_timeout_s=dock_timeout_s,
             request_timeout_s=request_timeout_s,
+            undock_launch_retry_attempts=cfg.undock_launch_retry_attempts,
             undock_timeout_s=cfg.undock_timeout_seconds,
             undock_no_track_timeout_s=cfg.undock_no_track_timeout_seconds,
             settle_s=settle_s,

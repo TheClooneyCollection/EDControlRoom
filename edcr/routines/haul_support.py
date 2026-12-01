@@ -27,6 +27,8 @@ class HaulTiming:
     @property
     def request_timeout_s(self) -> float: return self.routine.request_timeout_s
     @property
+    def undock_launch_retry_attempts(self) -> int: return self.routine.undock_launch_retry_attempts
+    @property
     def undock_timeout_s(self) -> float: return self.routine.undock_timeout_s
     @property
     def undock_no_track_timeout_s(self) -> float: return self.routine.undock_no_track_timeout_s

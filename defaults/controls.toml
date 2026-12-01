@@ -26,6 +26,7 @@ open_nav_panel_after_hyperspace_arrival = true
 nav_panel_open_delay_seconds = 3.0
 
 [controls.undock]
+launch_retry_attempts = 3
 timeout_seconds = 30.0
 no_track_timeout_seconds = 600.0
 in_space_timeout_seconds = 180.0

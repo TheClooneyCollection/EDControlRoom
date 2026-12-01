@@ -79,6 +79,7 @@ class ControlsConfig:
     galaxy_map_settle_seconds: float
     dock_supercruise_exit_settle_seconds: float
     haul_dock_timeout_seconds: float
+    undock_launch_retry_attempts: int
     undock_timeout_seconds: float
     undock_no_track_timeout_seconds: float
     mass_lock_boost_delay_seconds: float
@@ -786,6 +787,8 @@ def validate_config(config: AppConfig) -> AppConfig:
         raise ConfigError("Config value `controls.dock_supercruise_exit_settle_seconds` must be non-negative.")
     if config.controls.haul_dock_timeout_seconds < 0:
         raise ConfigError("Config value `controls.haul_dock_timeout_seconds` must be non-negative.")
+    if config.controls.undock_launch_retry_attempts < 0:
+        raise ConfigError("Config value `controls.undock.launch_retry_attempts` must be non-negative.")
     if config.controls.undock_timeout_seconds < 0:
         raise ConfigError("Config value `controls.undock_timeout_seconds` must be non-negative.")
     if config.controls.undock_no_track_timeout_seconds < 0:
@@ -1104,6 +1107,11 @@ def load_config(path: Path | str = DEFAULT_CONFIG_PATH) -> AppConfig:
                 "haul_dock_timeout_seconds",
                 _float(default_controls_flat, "haul_dock_timeout_seconds", 0.0),
                 aliases=("haul.dock_timeout_seconds",),
+            ),
+            undock_launch_retry_attempts=_integer(
+                controls_flat, "undock_launch_retry_attempts",
+                _integer(default_controls_flat, "undock.launch_retry_attempts", 3),
+                aliases=("undock.launch_retry_attempts",),
             ),
             undock_timeout_seconds=_float(
                 controls_flat,

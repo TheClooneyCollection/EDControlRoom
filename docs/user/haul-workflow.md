@@ -172,6 +172,27 @@ Every finished run, completed or aborted, is written to `control_room.haul_runs_
 
 With a hub (`[hub] role`), the hub's History panel shows every machine's runs: its own and every peer's. Pick a node and a ship in the two selects next to the window buttons (all nodes and all ships by default; they only show when there is more than one to pick). A peer still writes its own file and sends each finished run up to the hub, which keeps it in `[hub] runs_file`; runs made while the hub is away wait on the peer and go up when it returns. A peer's own History panel shows the hub's view and says the hub is unreachable while it is away. The `stats` command and the TUI's "Today" line still read only the machine's own file.
 
+## Undock Retries
+
+Undock keeps its normal menu walk and waits for the journal `Undocked` event for
+`controls.undock.timeout_seconds` (default 30 seconds). Only if this wait times out
+does it retry. `controls.undock.launch_retry_attempts` sets additional attempts
+(default `3`, so at most four Launch presses; `0` disables retries). It must be a
+non-negative integer and applies to standalone undock, haul and travel.
+
+Before a retry, the routine uses the existing paced Back sequence to restore the
+docked menu. It stops if docked and GuiFocus 0 cannot be confirmed. Each retry then
+sends five separate Up presses to clamp to the top, two Down presses and Select,
+checking docked and GuiFocus 0 before every key. Navigation presses are separated
+by `controls.sequence.step_delay_seconds`. The two-Down count follows the operator's
+recollection that Station Services is one row below the top and Launch is the next
+row. The normal first walk remains one Down from Station Services.
+
+Each retry repeats the same full Undocked wait. Exhaustion returns the existing
+`wait_for_undocked` failure with the attempt count. At defaults the four waits can
+total 120 seconds, plus menu navigation and status-read recovery; the subsequent
+station-clear wait keeps its separate timeout and existing journal signals.
+
 ## Related
 
 - [commands-reference.md](commands-reference.md) for every command.

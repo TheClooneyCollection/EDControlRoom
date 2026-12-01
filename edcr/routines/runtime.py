@@ -24,6 +24,7 @@ class RoutineTiming:
     mass_lock_boost_delay_s: float
     nav_panel_open_delay_s: float
     hardpoints_retract_timeout_s: float = 5.0
+    undock_launch_retry_attempts: int = 3
 
 
 @dataclass(frozen=True)

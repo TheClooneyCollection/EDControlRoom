@@ -16,6 +16,19 @@ def _write_config(path: Path, content: str) -> None:
 
 
 class LoadConfigTests(unittest.TestCase):
+    def test_undock_retries_default_override_and_validation(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "config.toml"
+            _write_config(path, "")
+            self.assertEqual(load_config(path).controls.undock_launch_retry_attempts, 3)
+            for value in (0, 1, 5):
+                _write_config(path, f"[controls.undock]\nlaunch_retry_attempts = {value}\n")
+                self.assertEqual(load_config(path).controls.undock_launch_retry_attempts, value)
+            for value in ('-1', 'true', '1.5', '"3"'):
+                _write_config(path, f"[controls.undock]\nlaunch_retry_attempts = {value}\n")
+                with self.assertRaisesRegex(ConfigError, "launch_retry_attempts"):
+                    load_config(path)
+
     def test_recommendation_peer_delivery_requires_explicit_opt_in(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "config.toml"

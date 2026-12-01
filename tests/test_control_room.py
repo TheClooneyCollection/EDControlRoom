@@ -91,6 +91,7 @@ def _make_config(journal_dir: Path, *, activity_log_max_lines: int = 2000) -> Ap
             galaxy_map_settle_seconds=2.0,
             dock_supercruise_exit_settle_seconds=3.0,
             haul_dock_timeout_seconds=600.0,
+            undock_launch_retry_attempts=3,
             undock_timeout_seconds=30.0,
             undock_no_track_timeout_seconds=600.0,
             mass_lock_boost_delay_seconds=5.0,
@@ -1511,6 +1512,9 @@ class ControlRoomBindingsTests(unittest.TestCase):
         self.assertIn("UseBoostJuice", _ALL_ROUTINE_ACTIONS)
 
     def test_undock_command_uses_configured_timeouts(self) -> None:
+        self.app._config = replace(self.app._config, controls=replace(
+            self.app._config.controls, undock_launch_retry_attempts=0,
+        ))
         captured: dict[str, object] = {}
 
         self.app._controls = object()
@@ -1529,6 +1533,7 @@ class ControlRoomBindingsTests(unittest.TestCase):
         with patch("edcr.control_room.routines_station.undock", new=fake_undock):
             self.app._cmd_undock()
 
+        self.assertEqual(captured["kwargs"]["launch_retry_attempts"], 0)
         self.assertEqual(captured["kwargs"]["undock_timeout_s"], 30.0)
         self.assertEqual(captured["kwargs"]["step_delay_s"], 0.3)
 
@@ -1855,6 +1860,7 @@ class ControlRoomBindingsTests(unittest.TestCase):
 
         self.assertIn("runtime", captured)
         runtime = captured["runtime"]
+        self.assertEqual(runtime.timing.undock_launch_retry_attempts, 3)
         self.assertEqual(runtime.timing.undock_timeout_s, 30.0)
         self.assertEqual(runtime.timing.undock_no_track_timeout_s, 600.0)
         self.assertEqual(runtime.timing.max_hold_s, 10.0)

@@ -43,6 +43,9 @@ class SupportsStationMenuControls(Protocol):
 
 
 class SupportsUndockControls(Protocol):
+    def ui_up(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
+        """Dispatch the UI_Up action."""
+
     def ui_back(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
         """Dispatch the UI_Back action."""
 

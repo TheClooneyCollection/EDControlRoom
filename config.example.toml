@@ -58,6 +58,9 @@
 # start_hotkey = "home"
 # stop_hotkey = "end"
 
+[controls.undock]
+# launch_retry_attempts = 3 # retries after Undocked timeout; 0 disables retries
+
 [controls.market]
 # nav_delay_seconds = 0.1
 # buy_max_hold_seconds = 20.0

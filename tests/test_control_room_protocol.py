@@ -52,6 +52,7 @@ def _make_config(journal_dir: Path) -> AppConfig:
             galaxy_map_settle_seconds=2.0,
             dock_supercruise_exit_settle_seconds=3.0,
             haul_dock_timeout_seconds=600.0,
+            undock_launch_retry_attempts=3,
             undock_timeout_seconds=30.0,
             undock_no_track_timeout_seconds=600.0,
             mass_lock_boost_delay_seconds=5.0,

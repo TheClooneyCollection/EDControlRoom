@@ -63,6 +63,7 @@ def cmd_undock(app: RoutineHost, *, skip_delay: bool = False) -> None:
             controls,
             watcher,
             read_status_fn=lambda: read_status(app._journal_dir, require_flags=True),
+            launch_retry_attempts=app._config.controls.undock_launch_retry_attempts,
             undock_timeout_s=undock_timeout,
             no_track_timeout_s=no_track_timeout,
             step_delay_s=step_delay,
