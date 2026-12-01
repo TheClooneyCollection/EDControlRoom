@@ -1,12 +1,11 @@
 from tests.fixtures.eddn import unexpected_eddn_start
-from pathlib import Path
 import shutil
-import subprocess
 import unittest
 
 from edcr.control_room.server.app import build_observer_server_app
 from edcr.control_room.server.auth import SharedAccessTokenAuth
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
+from tests.node_flow import NodeFlow
 from tests.shared_loop import TestClient
 from tests.test_control_room_server import _base_data_read_model
 
@@ -34,8 +33,11 @@ class CheapestPageTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("node"), "Node.js is needed for the browser fixture")
     def test_search_defaults_filters_and_partial_failure_with_fixture(self):
-        # Exercise the actual page script with a minimal DOM and a fixture fetch boundary.
-        script = r'''
+        BROWSER_RUN.assert_passes(self)
+
+
+# Exercise the actual page script with a minimal DOM and a fixture fetch boundary.
+BROWSER_FLOW = r'''
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
@@ -127,8 +129,4 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
   assert.equal(get("system").value, "Edited system");
 })().catch(error => {console.error(error); process.exitCode = 1;});
 '''
-        result = subprocess.run(
-            [shutil.which("node"), "-e", script],
-            cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True,
-        )
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+BROWSER_RUN = NodeFlow(BROWSER_FLOW)

@@ -1,16 +1,14 @@
 """Route allegiance choices through the shipped page's DOM and HTTP boundaries."""
-from pathlib import Path
 import shutil
-import subprocess
 import unittest
+
+from tests.node_flow import NodeFlow
 
 
 @unittest.skipUnless(shutil.which("node"), "Node is required for web behavior checks")
 class RoutesAllegianceWebTests(unittest.TestCase):
     def test_select_multiple_clear_keep_unknown_and_show_exclusions(self):
-        result = subprocess.run([shutil.which("node"), "-e", FLOW],
-                                cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        FLOW_RUN.assert_passes(self)
 
 
 FLOW = r'''
@@ -119,3 +117,6 @@ vm.runInNewContext(fs.readFileSync('web/routes.js', 'utf8'), {window, document, 
   assert.equal(elements['route-allegiances-left-out'].textContent, '5 left out');
 })().catch(error => {console.error(error); process.exitCode = 1;});
 '''
+
+
+FLOW_RUN = NodeFlow(FLOW)

@@ -1,9 +1,12 @@
 """Config page: read, edit, save and reopen the selected node's key timings."""
+import shutil
 import unittest
+
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import tomllib
 
+from tests.node_flow import NodeFlow
 from tests.shared_loop import TestClient
 from tests.test_hub import server, TOKEN
 
@@ -103,11 +106,12 @@ class InputTimingPageTests(unittest.TestCase):
                 self.assertEqual(client.post('/api/input-timing', params=PAGE, json={FIELD: 1}).status_code, 500)
 
     def test_browser_saves_to_selected_node_and_keeps_edits_on_error(self):
-        import shutil
-        import subprocess
         if not shutil.which('node'):
             self.skipTest('Node.js is needed for the browser fixture')
-        script = r'''
+        BROWSER_RUN.assert_passes(self)
+
+
+BROWSER_FLOW = r'''
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
@@ -163,5 +167,4 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
   assert.equal(get('input-timing-rows').innerHTML, '');
 })().catch(error => { console.error(error); process.exit(1); });
 '''
-        subprocess.run(['node', '-e', script], cwd=Path(__file__).resolve().parents[1], check=True,
-                       capture_output=True, text=True)
+BROWSER_RUN = NodeFlow(BROWSER_FLOW)

@@ -1,18 +1,14 @@
 """Drive the shipped haul script through a plain DOM and HTTP/socket boundaries."""
-from pathlib import Path
 import shutil
-import subprocess
 import unittest
+
+from tests.node_flow import NodeFlow
 
 
 @unittest.skipUnless(shutil.which("node"), "Node is required for web behavior checks")
 class HaulEddnWebTests(unittest.TestCase):
     def test_search_and_recommendations_keep_route_choice_with_the_operator(self):
-        result = subprocess.run(
-            [shutil.which("node"), "-e", WEB_FLOW],
-            cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True,
-        )
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        WEB_RUN.assert_passes(self)
 
 
 WEB_FLOW = r'''
@@ -382,3 +378,6 @@ const search = () => get('search-form').handlers.submit({preventDefault() {}});
 
 })().catch(error => { console.error(error); process.exitCode = 1; });
 '''
+
+
+WEB_RUN = NodeFlow(WEB_FLOW)

@@ -1,25 +1,17 @@
 """EDDN banner flows through the shipped browser module's DOM and HTTP boundaries."""
-from pathlib import Path
 import shutil
-import subprocess
 import unittest
+
+from tests.node_flow import NodeFlow
 
 
 @unittest.skipUnless(shutil.which("node"), "Node is required for web behavior checks")
 class EddnStatusWebTests(unittest.TestCase):
     def test_database_export_import_confirmation_errors_and_retry(self):
-        result = subprocess.run(
-            [shutil.which("node"), "-e", DATABASE_FLOW],
-            cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True,
-        )
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        DATABASE_RUN.assert_passes(self)
 
     def test_off_snapshot_peer_enable_failure_and_retry(self):
-        result = subprocess.run(
-            [shutil.which("node"), "-e", WEB_FLOW],
-            cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True,
-        )
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        WEB_RUN.assert_passes(self)
 
 
 WEB_FLOW = r'''
@@ -306,3 +298,7 @@ function chooseFile() {
   assert.equal(requests.length, count);
 })().catch(error => {console.error(error); process.exitCode = 1;});
 '''
+
+
+DATABASE_RUN = NodeFlow(DATABASE_FLOW)
+WEB_RUN = NodeFlow(WEB_FLOW)
