@@ -164,7 +164,7 @@ async function refreshMarkets() {
 function renderMarketList() {
   document.getElementById("market-list").innerHTML = markets.map((market) => `
     <button class="market-pick" type="button" data-market-id="${market.market_id}" aria-pressed="${market.market_id === selectedMarketId}">
-      <span class="market-pick-name">${escapeHtml(stationLabel(market.station))}</span>
+      <span class="market-pick-name">${window.EDCRStation.surfaceMark(market.station_type)}${escapeHtml(stationLabel(market.station))}</span>
       <span class="market-pick-sub">${escapeHtml(market.system || "?")} · ${escapeHtml(market.station_type || "station")} · ${escapeHtml(ageLabel(market.timestamp))}</span>
     </button>`).join("");
 }

@@ -38,13 +38,14 @@ group.appendChild = label => {
 const document = {getElementById: id => elements[id], createElement: element,
   querySelectorAll: selector => selector === '#route-allegiances input:checked' ? choices.filter(i => i.checked) : []};
 const requests = [];
-const station = {station: 'Port', system: 'Sol', allegiance: 'Federation', allegiance_source: 'system'};
+const station = {station: 'Port', system: 'Sol', type: 'CraterPort', allegiance: 'Federation', allegiance_source: 'system'};
 let payload = {query: {view: 'global', jumps: 4, max_route_ly: 68.8, laden_jump_range_ly: 17.2, filters: {}},
   range_source: {source: 'laden', ship: 'Panther Mk II'}, markets_considered: 2, markets_left_out: {}, allegiances: ['PilotsFederation'],
-  routes: [{station_1: station, station_2: {...station, allegiance: null}, trip_s: 600}]};
+  routes: [{station_1: station, station_2: {...station, type: 'Coriolis', allegiance: null}, trip_s: 600}]};
 const window = {location: new URL('http://test/routes'), EDCR_WEB_CONFIG: {},
   localStorage: {getItem: () => null}, addEventListener() {}, setInterval() {}, clearInterval() {},
   EDCREddnStatus: {create: () => ({refresh: async () => {}})}, EDCRNode: {addTo() {}}};
+vm.runInNewContext(fs.readFileSync('web/station-marker.js', 'utf8'), {window});
 vm.runInNewContext(fs.readFileSync('web/routes.js', 'utf8'), {window, document, URL, URLSearchParams,
   performance: {now: () => 0}, fetch: async url => {requests.push(url); return {ok: true, json: async () => payload};}});
 (async () => {
@@ -56,6 +57,14 @@ vm.runInNewContext(fs.readFileSync('web/routes.js', 'utf8'), {window, document, 
   assert.ok(choices.some(i => i.value === 'PilotsFederation'));
   assert.match(elements['route-table'].innerHTML, /Federation \(system\)/);
   assert.match(elements['route-table'].innerHTML, /allegiance unknown/);
+  assert.equal((elements['route-table'].innerHTML.match(/🪐/g) || []).length, 1);
+  assert.match(elements['route-table'].innerHTML, /Surface station \(CraterPort\)/);
+  for (const type of ['CraterOutpost', 'CraterPort', 'SurfaceStation', 'OnFootSettlement'])
+    assert.match(window.EDCRStation.surfaceMark(type), /🪐/);
+  for (const type of ['Coriolis', 'FleetCarrier', '', undefined])
+    assert.equal(window.EDCRStation.surfaceMark(type), '');
+  assert.match(window.EDCRStation.surfaceMark('<unsafe>"', true), /&lt;unsafe&gt;&quot;/);
+  assert.equal(window.EDCRStation.surfaceMark('', false), '');
   choices[0].checked = true;
   choices[1].checked = true;
   payload.markets_left_out = {allegiance: 3};

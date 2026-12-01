@@ -199,6 +199,55 @@ let routes = [];
       }
     }
 
+    const stationTypes = new Map();
+    const askedStationTypes = new Set();
+    const stationKey = (system, station) => JSON.stringify([system.toLowerCase(), station.toLowerCase()]);
+
+    function rememberStationType(station) {
+      if (station.type || typeof station.is_surface === "boolean") {
+        stationTypes.set(stationKey(station.system, station.station), station);
+      }
+    }
+
+    function stationHtml(system, station) {
+      const facts = stationTypes.get(stationKey(system, station));
+      return window.EDCRStation.surfaceMark(facts?.type, facts?.is_surface) + escapeHtml(stationLabel(station));
+    }
+
+    async function requestStationTypes(visibleRoutes) {
+      const pairs = visibleRoutes.flatMap((route) => [
+        {system: route.buySystem, station: route.buyStation},
+        {system: route.sellSystem, station: route.sellStation}
+      ]).filter(({system, station}) => {
+        if (!system || !station) return false;
+        const key = stationKey(system, station);
+        if (stationTypes.has(key) || askedStationTypes.has(key)) return false;
+        askedStationTypes.add(key);
+        return true;
+      });
+      // Each pair is asked once, including unknowns and failures; a redraw never loops requests.
+      for (let offset = 0; offset < pairs.length; offset += 200) {
+        const url = new URL("/api/station-types", window.location.origin);
+        pairs.slice(offset, offset + 200).forEach(({system, station}) => {
+          url.searchParams.append("system", system);
+          url.searchParams.append("station", station);
+        });
+        if (accessToken) url.searchParams.set(AUTH_QUERY_PARAMETER_NAME, accessToken);
+        try {
+          const response = await fetch(url, {method: "GET"});
+          const payload = await response.json();
+          if (!response.ok) continue;
+          (payload.stations || []).forEach(rememberStationType);
+          if (payload.stations?.length) {
+            renderRows();
+            renderSelected();
+          }
+        } catch (error) {
+          // Missing station facts leave the original name visible and usable.
+        }
+      }
+    }
+
     function creditNumber(value) {
       const digits = String(value || "").replace(/[^\d]/g, "");
       return digits ? Number(digits) : null;
@@ -371,6 +420,8 @@ let routes = [];
 
     function routeFromEddn(row, offset) {
       const a = row.station_1, b = row.station_2;
+      rememberStationType(a);
+      rememberStationType(b);
       const out = row.outbound, back = row.inbound;
       // Unknown in-game names remain visible, but cannot become a runnable route.
       const display = row.trade_route || {
@@ -437,6 +488,8 @@ let routes = [];
       const rows = recs.routes || [];
       const content = rows.map((row) => {
         const a = row.station_1, b = row.station_2;
+        rememberStationType(a);
+        rememberStationType(b);
         const gain = baseline == null ? "" : row.profit_per_hour - baseline;
         const gainLabel = baseline == null ? "" : baseline > 0
           ? `+${(gain / baseline * 100).toFixed(0)}% / +${(gain / 1000000).toFixed(1)} m/h`
@@ -444,7 +497,7 @@ let routes = [];
         const age = (station) => recommendationAge(station.age_s == null ? null : station.age_s + checkedAgo);
         return `<li class="recommendation-row">
           <div class="recommendation-detail">
-            <div class="route-main">${escapeHtml(stationLabel(a.station))} (${escapeHtml(a.system)}) → ${escapeHtml(stationLabel(b.station))} (${escapeHtml(b.system)})</div>
+            <div class="route-main">${stationHtml(a.system, a.station)} (${escapeHtml(a.system)}) → ${stationHtml(b.system, b.station)} (${escapeHtml(b.system)})</div>
             <div class="route-sub">${escapeHtml([row.outbound?.name, row.inbound?.name].filter(Boolean).join(" / "))}</div>
             <div class="recommendation-rate mono">EDCR: ${escapeHtml(perHourLabel(row.profit_per_hour))}${gainLabel ? ` · ${escapeHtml(gainLabel)}` : ""}</div>
             <div class="route-sub mono">${escapeHtml(row.jumps)} jumps · ${escapeHtml(row.distance_ly)} Ly</div>
@@ -1302,11 +1355,11 @@ let routes = [];
             ${route.selectable === false ? '<div class="route-sub">commodity name unknown</div>' : ""}
           </td>
           <td data-label="Station 1">
-            <div class="route-main">${escapeHtml(stationLabel(route.buyStation))}</div>
+            <div class="route-main">${stationHtml(route.buySystem, route.buyStation)}</div>
             <div class="route-sub mono">${escapeHtml(route.buySystem)} / ${escapeHtml(route.buyStationDistance)}${route.buyManualLanding ? " / manual landing" : ""}${route.buyAway == null ? "" : ` / ${escapeHtml(route.buyAway)} Ly away`}</div>
           </td>
           <td data-label="Station 2">
-            <div class="route-main">${escapeHtml(stationLabel(route.sellStation))}</div>
+            <div class="route-main">${stationHtml(route.sellSystem, route.sellStation)}</div>
             <div class="route-sub mono">${escapeHtml(route.sellSystem)} / ${escapeHtml(route.sellStationDistance)}${route.sellManualLanding ? " / manual landing" : ""}${route.sellAway == null ? "" : ` / ${escapeHtml(route.sellAway)} Ly away`}</div>
           </td>
           <td class="num" data-label="Distance">${escapeHtml(route.distanceFromSystem)}</td>
@@ -1314,6 +1367,7 @@ let routes = [];
         </tr>
       `).join("");
       updateRoutePager(startIndex + 1, startIndex + visibleRoutes.length, routes.length, totalPages);
+      requestStationTypes(visibleRoutes);
       requestCarrierNames(visibleRoutes.flatMap((route) => [route.buyStation, route.sellStation]));
     }
 
@@ -1334,8 +1388,8 @@ let routes = [];
       startButton.disabled = clientRole !== "active_operator";
       destinationButton.disabled = clientRole !== "active_operator";
       trackButton.disabled = clientRole !== "active_operator" || Boolean(currentRoutine.routine_active);
-      document.getElementById("selected-title").textContent =
-        `${route.buySystem} (${stationLabel(route.buyStation)}) -> ${route.sellSystem} (${stationLabel(route.sellStation)})`;
+      document.getElementById("selected-title").innerHTML =
+        `${escapeHtml(route.buySystem)} (${stationHtml(route.buySystem, route.buyStation)}) -> ${escapeHtml(route.sellSystem)} (${stationHtml(route.sellSystem, route.sellStation)})`;
       updateTravelTarget(route);
       updateCommandPreview();
     }

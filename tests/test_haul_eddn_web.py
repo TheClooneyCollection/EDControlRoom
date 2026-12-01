@@ -61,7 +61,8 @@ const document = {getElementById: get, activeElement: null,
     if (selector === '.history-details') return null;
     throw Error(`unexpected selector ${selector}`);
   }, querySelectorAll(selector) { return selector === '#routine-steps .step' ? steps : []; }, execCommand(action) { assert.equal(action, 'copy'); return true; }};
-const sent = [], requests = [];
+const sent = [], requests = [], typeRequests = [];
+let typeFailure = false;
 let socket, commandFailure = '', onCommand = () => {};
 class Socket {
   static OPEN = 1;
@@ -88,8 +89,8 @@ const window = {location: new URL('http://test/haul?access_token=test&node=forge
 const trade = {from_station: 'Alpha Port', from_system: 'Alpha', to_station: 'Beta Port', to_system: 'Beta',
   source_buy_commodity: 'Gold', target_buy_commodity: 'Silver',
   profit_per_trip: '10,000,000 Cr', profit_per_hour: '60,000,000 Cr', route_distance: '25 Ly'};
-const row = {station_1: {station: 'Alpha Port', system: 'Alpha', dist_ls: 200, ly_from_system: 15},
-  station_2: {station: 'Beta Port', system: 'Beta', dist_ls: 300, ly_from_system: 40},
+const row = {station_1: {station: 'Alpha Port', system: 'Alpha', type: 'CraterPort', is_surface: true, dist_ls: 200, ly_from_system: 15},
+  station_2: {station: 'Beta Port', system: 'Beta', type: 'Coriolis', is_surface: false, dist_ls: 300, ly_from_system: 40},
   outbound: {name: 'Gold', supply: 1000, demand: 2000, buy_price: 100, sell_price: 200},
   inbound: {name: 'Silver'}, trade_route: trade, distance_ly: 25, jumps: 2,
   profit_per_trip: 10000000, profit_per_hour: 60000000, trip_s: 600};
@@ -98,6 +99,14 @@ const normal = {routes: [row, {...row, trade_route: null, outbound: {...row.outb
   query: {filters: {max_age_s: 172800}}, hub: 'hub'};
 let reply = normal, failure = '', blocked;
 async function fetch(url, options) {
+  if (url.pathname === '/api/station-types') {
+    typeRequests.push(url);
+    if (typeFailure) throw Error('offline');
+    return {ok: true, json: async () => ({stations: url.searchParams.getAll('system')
+      .map((system, i) => ({system, station: url.searchParams.getAll('station')[i], type: 'OnFootSettlement', is_surface: true}))
+      .filter(row => row.station === 'Saved <Port>')})};
+  }
+  if (url.pathname === '/api/haul-trips') return {ok: true, json: async () => ({routes: []})};
   if (url.pathname === '/api/haul-stats') return {ok: true, json: async () => ({runs: {
     completed: {count: 1, profit: 200, expected_count: 0},
     routine_failures: {count: 2, profit: -20}, operator_aborts: {count: 3, profit: 40},
@@ -115,6 +124,7 @@ async function fetch(url, options) {
   return {ok: !failure, status: 503, json: async () => failure ? {detail: failure} : reply};
 }
 window.EDCREddnStatus = {create: () => ({refresh: async () => {}})};
+vm.runInNewContext(fs.readFileSync('web/station-marker.js', 'utf8'), {window});
 vm.runInNewContext(fs.readFileSync('web/haul-ui.js', 'utf8'),
   {window, document, URL, URLSearchParams, WebSocket: Socket, fetch,
    navigator: {}, MutationObserver: Observer, Date: Clock, CustomEvent: function() {}, Option: function(text, value) { this.value = value; }, console});
@@ -187,7 +197,10 @@ const search = () => get('search-form').handlers.submit({preventDefault() {}});
   assert.match(get('result-count').textContent, /2 left out: older than 48 h/);
   assert.match(get('result-count').textContent, /1 left out: other_reason/);
   select('2'); assert.equal(sent.length, 0, 'unknown names cannot select');
+  assert.equal(typeRequests.length, 0, 'EDDN already has station facts');
+  assert.equal((get('route-rows').innerHTML.match(/🪐/g) || []).length, 2);
   select('1');
+  assert.match(get('selected-title').innerHTML, /Surface station \(CraterPort\)/);
   assert.equal(sent[0].message_type, 'command.select_trade_route');
   assert.equal(sent[0].payload.route.source_buy_commodity, 'Gold');
   assert.equal(get('travel-system').value, 'Alpha');
@@ -258,6 +271,7 @@ const search = () => get('search-form').handlers.submit({preventDefault() {}});
   assert.equal(get('route-recommendations').hidden, false);
   assert.equal(sent.length, beforeRecommendations, 'new recommendations never select or start');
   assert.match(get('recommendation-rows').innerHTML, /Gamma &lt;Port&gt;/);
+  assert.equal((get('recommendation-rows').innerHTML.match(/🪐/g) || []).length, 2);
   assert.match(get('recommendation-rows').innerHTML, /Gold \/ Silver/);
   assert.match(get('recommendation-rows').innerHTML, /EDCR: 60.0m Cr\/h · \+50% \/ \+20.0 m\/h/);
   assert.match(get('recommendation-rows').innerHTML, /2 jumps · 25 Ly/);
@@ -320,7 +334,7 @@ const search = () => get('search-form').handlers.submit({preventDefault() {}});
   commandFailure = 'Selection refused';
   await act('select', 'second');
   assert.match(get('recommendations-message').textContent, /Selection refused/);
-  assert.match(get('selected-title').textContent, /Alpha Port/);
+  assert.match(get('selected-title').innerHTML, /Alpha Port/);
   commandFailure = '';
   onCommand = message => {
     if (message.message_type === 'command.select_trade_route') socket.message('control_room.hydrate', {
@@ -333,9 +347,38 @@ const search = () => get('search-form').handlers.submit({preventDefault() {}});
   assert.deepEqual(sent.at(-1).payload.route, betterTrade);
   assert.equal(get('travel-system').value, 'Gamma');
   assert.equal(get('travel-station').value, 'Gamma <Port>');
-  assert.match(get('selected-title').textContent, /Gamma/);
+  assert.match(get('selected-title').innerHTML, /Gamma/);
   assert.equal(get('route-recommendations').hidden, true, 'selection clears stale recommendations');
   await click('copy-route'); assert.equal(JSON.parse(get('route-transfer-text').value).from_system, 'Gamma');
+
+  // Saved/pasted route names resolve through the hub without affecting travel or Copy.
+  const saved = {...trade, from_system: 'Saved <System>', from_station: 'Saved <Port>',
+    to_system: 'Unknown', to_station: 'Unknown Port', from_manual_landing: false, to_manual_landing: true};
+  socket.message('control_room.hydrate', {selected_trade_route: saved, ship: {}, haul_session: {}});
+  await new Promise(setImmediate);
+  assert.equal(typeRequests.length, 1);
+  assert.equal(typeRequests[0].searchParams.get('access_token'), 'test');
+  assert.deepEqual(typeRequests[0].searchParams.getAll('system'), ['Saved <System>', 'Unknown']);
+  assert.deepEqual(typeRequests[0].searchParams.getAll('station'), ['Saved <Port>', 'Unknown Port']);
+  assert.match(get('selected-title').innerHTML, /Saved &lt;System&gt;/);
+  assert.match(get('selected-title').innerHTML, /Surface station \(OnFootSettlement\)/);
+  assert.equal((get('selected-title').innerHTML.match(/🪐/g) || []).length, 1, 'manual landing is not a station type');
+  assert.equal(get('travel-station').value, 'Saved <Port>');
+  await click('copy-route');
+  assert.equal(JSON.parse(get('route-transfer-text').value).from_station, 'Saved <Port>');
+  // A changed commodity redraws the same pair, which must not be asked again (unknown included).
+  socket.message('control_room.hydrate', {selected_trade_route: {...saved, source_buy_commodity: 'Silver'}, ship: {}, haul_session: {}});
+  await new Promise(setImmediate);
+  assert.equal(typeRequests.length, 1);
+  typeFailure = true;
+  const failed = {...saved, from_system: 'Offline', from_station: 'Offline Port'};
+  socket.message('control_room.hydrate', {selected_trade_route: failed, ship: {}, haul_session: {}});
+  await new Promise(setImmediate);
+  assert.equal(typeRequests.length, 2);
+  assert.doesNotMatch(get('selected-title').innerHTML, /🪐/);
+  socket.message('control_room.hydrate', {selected_trade_route: {...failed, source_buy_commodity: 'Silver'}, ship: {}, haul_session: {}});
+  await new Promise(setImmediate);
+  assert.equal(typeRequests.length, 2, 'failed lookups cannot loop on redraw');
 
 })().catch(error => { console.error(error); process.exitCode = 1; });
 '''

@@ -200,7 +200,7 @@ function stationCell(station) {
     station.is_carrier && access !== "all" ? carrierAccessLabel(access) : null
   ].filter(Boolean).join(" · ");
   const tag = tags ? ` <span class="route-tag">${escapeHtml(tags)}</span>` : "";
-  return `${escapeHtml(name)}${tag}<span class="route-sub">${escapeHtml(details)}</span>`;
+  return `${window.EDCRStation.surfaceMark(station.type, station.is_surface)}${escapeHtml(name)}${tag}<span class="route-sub">${escapeHtml(details)}</span>`;
 }
 
 function legCell(leg) {
