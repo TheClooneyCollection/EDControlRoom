@@ -51,7 +51,7 @@ from edcr.station_services import (
 from edcr.spansh_stations import PostJson, lookup_system_coordinates, post_json, search_cheapest, search_service
 from edcr.control_room.server.input_timing import timing_payload, save_input_timing
 from edcr.config import TIME_MODEL_SOURCES, ConfigError, save_eddn_enabled, save_time_model
-from edcr.eddn.routes import TimeModel
+from edcr.eddn.routes import SURFACE_TYPES, TimeModel
 from edcr.trip_time_fit import FitShip, TripTimeModels, model_from_payload, parse_fit_ship
 from edcr.haul_history import load_runs, parse_window, summarize
 from edcr import fleet_carrier
@@ -69,6 +69,7 @@ from edcr.hub.relay import NODE_ACTIONS, NODE_READS, NodeOffline, node_state, re
 from edcr.hub.protocol import (
     PEER_LINK_PATH,
     REQUEST_CARRIER_NAMES,
+    REQUEST_STATION_TYPES,
     REQUEST_FLEET_CARRIERS,
     REQUEST_CARRIER_TARGETS,
     REQUEST_CHEAPEST_MARKETS,
@@ -536,6 +537,7 @@ def build_observer_server_app(
             "travel.js": "text/javascript; charset=utf-8",
             "config.js": "text/javascript; charset=utf-8",
             "nav.js": "text/javascript; charset=utf-8",
+            "station-marker.js": "text/javascript; charset=utf-8",
             "route-compare.js": "text/javascript; charset=utf-8",
             "active-route.js": "text/javascript; charset=utf-8",
             "fleet-carrier.js": "text/javascript; charset=utf-8",
@@ -1063,6 +1065,49 @@ def build_observer_server_app(
         if peer_link is not None:
             return await ask_hub(REQUEST_CARRIER_NAMES, body)
         return link_reply_response(await asyncio.to_thread(answer_carrier_names, body))
+
+    def answer_station_types(body: Any) -> LinkReply:
+        """Station types by system/name pair, answered from the hub's market store."""
+        entries = body.get("stations") if isinstance(body, dict) else None
+        if not isinstance(entries, list) or not all(
+            isinstance(entry, dict)
+            and isinstance(entry.get("system"), str)
+            and isinstance(entry.get("station"), str)
+            for entry in entries
+        ):
+            return LinkReply(400, {"detail": 'body must be {"stations": [{system, station}, ...]}'})
+        if market_database_file is None or not market_database_file.exists() or not entries:
+            return LinkReply(200, {"stations": []})
+        try:
+            with closing(sqlite3.connect(f"file:{market_database_file}?mode=ro", uri=True)) as store:
+                stations = []
+                for entry in entries[:200]:
+                    row = store.execute(
+                        "SELECT station.type FROM station JOIN system ON station.system_address = system.address"
+                        " WHERE system.name = ? COLLATE NOCASE AND station.name = ? COLLATE NOCASE"
+                        " ORDER BY station.updated_at DESC LIMIT 1",
+                        (entry["system"], entry["station"]),
+                    ).fetchone()
+                    if row and row[0]:
+                        stations.append({"system": entry["system"], "station": entry["station"],
+                                         "type": row[0], "is_surface": row[0] in SURFACE_TYPES})
+                return LinkReply(200, {"stations": stations})
+        except sqlite3.Error as exc:
+            return LinkReply(503, {"detail": f"Cannot read the market database: {exc}"})
+
+    async def station_types_endpoint(request: Request) -> JSONResponse:
+        auth_failure = require_http_auth(request)
+        if auth_failure is not None:
+            return auth_failure
+        systems = request.query_params.getlist("system")
+        stations = request.query_params.getlist("station")
+        if len(systems) != len(stations):
+            return JSONResponse({"detail": "system and station must be paired by position"}, status_code=400)
+        body = {"stations": [{"system": system, "station": station}
+                             for system, station in zip(systems[:200], stations[:200])]}
+        if peer_link is not None:
+            return await ask_hub(REQUEST_STATION_TYPES, body)
+        return link_reply_response(await asyncio.to_thread(answer_station_types, body))
 
     def answer_fleet_carriers(body: Any) -> LinkReply:
         """Where our fleet carriers are, from every node's journal events; a peer's requests land here too."""
@@ -1681,6 +1726,7 @@ def build_observer_server_app(
         REQUEST_HAUL_STATS: answer_haul_stats,
         REQUEST_MEASURED: answer_measured,
         REQUEST_CARRIER_NAMES: answer_carrier_names,
+        REQUEST_STATION_TYPES: answer_station_types,
         REQUEST_FLEET_CARRIERS: answer_fleet_carriers,
         REQUEST_CARRIER_TARGETS: answer_carrier_targets,
         REQUEST_MARKET_PRICES: answer_market_prices,
@@ -2185,6 +2231,7 @@ def build_observer_server_app(
             Route("/api/eddn-import", eddn_import_endpoint, methods=["POST"]),
             Route("/api/eddn", enable_eddn_endpoint, methods=["POST"]),
             Route("/api/carrier-names", carrier_names_endpoint),
+            Route("/api/station-types", station_types_endpoint),
             Route("/api/fleet-carriers", fleet_carriers_endpoint),
             Route("/api/fleet-carrier-targets", carrier_targets_endpoint),
             Route("/api/eddn-routes", eddn_routes_endpoint),
