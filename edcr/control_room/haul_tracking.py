@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import re
+from dataclasses import asdict
 from typing import Any, Callable, Protocol
 
 from edcr.control_room.models import HaulStats, RuntimeUIState, ShipState
 from edcr.control_room.rendering import fmt_duration
 from edcr.control_room_state import ControlRoomState
-from edcr.haul_history import abort_run, close_run, record_event, snapshot_duration, utc_timestamp
+from edcr.haul_history import WARNING_IDS, begin_run, abort_run, close_run, record_event, snapshot_duration, utc_timestamp
+from edcr.routines import RoutineResult
+from edcr.status import ShipStatus
 from edcr.tts import AnnouncementId, format_credits_short
 from edcr.haul_phase_times import PhaseTimes
 
@@ -129,6 +132,50 @@ def _sold_at_station_1_on_return(stats: HaulStats) -> bool:
 def _same_haul(stats: HaulStats, haul: tuple[str, str, str, str]) -> bool:
     current = (stats.station_1_buying, stats.station_2_buying, stats.station_1, stats.station_2)
     return all(a.casefold() == b.casefold() for a, b in zip(current, haul))
+
+
+def _ensure_run(app: HaulTrackingHost) -> dict[str, Any]:
+    stats = app._haul_stats
+    begin_run(stats, utc_timestamp(None), partial_start=not (
+        stats.clean_run_active or (
+            (app._ship.station or "").casefold() == stats.station_1.casefold()
+            and stats.waiting_for_station_1_departure
+        )
+    ))
+    row = stats.current_run
+    assert row is not None
+    row["ship"] = ship_record(app._ship, app._laden_jump_range_ly())
+    row["phase"] = app._runtime_state.haul_phase
+    for index in (1, 2):
+        key = f"system_{index}"
+        if not row["route"][key]:
+            row["route"][key] = app._saved_state.default_haul.get(f"station_{index}_system") or None
+    return row
+
+
+def record_haul_warning(app: HaulTrackingHost, message_id: AnnouncementId) -> None:
+    if message_id.value not in WARNING_IDS or not app._haul_stats.active:
+        return
+    _ensure_run(app)["warnings"].append(message_id.value)
+    app._save_saved_state()
+
+
+def fail_haul_run(app: HaulTrackingHost, result: RoutineResult, status: ShipStatus | None) -> None:
+    """Persist a detected failure, including failures before the first trade."""
+    if not app._haul_stats.active:
+        return
+    row = _ensure_run(app)
+    reason = result.dispatch.reason or result.dispatch.status
+    row["failure"] = {
+        "step": (result.details or {}).get("phase") or result.action,
+        "action": result.action,
+        "reason": reason,
+        "gui_focus": status.gui_focus if status is not None else None,
+        "status_flags": asdict(status.flags) if status is not None else None,
+        "warning_ids": list(row["warnings"]),
+    }
+    abort_run(app._haul_stats, reason, utc_timestamp(None), app._time_fn())
+    stop_haul_stats(app)
 
 
 def suspend_haul_stats(app: HaulTrackingHost) -> None:

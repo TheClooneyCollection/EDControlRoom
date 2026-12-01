@@ -24,6 +24,7 @@ from edcr.inara.trade_routes import (
     search_trade_routes,
 )
 from edcr.multi_leg_haul import load_multi_leg_haul_definition
+from edcr.tts import AnnouncementId
 from edcr.control_room.routine_runtime_builder import build_routine_runtime
 from edcr.routines import haul_loop_two_way, multi_leg_haul
 from edcr.routines.haul_support import HaulMarketSettings, HaulRuntime, HaulTiming
@@ -72,6 +73,11 @@ def _build_haul_runtime(
     deny_retry_delay_s: float = 5.0,
 ) -> HaulRuntime:
     cfg = app._config.controls
+
+    def announce(message_id: AnnouncementId, **values: object) -> None:
+        # Warnings mutate run state; use the same host dispatch as journal events.
+        app.call_from_thread(lambda: app._announce_tts(message_id, **values))
+
     routine = build_routine_runtime(
         app,
         controls=controls,
@@ -85,6 +91,7 @@ def _build_haul_runtime(
         settle_s=settle_s,
         boost_settle_s=boost_settle_s,
         deny_retry_delay_s=deny_retry_delay_s,
+        announce_fn=announce,
     )
     haul_timing = HaulTiming(
         routine=routine.timing,

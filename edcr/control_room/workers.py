@@ -8,6 +8,10 @@ from rich.markup import escape
 from textual.worker import get_current_worker
 
 from edcr.control_room import error_text
+from edcr.control_room.haul_tracking import fail_haul_run
+from edcr.control_room.models import HaulStats
+from edcr.routines import RoutineResult
+from edcr.status import ShipStatus, read_status
 from edcr.control_room.failure_messages import describe_routine_exception, describe_routine_failure
 from edcr.progress_controls import ProgressShipControls
 from edcr.state import JournalWatcher
@@ -40,6 +44,7 @@ class CancellationProxy:
 
 
 class WorkerHost(Protocol):
+    _haul_stats: HaulStats
     _config: Any
     _controls: Any
     _journal_dir: Any
@@ -183,6 +188,13 @@ def run_routine_thread(
                     f"[green]Done: {escape(result.action)} ({escape(status)})[/]",
                 )
             else:
+                if app._active_routine_name == "haul":
+                    # Read once at failure, before UI cleanup; unavailable is explicit, never stale.
+                    try:
+                        status_snapshot = read_status(app._journal_dir, require_flags=True)
+                    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError):
+                        status_snapshot = None
+                    app.call_from_thread(record_failed_haul, app, worker, result, status_snapshot)
                 message, suggestion = describe_routine_failure(result, app._config)
                 app.call_from_thread(
                     app._log,
@@ -215,6 +227,14 @@ def run_routine_thread(
         app.call_from_thread(clear_routine, app, worker)
 
 
+def record_failed_haul(
+    app: WorkerHost, worker: object, result: RoutineResult, status_snapshot: ShipStatus | None,
+) -> None:
+    if app._routine_worker is not None and app._routine_worker is not worker:
+        return
+    fail_haul_run(app, result, status_snapshot)
+
+
 def clear_routine(app: WorkerHost, worker: object | None) -> None:
     """End the routine `worker` ran (None: whichever is active). A worker that was replaced by a newer
     one leaves the newer routine's state alone."""
@@ -223,8 +243,9 @@ def clear_routine(app: WorkerHost, worker: object | None) -> None:
     app._routine_active = False
     app._routine_worker = None
     if app._active_routine_name == "haul":
-        # A haul that ends mid-run (an error or stop now) keeps the run open for a restart.
-        app._suspend_haul_stats()
+        # Operator stops keep the run open; detected failures have already closed it.
+        if app._haul_stats.active:
+            app._suspend_haul_stats()
         app._clear_pending_haul_stop()
     elif app._active_routine_name == "multi_leg_haul":
         app._stop_haul_stats()

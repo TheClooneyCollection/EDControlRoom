@@ -64,7 +64,6 @@ from textual.events import MouseScrollDown, MouseScrollUp
 from textual.widgets import Footer, Header, Input, OptionList, RichLog, Static, Tab, Tabs
 
 from edcr.haul_phase_times import session_seconds
-from edcr.haul_history import WARNING_IDS
 from edcr.haul_search_config import HaulSearchConfigError, load_haul_search_config
 from edcr.haul_stats_cache import TodayHaulCache
 from edcr.platform.local_time import SystemLocalTimezone
@@ -1549,10 +1548,7 @@ class ControlRoomApp(App[None]):
         _haul_tracking.handle_haul_event(self, ev, station_before=station_before)
 
     def _announce_tts(self, message_id: AnnouncementId, /, **values: object) -> None:
-        run = self._haul_stats.current_run
-        if run is not None and message_id.value in WARNING_IDS:
-            run["warnings"].append(message_id.value)
-            self._save_saved_state()
+        _haul_tracking.record_haul_warning(self, message_id)
         render_announcement = getattr(self._tts, "render_announcement", None)
         rendered = (
             render_announcement(message_id, **values)

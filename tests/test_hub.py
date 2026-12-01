@@ -563,6 +563,28 @@ class LinkTests(unittest.TestCase):
         self.assertFalse(reopened.add(PEER_NODE, first))
         self.assertTrue(reopened.add(replace(PEER_NODE, node_id="other"), first))
 
+    def test_failure_and_warning_details_survive_peer_outbox_and_hub_restart(self) -> None:
+        r = rig(self)
+        row = haul_run("2026-11-10T10:00:00Z", status="aborted")
+        row["warnings"] = ["docking_pad_full", "under_attack"]
+        row["failure"] = {
+            "step": "dock", "action": "Dock", "reason": "retry budget exhausted",
+            "gui_focus": 0, "status_flags": {"docked": False, "supercruise": False},
+            "warning_ids": list(row["warnings"]),
+        }
+        r.peer.enqueue_runs([row])
+        self.assertEqual(r.outbox.count(), 1)
+        r.attach()
+        self.assertEqual(r.outbox.count(), 0)
+        reopened = HubRuns.open(r.hub_runs.path, r.hub_logs.append)
+        stored, skipped = reopened.rows()
+        self.assertEqual(skipped, 0)
+        self.assertEqual(stored[0]["failure"], row["failure"])
+        visible, _ = r.history.rows()
+        self.assertEqual(visible[0]["failure"], row["failure"])
+        self.assertEqual(visible[0]["warnings"], row["warnings"])
+        self.assertEqual(visible[0]["node"]["id"], PEER_NODE.node_id)
+
     def test_a_bad_item_is_dropped_with_a_log_on_both_sides(self) -> None:
         r = rig(self)
         r.peer._enqueue("market", {"station": "x"}, key="bad")

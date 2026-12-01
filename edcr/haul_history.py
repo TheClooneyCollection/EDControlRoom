@@ -20,7 +20,12 @@ if TYPE_CHECKING:
     from edcr.control_room.models import HaulStats
 from edcr.version import get_current_version
 
-WARNING_IDS = frozenset({"haul_buy_still_short", "haul_top_up_unaffordable", "market_buy_none_available"})
+WARNING_IDS = frozenset({
+    "haul_buy_still_short", "haul_top_up_unaffordable", "market_buy_none_available",
+    "haul_aborted", "haul_wrong_cargo_aborted", "haul_cargo_state_stale",
+    "haul_unrelated_cargo_loaded", "route_unconfirmed", "docking_pad_full",
+    "under_attack", "fsd_jump_blocked", "supercruise_fallback", "market_level_low",
+})
 
 
 def utc_timestamp(value: object) -> str:
@@ -94,6 +99,24 @@ def load_runs(path: Path) -> tuple[list[dict[str, Any]], int]:
     return rows, skipped
 
 
+def begin_run(stats: HaulStats, timestamp: str, *, partial_start: bool) -> None:
+    """Start a row even when a warning/failure precedes the first journal trade."""
+    if stats.current_run is not None:
+        return
+    stats.current_run = {
+        "schema": 1, "kind": "two_way", "mode": "tracked" if stats.tracking else "assisted",
+        "started_at": timestamp,
+        "ended_at": timestamp, "duration_s": 0.0,
+        "route": {"station_1": stats.station_1, "station_2": stats.station_2,
+                  "system_1": None, "system_2": None},
+        "legs": [], "events": [], "cost": 0, "revenue": 0, "profit": 0,
+        "expected_profit": stats.expected_profit_per_trip, "profit_delta": None,
+        "top_ups": 0, "warnings": [], "app_version": get_current_version(),
+        "phase": None,
+        "partial_start": partial_start,
+    }
+
+
 def record_event(stats: HaulStats, event: dict[str, Any], station: str, system: str) -> None:
     name = event.get("event")
     if stats.current_run is None:
@@ -101,22 +124,12 @@ def record_event(stats: HaulStats, event: dict[str, Any], station: str, system: 
             name == "Undocked" and station.casefold() == stats.station_1.casefold()
         ):
             return
-        timestamp = utc_timestamp(event.get("timestamp"))
-        stats.current_run = {
-            "schema": 1, "kind": "two_way", "mode": "tracked" if stats.tracking else "assisted",
-            "started_at": timestamp,
-            "ended_at": timestamp, "duration_s": 0.0,
-            "route": {"station_1": stats.station_1, "station_2": stats.station_2,
-                      "system_1": None, "system_2": None},
-            "legs": [], "events": [], "cost": 0, "revenue": 0, "profit": 0,
-            "expected_profit": stats.expected_profit_per_trip, "profit_delta": None,
-            "top_ups": 0, "warnings": [], "app_version": get_current_version(),
-            "phase": None,
-            "partial_start": not (stats.clean_run_active or (
+        begin_run(stats, utc_timestamp(event.get("timestamp")), partial_start=not (
+            stats.clean_run_active or (
                 station.casefold() == stats.station_1.casefold()
                 and (name == "Undocked" or (name == "MarketBuy" and stats.waiting_for_station_1_departure))
-            )),
-        }
+            )
+        ))
     row = stats.current_run
     row["ended_at"] = utc_timestamp(event.get("timestamp"))
     for index in (1, 2):

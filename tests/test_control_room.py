@@ -5285,6 +5285,103 @@ class HaulRunHistoryTests(unittest.TestCase):
         self.assertEqual((row["cost"], row["revenue"]), (70, 170))
         self.assertEqual(row["profit"], self.app._haul_stats.last_run_profit)
 
+    def run_worker(self, fn, *, cancelled=False) -> None:
+        from types import SimpleNamespace
+        worker = SimpleNamespace(is_cancelled=cancelled)
+        self.app._active_routine_name = "haul"
+        self.app._routine_active = True
+        self.app._routine_worker = worker
+        with patch("edcr.control_room.workers.get_current_worker", return_value=worker):
+            run_routine_thread(self.app, fn)
+
+    def failure_result(self):
+        return RoutineResult(
+            action="MarketBuy",
+            dispatch=ActionDispatchResult(action="MarketBuy", status="error", reason="services not confirmed"),
+            details={"phase": "open_market"},
+        )
+
+    def test_failed_buy_before_first_trade_records_status_and_warnings(self) -> None:
+        (self.app._journal_dir / "Status.json").write_text('{"Flags": 9, "GuiFocus": 5}')
+        self.app._announce_tts(AnnouncementId.HAUL_CARGO_STATE_STALE, cargo_count=5)
+        self.run_worker(self.failure_result)
+        row, = self.rows()
+        self.assertEqual((row["status"], row["profit"], row["events"]), ("aborted", 0, []))
+        self.assertEqual(row["failure"]["step"], "open_market")
+        self.assertEqual(row["failure"]["action"], "MarketBuy")
+        self.assertEqual(row["failure"]["reason"], "services not confirmed")
+        self.assertEqual(row["failure"]["gui_focus"], 5)
+        self.assertTrue(row["failure"]["status_flags"]["docked"])
+        self.assertTrue(row["failure"]["status_flags"]["shields_up"])
+        self.assertFalse(row["failure"]["status_flags"]["supercruise"])
+        self.assertEqual(row["warnings"], ["haul_cargo_state_stale"])
+        self.assertEqual(row["failure"]["warning_ids"], row["warnings"])
+        self.assertFalse(self.app._haul_stats.active)
+        self.assertFalse(self.app._haul_stats.suspended)
+        self.assertIsNone(self.app._haul_stats.current_run)
+        self.start()
+        self.complete()
+        self.assertNotIn("failure", self.rows()[-1])
+        self.assertEqual(self.rows()[-1]["warnings"], [])
+
+    def test_failure_without_status_or_phase_still_records_action_and_realized_trades(self) -> None:
+        self.event("MarketBuy", "Alpha", 0, Type="gold", Count=4, TotalCost=40)
+        (self.app._journal_dir / "Status.json").write_text('{')
+        result = RoutineResult(action="MarketBuy", dispatch=ActionDispatchResult(
+            action="MarketBuy", status="error", reason="failed"))
+        self.run_worker(lambda: result)
+        row, = self.rows()
+        self.assertEqual(row["profit"], -40)
+        self.assertEqual(self.app._haul_stats.accumulated_profit, -40)
+        self.assertEqual(row["failure"]["step"], "MarketBuy")
+        self.assertIsNone(row["failure"]["gui_focus"])
+        self.assertIsNone(row["failure"]["status_flags"])
+
+    def test_failure_before_any_trade_or_warning_creates_a_row_without_status_file(self) -> None:
+        self.run_worker(self.failure_result)
+        row, = self.rows()
+        self.assertEqual(row["warnings"], [])
+        self.assertEqual(row["failure"]["warning_ids"], [])
+        self.assertIsNone(row["failure"]["status_flags"])
+        self.assertEqual(row["legs"], [])
+
+    def test_replaced_failed_worker_cannot_close_the_new_run(self) -> None:
+        self.event("MarketBuy", "Alpha", 0, Type="gold", Count=4, TotalCost=40)
+        newer = object()
+
+        def replaced_result():
+            self.app._routine_worker = newer
+            return self.failure_result()
+
+        self.run_worker(replaced_result)
+        self.assertEqual(self.rows(), [])
+        self.assertTrue(self.app._haul_stats.active)
+        self.assertIs(self.app._routine_worker, newer)
+        self.assertNotIn("failure", self.app._haul_stats.current_run)
+
+    def test_successful_routine_exit_does_not_mark_the_open_run_failed(self) -> None:
+        self.event("MarketBuy", "Alpha", 0, Type="gold", Count=4, TotalCost=40)
+        self.run_worker(lambda: RoutineResult(
+            action="Haul", dispatch=ActionDispatchResult(action="Haul", status="ok")))
+        self.assertEqual(self.rows(), [])
+        self.assertTrue(self.app._haul_stats.suspended)
+        self.assertNotIn("failure", self.app._haul_stats.current_run)
+
+    def test_warning_before_first_buy_is_retained_on_completed_run(self) -> None:
+        self.app._announce_tts(AnnouncementId.ROUTE_UNCONFIRMED)
+        self.complete()
+        row, = self.rows()
+        self.assertEqual(row["warnings"], ["route_unconfirmed"])
+        self.assertNotIn("failure", row)
+
+    def test_cancelled_worker_does_not_label_operator_stop_a_failure(self) -> None:
+        self.event("MarketBuy", "Alpha", 0, Type="gold", Count=4, TotalCost=40)
+        self.run_worker(self.failure_result, cancelled=True)
+        self.assertEqual(self.rows(), [])
+        self.app._stop_haul_stats()
+        row, = self.rows()
+        self.assertNotIn("failure", row)
+
     def test_completed_run_retains_all_trades_and_top_ups(self) -> None:
         self.complete()
         row, = self.rows()
