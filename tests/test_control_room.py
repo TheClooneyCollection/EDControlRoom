@@ -5562,7 +5562,7 @@ class HaulStatsCommandTests(unittest.TestCase):
         self.path.write_text("\n".join(json.dumps(row) for row in rows) + "\ninvalid\n", encoding="utf-8")
         cmd_stats(self.app, "all", now=datetime(2026, 11, 2, tzinfo=timezone.utc))
         output = "\n".join(self.app.logged)
-        for expected in ("Completed: 1 runs | profit 50 CR", "Aborted: 1 runs | realized profit -100 CR",
+        for expected in ("Completed: 1 runs | profit 50 CR", "Operator aborts: 1 runs | realized profit -100 CR", "Routine failures: 0 runs",
                          "All-in: profit -50 CR", "Expected vs actual (1 completed runs)", "Skipped 1"):
             self.assertIn(expected, output)
         self.assertIn(r"\[red]Alpha", output)

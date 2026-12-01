@@ -98,7 +98,16 @@ const normal = {routes: [row, {...row, trade_route: null, outbound: {...row.outb
   query: {filters: {max_age_s: 172800}}, hub: 'hub'};
 let reply = normal, failure = '', blocked;
 async function fetch(url, options) {
-  if (url.pathname === '/api/haul-stats') return {ok: true, json: async () => ({runs: {}})};
+  if (url.pathname === '/api/haul-stats') return {ok: true, json: async () => ({runs: {
+    completed: {count: 1, profit: 200, expected_count: 0},
+    routine_failures: {count: 2, profit: -20}, operator_aborts: {count: 3, profit: 40},
+    routine_failure_reasons: {'market failed': 2}, operator_abort_reasons: {'unknown <old>': 3},
+    all_in: {count: 6, profit: 220, revenue: 300, cost: 80}, all_in_duration_s: 60,
+    all_in_profit_per_hour: 13200, routes: [{
+      station_1: 'A', station_2: 'B', completed: {count: 1, duration_s: 10, profit: 200},
+      routine_failures: {count: 2}, operator_aborts: {count: 3},
+      all_in: {profit: 220, revenue: 300, cost: 80}}]
+  }})};
   assert.equal(url.pathname, '/api/eddn-routes', 'EDDN results must not request /api/haul-trips');
   requests.push({url, options});
   if (blocked) await blocked;
@@ -113,6 +122,14 @@ const click = id => get(id).handlers.click({});
 const select = index => get('route-rows').handlers.click({target: {closest: () => ({dataset: {index}})}});
 const search = () => get('search-form').handlers.submit({preventDefault() {}});
 (async () => {
+  await new Promise(setImmediate);
+  const history = get('history-content').innerHTML;
+  assert.match(history, /1 done, 2 failures, 3 operator aborts/);
+  assert.match(history, /Routine failures: 2 runs/);
+  assert.match(history, /Operator aborts: 3 runs/);
+  assert.match(history, /Operator abort: unknown &lt;old&gt; \(3\)/);
+  assert.match(history, /Routine failure: market failed \(2\)/);
+  assert.match(history, /<td>1 \/ 2 \/ 3<\/td>/);
   socket.message('event.connection_ready', {client_role: 'active_operator'});
   // Phase cards follow each server snapshot, including frozen and direction-reset snapshots.
   const phaseHydrate = routine => socket.message('control_room.hydrate', {routine, ship: {}, haul_session: {}});

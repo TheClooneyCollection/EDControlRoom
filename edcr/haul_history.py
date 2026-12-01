@@ -226,6 +226,8 @@ class RouteSummary:
     completed: RunTotals
     aborted: RunTotals
     all_in: RunTotals
+    routine_failures: RunTotals
+    operator_aborts: RunTotals
 
 
 @dataclass(frozen=True)
@@ -249,12 +251,38 @@ class HaulSummary:
     completed: CompletedSummary
     aborted: RunTotals
     all_in: RunTotals
+    routine_failures: RunTotals
+    operator_aborts: RunTotals
     # A stop, pause or relaunch splits a run into aborted halves, so only all-in is the real total.
     all_in_duration_s: float
     all_in_profit_per_hour: float | None
     routes: tuple[RouteSummary, ...]
     commodities: tuple[CommoditySummary, ...]
     skipped_lines: int
+    operator_abort_reasons: dict[str, int]
+    routine_failure_reasons: dict[str, int]
+
+
+@dataclass(frozen=True)
+class TodayHaulTotals(RunTotals):
+    completed_count: int
+    routine_failure_count: int
+    operator_abort_count: int
+
+
+def _routine_failure(row: dict[str, Any]) -> bool:
+    # The failure record is authoritative, including an empty dict. Old rows
+    # (stats stopped/cleared, resumed mid-run, stale restart/new haul) have none.
+    # Unknown legacy reasons remain operator aborts and are shown verbatim.
+    return row["status"] == "aborted" and isinstance(row.get("failure"), dict)
+
+
+def _reason_counts(rows: list[dict[str, Any]]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for row in rows:
+        reason = str(row.get("reason") or "unspecified")
+        counts[reason] = counts.get(reason, 0) + 1
+    return dict(sorted(counts.items()))
 
 
 WINDOW_USAGE = "Usage: stats [today | 48h | 7d | 30d | week | month | all | since YYYY-MM-DD]"
@@ -336,6 +364,8 @@ def summarize(
             selected.append(row)
     completed = [row for row in selected if row["status"] == "completed"]
     aborted = [row for row in selected if row["status"] == "aborted"]
+    failures = [row for row in aborted if _routine_failure(row)]
+    operator = [row for row in aborted if not _routine_failure(row)]
     totals = _run_totals(completed)
     duration = sum(float(row.get("duration_s", 0)) for row in completed)
     all_in = _run_totals(selected)
@@ -360,7 +390,9 @@ def summarize(
         RouteSummary(key[0], key[1] or None, key[2], key[3] or None,
                      _run_totals([row for row in group if row["status"] == "completed"]),
                      _run_totals([row for row in group if row["status"] == "aborted"]),
-                     _run_totals(group))
+                     _run_totals(group),
+                     _run_totals([row for row in group if _routine_failure(row)]),
+                     _run_totals([row for row in group if row["status"] == "aborted" and not _routine_failure(row)]))
         for key, group in sorted(route_groups.items())
     )
     commodities = tuple(
@@ -377,6 +409,8 @@ def summarize(
             actual_profit - expected_profit if expected else None,
         ),
         aborted=_run_totals(aborted), all_in=all_in, all_in_duration_s=all_in_duration,
+        routine_failures=_run_totals(failures), operator_aborts=_run_totals(operator),
+        operator_abort_reasons=_reason_counts(operator), routine_failure_reasons=_reason_counts(failures),
         all_in_profit_per_hour=all_in.profit * 3600 / all_in_duration if all_in_duration > 0 else None,
         routes=routes,
         commodities=commodities, skipped_lines=skipped_lines,

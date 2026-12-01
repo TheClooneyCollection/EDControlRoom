@@ -9,7 +9,7 @@ from edcr.control_room.models import (
     TradeRoutePickerState,
     TradeRoutesData,
 )
-from edcr.haul_history import RunTotals
+from edcr.haul_history import TodayHaulTotals
 from edcr.inara.trade_routes import TradeRoute
 
 
@@ -22,7 +22,7 @@ class StatusPanelViewModel:
 class HaulPanelViewModel:
     stats: HaulStats
     current_balance: int | None
-    today_totals: RunTotals | None
+    today_totals: TodayHaulTotals | None
 
 
 @dataclass(frozen=True)
@@ -50,7 +50,7 @@ def haul_panel_view_model(
     stats: HaulStats,
     *,
     current_balance: int | None,
-    today_totals: RunTotals | None,
+    today_totals: TodayHaulTotals | None,
 ) -> HaulPanelViewModel:
     return HaulPanelViewModel(stats=stats, current_balance=current_balance, today_totals=today_totals)
 

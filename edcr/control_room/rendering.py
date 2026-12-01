@@ -17,7 +17,7 @@ from edcr.control_room.view_models import (
     market_panel_view_model,
     status_panel_view_model,
 )
-from edcr.haul_history import HaulSummary, RunTotals
+from edcr.haul_history import HaulSummary, TodayHaulTotals
 from edcr.journal_trade_ledger import JournalTradeLedger
 from edcr.routines.market import _is_sell_market_item
 
@@ -192,7 +192,8 @@ def haul_panel_markup(
     stats = view_model.stats
     current_balance = view_model.current_balance
     today = view_model.today_totals
-    today_line = (f"Today {'+' if today.profit >= 0 else ''}{fmt_cr(today.profit)} ({today.count} runs)"
+    today_line = (f"Today {'+' if today.profit >= 0 else ''}{fmt_cr(today.profit)} ({today.completed_count} done, "
+                  f"{today.routine_failure_count} failures, {today.operator_abort_count} operator aborts)"
                   if today is not None else "[dim]Today unavailable[/]")
     if not stats.station_1_buying:
         session_elapsed = (
@@ -290,7 +291,7 @@ def haul_stats_markup(
     stats: HaulStats,
     *,
     current_balance: int | None,
-    today_totals: RunTotals | None,
+    today_totals: TodayHaulTotals | None,
     now_fn: Callable[[], float],
 ) -> str:
     return haul_panel_markup(
@@ -519,10 +520,15 @@ def haul_history_summary_lines(summary: HaulSummary, label: str) -> list[str]:
         f"Completed: {completed.count} runs | profit {fmt_cr(completed.profit)} | "
         f"revenue {fmt_cr(completed.revenue)} | cost {fmt_cr(completed.cost)}",
         f"Completed time: {fmt_duration(completed.duration_s)} | {rate} | mean {mean} | best {best}",
-        f"Aborted: {summary.aborted.count} runs | realized profit {fmt_cr(summary.aborted.profit)}",
+        f"Routine failures: {summary.routine_failures.count} runs | realized profit {fmt_cr(summary.routine_failures.profit)}",
+        f"Operator aborts: {summary.operator_aborts.count} runs | realized profit {fmt_cr(summary.operator_aborts.profit)}",
         f"All-in: profit {fmt_cr(summary.all_in.profit)} | revenue {fmt_cr(summary.all_in.revenue)} | "
         f"cost {fmt_cr(summary.all_in.cost)}",
     ]
+    for category, reasons in (("Routine failure", summary.routine_failure_reasons),
+                              ("Operator abort", summary.operator_abort_reasons)):
+        for reason, count in reasons.items():
+            lines.append(f"{category} reason: {escape(reason)} ({count})")
     if completed.expected_count:
         lines.append(
             f"Expected vs actual ({completed.expected_count} completed runs): "
@@ -532,7 +538,8 @@ def haul_history_summary_lines(summary: HaulSummary, label: str) -> list[str]:
     for route in summary.routes:
         lines.append(
             f"Route {escape(route.station_1)} ↔ {escape(route.station_2)}: "
-            f"{route.completed.count} completed / {route.aborted.count} aborted | "
+            f"{route.completed.count} completed / {route.routine_failures.count} failures / "
+            f"{route.operator_aborts.count} operator aborts | "
             f"profit {fmt_cr(route.all_in.profit)}"
         )
     for item in summary.commodities:

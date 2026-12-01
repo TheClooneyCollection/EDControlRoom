@@ -706,6 +706,12 @@ class ControlRoomServerTests(unittest.TestCase):
                 started_at="2020-01-01T00:00:00Z", ended_at="2020-01-01T01:00:00Z",
                 route={"station_1": "Alpha", "station_2": "Beta"}, cost=10, revenue=50,
                 expected_profit=30, duration_s=3600, legs=[])) + "\n")
+            completed = json.loads(path.read_text())
+            rows = [completed,
+                    dict(completed, status="aborted", reason="stats stopped", ended_at="2020-01-01T02:00:00Z"),
+                    dict(completed, status="aborted", reason="dock failed", failure={"step": "dock"},
+                         ended_at="2020-01-01T03:00:00Z")]
+            path.write_text("\n".join(json.dumps(row) for row in rows), encoding="utf-8")
             (root / "Journal.2020-01-01T000000.01.log").write_text(json.dumps(dict(
                 event="MarketSell", timestamp="2020-01-01T01:00:00Z", Type="gold", Count=1,
                 TotalSale=50, AvgPricePaid=10)) + "\n")
@@ -718,6 +724,11 @@ class ControlRoomServerTests(unittest.TestCase):
                 payload = response.json()
                 self.assertIsNone(payload["since"])
                 self.assertEqual(payload["runs"]["completed"]["profit"], 40)
+                self.assertEqual(payload["runs"]["routine_failures"]["count"], 1)
+                self.assertEqual(payload["runs"]["operator_aborts"]["count"], 1)
+                self.assertEqual(payload["runs"]["operator_abort_reasons"], {"stats stopped": 1})
+                self.assertEqual(payload["runs"]["routine_failure_reasons"], {"dock failed": 1})
+                self.assertEqual(payload["runs"]["all_in"]["profit"], 120)
                 self.assertEqual(payload["journal"]["sell_margin"], 40)
                 self.assertEqual(payload["journal"]["coverage"]["files"], 1)
             unavailable = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start, data_provider=_base_data_read_model, command_handler=None,

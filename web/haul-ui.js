@@ -100,12 +100,15 @@ let routes = [];
       // Total counts aborted runs too: a stop, pause or relaunch splits a run's buy and sell into aborted halves.
       const metrics = [
         ["Total profit", historyMoney(runs.all_in.profit)], ["Total / hour", historyMoney(runs.all_in_profit_per_hour)],
-        ["Total time", formatDuration(runs.all_in_duration_s)], ["Runs", `${completed.count} done, ${runs.aborted.count} aborted`]
+        ["Total time", formatDuration(runs.all_in_duration_s)], ["Runs", `${completed.count} done, ${runs.routine_failures.count} failures, ${runs.operator_aborts.count} operator aborts`]
       ].map(([name, value]) => `<div class="metric"><div class="metric-label">${name}</div><div class="metric-value mono">${value}</div></div>`).join("");
       const expected = completed.expected_count ? `<p>Expected vs actual (${completed.expected_count} completed): ${
         historyMoney(completed.expected_profit)} / ${historyMoney(completed.expected_actual_profit)}; delta ${historyMoney(completed.profit_delta)}</p>` : "";
-      const routes = (runs.routes || []).map((route) => `<tr><td>${escapeHtml(route.station_1)} ↔ ${escapeHtml(route.station_2)}</td><td>${route.completed.count} / ${route.aborted.count}</td><td>${historyMoney(route.completed.duration_s > 0 ? route.completed.profit * 3600 / route.completed.duration_s : null)}</td><td>${historyMoney(route.all_in.profit)}</td><td>${historyMoney(route.all_in.cost)}</td><td>${historyMoney(route.all_in.revenue)}</td></tr>`);
+      const routes = (runs.routes || []).map((route) => `<tr><td>${escapeHtml(route.station_1)} ↔ ${escapeHtml(route.station_2)}</td><td>${route.completed.count} / ${route.routine_failures.count} / ${route.operator_aborts.count}</td><td>${historyMoney(route.completed.duration_s > 0 ? route.completed.profit * 3600 / route.completed.duration_s : null)}</td><td>${historyMoney(route.all_in.profit)}</td><td>${historyMoney(route.all_in.cost)}</td><td>${historyMoney(route.all_in.revenue)}</td></tr>`);
       const commodities = (runs.commodities || []).map((item) => `<tr><td>${escapeHtml(item.commodity)}</td><td>${item.all_in.tons_bought} / ${item.all_in.tons_sold} t</td><td>${historyMoney(item.all_in.cost)}</td><td>${historyMoney(item.all_in.revenue)}</td></tr>`);
+      const reasons = [["Routine failure", runs.routine_failure_reasons], ["Operator abort", runs.operator_abort_reasons]]
+        .flatMap(([label, counts]) => Object.entries(counts || {}).map(([reason, count]) =>
+          `<li>${label}: ${escapeHtml(reason)} (${count})</li>`)).join("");
       const journal = payload.journal;
       const coverage = journal && journal.coverage;
       const journalLine = journal ? `${payload.journal_node ? `${escapeHtml(payload.journal_node)}: ` : ""}Trade profit ${historyMoney(journal.profit)}; balance change ${historyMoney(journal.net_balance_change)}. Coverage: ${coverage.files} files, ${escapeHtml(coverage.first_event_at || "unknown")} to ${escapeHtml(coverage.last_event_at || "unknown")}${coverage.window_start_before_oldest_journal ? "; window predates oldest journal" : ""}; ${coverage.skipped_lines} skipped / ${coverage.unreadable_files} unreadable.` : payload.node !== "all" && payload.journal_node ? `Journal ledger only for ${escapeHtml(payload.journal_node)}, the game this page shows.` : "Journal data unavailable on this server.";
@@ -116,9 +119,11 @@ let routes = [];
         <div class="history-metrics">${metrics}</div>
         <details class="rc-details history-details"${detailsOpen}><summary class="rc-details-toggle">Details</summary>
         <p>Completed: ${completed.count} runs; profit ${historyMoney(completed.profit)}; ${historyMoney(completed.profit_per_hour)} / hour; mean ${historyMoney(completed.mean_profit)}; best ${historyMoney(completed.best_profit)}</p>
-        <p>Aborted: ${runs.aborted.count} runs; realized profit ${historyMoney(runs.aborted.profit)}</p>
+        <p>Routine failures: ${runs.routine_failures.count} runs; realized profit ${historyMoney(runs.routine_failures.profit)}</p>
+        <p>Operator aborts: ${runs.operator_aborts.count} runs; realized profit ${historyMoney(runs.operator_aborts.profit)}</p>
+        ${reasons ? `<ul>${reasons}</ul>` : ""}
         <p>All-in revenue ${historyMoney(runs.all_in.revenue)}; cost ${historyMoney(runs.all_in.cost)}</p>
-        ${expected}<h3>Routes</h3>${historyTable(["Route", "Completed / Aborted", "Completed / hour", "Profit", "Cost", "Revenue"], routes)}
+        ${expected}<h3>Routes</h3>${historyTable(["Route", "Completed / Failures / Operator aborts", "Completed / hour", "Profit", "Cost", "Revenue"], routes)}
         <h3>Commodities</h3>${historyTable(["Commodity", "Bought / Sold", "Cost", "Revenue"], commodities)}
         <p class="history-journal"><strong>All trading (journal):</strong> ${journalLine}</p></details>`;
     }

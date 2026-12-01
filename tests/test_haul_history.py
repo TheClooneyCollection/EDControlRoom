@@ -88,6 +88,26 @@ class HaulWindowTests(unittest.TestCase):
 
 
 class HaulSummaryTests(unittest.TestCase):
+    def test_failures_require_a_failure_record_and_all_abort_reasons_remain_visible(self):
+        reasons = ["stats stopped", "resumed mid-run, not a clean run",
+                   "restart with stale in-progress run", "stats cleared / new session",
+                   "new haul started over stale run", "unknown old reason", ""]
+        operator = [dict(run_row(status="aborted"), reason=reason) for reason in reasons]
+        failures = [dict(run_row(status="aborted"), reason="market unavailable", failure={"step": "buy"}),
+                    dict(run_row(status="aborted"), reason="stats stopped", failure={})]
+        result = summarize([run_row(), *operator, *failures], None, NOW)
+        self.assertEqual(result.completed.count, 1)
+        self.assertEqual(result.routine_failures.count, 2)
+        self.assertEqual(result.operator_aborts.count, 7)
+        self.assertEqual(result.aborted.count, 9)
+        self.assertEqual(result.operator_abort_reasons, {reason or "unspecified": 1 for reason in reasons})
+        self.assertEqual(result.routine_failure_reasons, {"market unavailable": 1, "stats stopped": 1})
+        self.assertEqual(result.all_in.profit, 2000)
+        route, = result.routes
+        self.assertEqual((route.completed.count, route.routine_failures.count, route.operator_aborts.count),
+                         (1, 2, 7))
+        self.assertEqual(result.commodities[0].all_in.revenue, 3000)
+
     def test_completed_rates_and_expectations_exclude_aborted_runs(self):
         rows = [run_row(), run_row(cost=40, revenue=100, expected=None, tons_bought=4, tons_sold=4),
                 run_row(status="aborted", cost=80, revenue=10, expected=500, duration=10000,
@@ -141,6 +161,30 @@ class HaulSummaryTests(unittest.TestCase):
 
 
 class HaulStatsCliTests(unittest.TestCase):
+    def test_cli_json_and_text_split_failure_and_operator_outcomes_without_losing_money(self):
+        rows = [run_row(), dict(run_row(status="aborted", ended="2026-11-09T10:01:00Z"), reason="stats stopped"),
+                dict(run_row(status="aborted", ended="2026-11-09T10:02:00Z"), reason="market unavailable", failure={"step": "buy"})]
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "runs.jsonl"
+            path.write_text("\n".join(json.dumps(row) for row in rows), encoding="utf-8")
+            for flags in ([], ["--json"]):
+                output = io.StringIO()
+                with redirect_stdout(output):
+                    code = main(["all", "--file", str(path), "--journal-dir", directory, *flags], now=NOW)
+                self.assertEqual(code, 0)
+                if flags:
+                    payload = json.loads(output.getvalue())
+                    self.assertEqual(payload["routine_failures"]["count"], 1)
+                    self.assertEqual(payload["operator_aborts"]["count"], 1)
+                    self.assertEqual(payload["operator_abort_reasons"], {"stats stopped": 1})
+                    self.assertEqual(payload["all_in"]["profit"], 600)
+                else:
+                    for text in ("Routine failures: 1 runs", "Operator aborts: 1 runs",
+                                 "Operator abort reason: stats stopped (1)",
+                                 "Routine failure reason: market unavailable (1)",
+                                 "Total: profit 600 CR"):
+                        self.assertIn(text, output.getvalue())
+
     def test_json_uses_same_window_summary_and_reports_invalid_lines(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "runs.jsonl"
@@ -194,4 +238,12 @@ class TodayHaulCacheTests(unittest.TestCase):
             self.assertEqual(cache.current(path, now=NOW).count, 0)
             cache.invalidate()
             self.assertEqual(cache.current(path, now=NOW).profit, 200)
+            rows = [run_row(), dict(run_row(status="aborted", ended="2026-11-09T10:01:00Z"), reason="stats stopped"),
+                    dict(run_row(status="aborted", ended="2026-11-09T10:02:00Z"), failure={"step": "buy"})]
+            path.write_text("\n".join(json.dumps(row) for row in rows), encoding="utf-8")
+            cache.invalidate()
+            totals = cache.current(path, now=NOW)
+            self.assertEqual((totals.completed_count, totals.routine_failure_count, totals.operator_abort_count),
+                             (1, 1, 1))
+            self.assertEqual(totals.profit, 600)
             self.assertEqual(cache.current(path, now=NOW + timedelta(days=1)).count, 0)

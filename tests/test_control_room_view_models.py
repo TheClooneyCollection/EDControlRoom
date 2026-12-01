@@ -15,7 +15,7 @@ from edcr.control_room.view_models import (
     status_panel_view_model,
     trade_route_picker_view_model,
 )
-from edcr.haul_history import RunTotals
+from edcr.haul_history import TodayHaulTotals
 from edcr.control_room.rendering import haul_panel_markup
 from edcr.inara.trade_routes import TradeRoute
 
@@ -37,12 +37,13 @@ class ControlRoomViewModelsTests(unittest.TestCase):
         self.assertEqual(view_model.current_balance, 123_456)
 
     def test_today_line_uses_cached_totals_in_active_and_idle_panels(self) -> None:
-        totals = RunTotals(count=3, cost=50, revenue=150, profit=100, duration_s=600.0)
+        totals = TodayHaulTotals(count=3, cost=50, revenue=150, profit=100, duration_s=600.0,
+                                 completed_count=1, routine_failure_count=1, operator_abort_count=1)
         for buying in ("", "gold"):
             model = haul_panel_view_model(HaulStats(station_1_buying=buying),
                                           current_balance=None, today_totals=totals)
             rendered = haul_panel_markup(model, now_fn=lambda: 0.0)
-            self.assertIn("Today +100 CR (3 runs)", rendered)
+            self.assertIn("Today +100 CR (1 done, 1 failures, 1 operator aborts)", rendered)
             self.assertIs(model.today_totals, totals)
 
     def test_market_panel_view_model_carries_local_presentation_state(self) -> None:
