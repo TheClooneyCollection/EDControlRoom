@@ -167,6 +167,33 @@ class RelayTests(unittest.TestCase):
                                command_handler=self.commands,
                                journal_dir=self.peer_journals)
 
+    def test_config_timing_is_read_and_saved_on_selected_peer_only(self):
+        with TemporaryDirectory() as directory:
+            hub_config = Path(directory) / "hub.toml"
+            peer_config = Path(directory) / "peer.toml"
+            hub_config.write_text("[controls.hold]\nminimum_action_seconds = 0.3\n", encoding="utf-8")
+            peer_config.write_text("[controls.hold]\nminimum_action_seconds = 0.4\n", encoding="utf-8")
+            self.hub_app = server(data_provider=hub_data, hub_side=self.r.hub_side(), config_file=hub_config)
+            self.peer_app = server(data_provider=peer_data, config_file=peer_config, peer_link=self.r.peer)
+            link = self.r.attach()
+            selected = {**PAGE, "node": "peer-node"}
+            with TestClient(self.hub_app) as hub:
+                shown = hub.get("/api/input-timing", params=selected)
+                self.assertEqual(shown.json()["configured"]["hold.minimum_action_seconds"], 0.4)
+                saved = hub.post("/api/input-timing", params=selected,
+                                 json={"hold.minimum_action_seconds": 0.5})
+                self.assertEqual(saved.status_code, 200)
+                self.assertEqual(saved.json()["configured"]["hold.minimum_action_seconds"], 0.5)
+                self.assertEqual(hub.get("/api/input-timing", params=PAGE).json()["configured"]["hold.minimum_action_seconds"], 0.3)
+                self.assertEqual(hub.post("/api/input-timing", params=selected,
+                                         json={"hold.minimum_action_seconds": 0}).status_code, 400)
+                self.r.drop(link)
+                self.assertEqual(hub.get("/api/input-timing", params=selected).status_code, 502)
+                self.assertEqual(hub.post("/api/input-timing", params=selected,
+                                         json={"hold.minimum_action_seconds": 0.6}).status_code, 502)
+            self.assertIn("minimum_action_seconds = 0.5", peer_config.read_text(encoding="utf-8"))
+            self.assertIn("minimum_action_seconds = 0.3", hub_config.read_text(encoding="utf-8"))
+
     def test_recommendation_link_frame_updates_node_hydrate_and_speaks_once(self):
         from edcr.route_recommend_node import RecommendationAnnouncer, RecommendationReceiver
         from edcr.route_recommend import RouteRecommendSettings

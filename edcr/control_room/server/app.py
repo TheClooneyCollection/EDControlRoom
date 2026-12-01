@@ -49,6 +49,7 @@ from edcr.station_services import (
     SERVICE_LABELS, parse_service_query, query_hub_services, merge_stations, services_payload,
 )
 from edcr.spansh_stations import PostJson, lookup_system_coordinates, post_json, search_cheapest, search_service
+from edcr.control_room.server.input_timing import timing_payload, save_input_timing
 from edcr.config import TIME_MODEL_SOURCES, ConfigError, save_eddn_enabled, save_time_model
 from edcr.eddn.routes import TimeModel
 from edcr.trip_time_fit import FitShip, TripTimeModels, model_from_payload, parse_fit_ship
@@ -1871,6 +1872,24 @@ def build_observer_server_app(
             return None
         return node_id
 
+    async def input_timing_read(params: Mapping[str, str]) -> JSONResponse:
+        if config_file is None:
+            return JSONResponse({"detail": "This node has no config file"}, status_code=503)
+        try:
+            return JSONResponse(await asyncio.to_thread(timing_payload, config_file))
+        except (OSError, ValueError, TypeError, AttributeError) as exc:
+            return JSONResponse({"detail": f"Cannot read input timing: {exc}"}, status_code=500)
+
+    async def input_timing_save(body: Any) -> JSONResponse:
+        if config_file is None:
+            return JSONResponse({"detail": "This node has no config file to save to"}, status_code=503)
+        try:
+            return JSONResponse(await asyncio.to_thread(save_input_timing, config_file, body))
+        except ValueError as exc:
+            return JSONResponse({"detail": str(exc)}, status_code=400)
+        except (OSError, TypeError, AttributeError) as exc:
+            return JSONResponse({"detail": f"Cannot save input timing: {exc}"}, status_code=500)
+
     # Page reads that answer for the node a page looks at; a hub relays them to a peer, and the peer
     # answers them here too. Hub-owned data (history, EDDN status, hub status) is not among them.
     node_reads: dict[str, Callable[[Mapping[str, str]], Awaitable[JSONResponse]]] = {
@@ -1878,12 +1897,14 @@ def build_observer_server_app(
         "/api/route-compare/config": route_compare_config,
         "/api/spansh-route": spansh_route,
         "/api/journal-ledger": journal_ledger,
+        "/api/input-timing": input_timing_read,
     }
     assert node_reads.keys() == NODE_READS
     # Page actions that run on the node a page drives (plan 0015 step 6); the body is JSON.
     node_actions: dict[str, Callable[[Any], Awaitable[JSONResponse]]] = {
         "/api/command": run_command,
         "/api/stop": stop_routine,
+        "/api/input-timing": input_timing_save,
     }
     assert node_actions.keys() == NODE_ACTIONS
 
@@ -2169,6 +2190,8 @@ def build_observer_server_app(
             Route("/api/eddn-routes", eddn_routes_endpoint),
             Route("/api/cheapest-markets", cheapest_markets_endpoint),
             Route("/api/nearest-services", nearest_services_endpoint),
+            Route("/api/input-timing", node_read_endpoint("/api/input-timing")),
+            Route("/api/input-timing", node_action_endpoint("/api/input-timing", empty_body=None), methods=["POST"]),
             Route("/api/time-model", time_model_route, methods=["GET", "POST"]),
             Route("/api/hub-status", hub_status_endpoint),
             Route("/api/nodes", nodes_endpoint),

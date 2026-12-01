@@ -167,6 +167,7 @@ document.getElementById("save-token").addEventListener("click", () => {
   if (accessToken) window.localStorage.setItem(TOKEN_STORAGE_KEY, accessToken);
   else window.localStorage.removeItem(TOKEN_STORAGE_KEY);
   load();
+  loadInputTiming();
 });
 document.querySelectorAll("[data-source]").forEach((button) => button.addEventListener("click", () => {
   showSource(button.dataset.source);
@@ -174,3 +175,51 @@ document.querySelectorAll("[data-source]").forEach((button) => button.addEventLi
 document.getElementById("trip-time-ship").addEventListener("change", (event) => load(event.target.value));
 document.getElementById("trip-time-save").addEventListener("click", save);
 load();
+
+async function inputTimingRequest(method, body) {
+  const url = new URL("/api/input-timing", window.location.origin);
+  if (accessToken) url.searchParams.set(AUTH_QUERY_PARAMETER_NAME, accessToken);
+  window.EDCRNode.addTo(url.searchParams);
+  const response = await fetch(url, { method,
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined });
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.detail || `HTTP ${response.status}`);
+  return payload;
+}
+
+function renderInputTiming(payload) {
+  document.getElementById("input-timing-rows").innerHTML = payload.fields.map((field) =>
+    `<tr><td><label for="timing-${field.name}">${escapeHtml(field.label)}</label></td><td>
+    <input id="timing-${field.name}" class="field mono" type="number" step="any"
+      min="${payload.min_seconds}" max="${payload.max_seconds}" data-timing="${field.name}"
+      value="${escapeHtml(payload.configured[field.name])}" required></td></tr>`).join("");
+  document.getElementById("input-timing-save").disabled = false;
+  setText("input-timing-status", `Saved values · ${payload.min_seconds}–${payload.max_seconds} s`);
+}
+
+async function loadInputTiming() {
+  document.getElementById("input-timing-save").disabled = true;
+  document.getElementById("input-timing-rows").innerHTML = "";
+  try { renderInputTiming(await inputTimingRequest("GET")); }
+  catch (error) { setText("input-timing-status", error.message); }
+}
+
+async function saveInputTiming() {
+  const configured = {};
+  for (const input of document.querySelectorAll("[data-timing]")) {
+    if (!input.reportValidity()) return;
+    configured[input.dataset.timing] = Number(input.value);
+  }
+  const button = document.getElementById("input-timing-save");
+  button.disabled = true;
+  setText("input-timing-status", "Saving to selected node");
+  try {
+    renderInputTiming(await inputTimingRequest("POST", configured));
+    setText("input-timing-status", "Saved to selected node. Restart that node to apply.");
+  } catch (error) { setText("input-timing-status", error.message); }
+  finally { button.disabled = false; }
+}
+
+document.getElementById("input-timing-save").addEventListener("click", saveInputTiming);
+loadInputTiming();

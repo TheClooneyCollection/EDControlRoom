@@ -30,6 +30,7 @@ from edcr.hub.voice import CALLOUT_FRAME, VOICE_MUTE_FRAME, callout_text
 
 # The page reads a hub relays to the node a page looks at; everything else the hub answers itself.
 NODE_READS = frozenset({
+    "/api/input-timing",
     "/api/route-compare",
     "/api/route-compare/config",
     "/api/spansh-route",
@@ -39,7 +40,7 @@ NODE_READS = frozenset({
 # Reads that ask Spansh and can take minutes.
 SLOW_READS = frozenset({"/api/route-compare", "/api/spansh-route"})
 # The page actions a hub relays to the node a page drives (POST, JSON body).
-NODE_ACTIONS = frozenset({"/api/command", "/api/stop"})
+NODE_ACTIONS = frozenset({"/api/command", "/api/stop", "/api/input-timing"})
 # Session commands that search or plot and can take minutes; the rest answer at once.
 SLOW_COMMANDS = frozenset({"command.search_haul_routes", "command.dispatch_route_all_in_one",
                            "command.dispatch_spansh_route"})

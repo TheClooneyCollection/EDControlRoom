@@ -92,7 +92,7 @@
       <header class="topbar">
         <div>
           <div class="topbar-title">Config</div>
-          <div class="topbar-sub">Settings this Control Room saves to config.toml and uses at once.</div>
+          <div class="topbar-sub">Settings saved to config.toml.</div>
         </div>
         <div class="chips" aria-label="Session status">
           <div class="chip">Host <strong id="host-label">-</strong></div>
@@ -106,6 +106,21 @@
       </header>
 
       <main>
+        <section class="panel" aria-labelledby="input-timing-title">
+          <div class="panel-head">
+            <div class="panel-title" id="input-timing-title">Key timing · selected node</div>
+            <div class="panel-action field-hint" id="input-timing-status" role="status">Loading</div>
+          </div>
+          <div class="panel-body">
+            <div class="config-table-scroll"><table class="config-table">
+              <thead><tr><th>Timing</th><th>Configured seconds</th></tr></thead>
+              <tbody id="input-timing-rows"></tbody>
+            </table></div>
+            <div class="config-note">Saved on the selected node. Restart that node to apply all changes.
+              These are minimum durations; timing jitter may make them longer. Values outside the displayed bounds are rejected.</div>
+            <button class="btn primary" type="button" id="input-timing-save" disabled>Save key timing</button>
+          </div>
+        </section>
         <section class="panel" aria-labelledby="trip-time-title">
           <div class="panel-head">
             <div class="panel-title" id="trip-time-title">Trip time</div>
