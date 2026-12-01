@@ -24,7 +24,7 @@ Mark surface stations with 🪐 wherever haul routes and station pickers show a 
 - `system` and `station` are paired by position, with at most 200 pairs. Names match case-insensitively.
 - Reply: `{"stations": [{"system": "A", "station": "X", "type": "CraterPort", "is_surface": true}]}`. Only pairs with a known type are listed, and the names are echoed as they were asked.
 - A peer forwards the request to the hub (`ask_hub`). The hub or a standalone node answers from its own `market_database_file`, read-only. If the database is missing it replies with an empty list, and on a sqlite error it replies 503, as `answer_carrier_names` does.
-- Query: `station JOIN system ON station.address = system.address`, matched on `system.name` and `station.name` with `COLLATE NOCASE`. When a name appears more than once, use the newest `station.updated_at`. No schema change, so no migration.
+- Query: `station JOIN system ON station.system_address = system.address`, matched on `system.name` and `station.name` with `COLLATE NOCASE`. When a name appears more than once, use the newest `station.updated_at`. No schema change, so no migration.
 
 ## Slices (disjoint file ownership, can run in parallel)
 
