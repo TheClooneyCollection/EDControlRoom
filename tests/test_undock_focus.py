@@ -187,7 +187,9 @@ class UndockRetryTests(unittest.TestCase):
                 game.read = lambda: value if game.select_times else status()
                 result = game.run()
                 self.assertEqual(result.dispatch.status, 'error')
-                self.assertEqual(result.details['phase'], 'confirm_launch_menu')
+                self.assertEqual(result.details['phase'],
+                                 'wait_for_undocked' if value is not None and not value.flags.docked
+                                 else 'confirm_launch_menu')
                 self.assertEqual(result.details['attempt_count'], 1)
                 self.assertEqual(len(game.select_times), 1)
                 self.assertNotIn('UI_Up', [a for a, _ in game.presses])
@@ -228,3 +230,88 @@ class UndockRetryTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'launch_retry_attempts'):
                     game.run(retries=value)
                 self.assertEqual(game.presses, [])
+
+    def test_late_undocked_after_status_clears_continues_without_retry_input(self):
+        game = LaunchRetryScenario()
+        def read():
+            if game.select_times:
+                game.successful_attempt = 1  # Journal arrives after the wait expired.
+                return status(docked=False)
+            return status()
+        game.read = read
+        result = game.run()
+        self.assertEqual(result.dispatch.status, 'ok')
+        self.assertEqual(result.action, 'NoTrack')
+        self.assertEqual(result.details['attempt_count'], 1)
+        self.assertEqual([a for a, _ in game.presses], ['HeadLookReset', 'UI_Down', 'UI_Select'])
+
+    def test_late_event_before_any_retry_key_avoids_that_key_and_preserves_clear_event(self):
+        for allowed_keys in range(8):
+            for docked in (True, False):
+                with self.subTest(allowed_keys=allowed_keys, docked=docked):
+                    game = LaunchRetryScenario()
+                    def read():
+                        if len(game.presses) >= 3 + allowed_keys:
+                            game.successful_attempt = 1
+                            return status(docked=docked)
+                        return status()
+                    game.read = read
+                    result = game.run()
+                    self.assertEqual(result.action, 'NoTrack')
+                    self.assertEqual(result.dispatch.status, 'ok')
+                    self.assertEqual(result.details['attempt_count'], 1)
+                    self.assertEqual(len(game.presses), 3 + allowed_keys)
+                    self.assertEqual(len(game.select_times), 1)
+
+    def test_ship_left_without_journal_event_returns_original_wait_failure(self):
+        game = LaunchRetryScenario()
+        game.read = lambda: status(docked=False) if game.select_times else status()
+        result = game.run()
+        self.assertEqual(result.details['phase'], 'wait_for_undocked')
+        self.assertEqual(result.details['attempt_count'], 1)
+        self.assertEqual(result.dispatch.reason,
+                         'Undocked event was not observed within 30s — menu walk may have missed Launch')
+        self.assertEqual(len(game.select_times), 1)
+
+    def test_retry_dispatch_failures_count_selects_including_failed_select_dispatch(self):
+        for failed_action in ('UI_Back', 'UI_Up', 'UI_Down', 'UI_Select'):
+            with self.subTest(failed_action=failed_action):
+                game = LaunchRetryScenario()
+                send = game.controls._dispatch
+                def dispatch(action, repeat, hold_s):
+                    retrying = bool(game.select_times)
+                    result = send(action, repeat, hold_s)
+                    if retrying and action == failed_action:
+                        return ActionDispatchResult(action=action, status='error', reason='input failed')
+                    return result
+                game.controls._dispatch = dispatch
+                if failed_action == 'UI_Back':
+                    game.read = lambda: status(5) if game.select_times else status()
+                result = game.run()
+                self.assertEqual(result.dispatch.reason, 'input failed')
+                self.assertEqual(result.details['attempt_count'], len(game.select_times))
+                self.assertEqual(result.details['attempt_count'], 2 if failed_action == 'UI_Select' else 1)
+
+    def test_successful_retry_reports_total_launch_presses(self):
+        game = LaunchRetryScenario()
+        game.successful_attempt = 3
+        result = game.run()
+        self.assertEqual(result.dispatch.status, 'ok')
+        self.assertEqual(result.details['attempt_count'], 3)
+        self.assertEqual(result.details['attempt_count'], len(game.select_times))
+
+    def test_late_event_while_closing_services_stops_further_back_presses(self):
+        game = LaunchRetryScenario()
+        def read():
+            if not game.select_times:
+                return status()
+            if not any(a == 'UI_Back' for a, _ in game.presses):
+                return status(5)
+            game.successful_attempt = 1
+            return status(docked=False)
+        game.read = read
+        result = game.run()
+        self.assertEqual(result.dispatch.status, 'ok')
+        self.assertEqual(result.details['attempt_count'], 1)
+        self.assertEqual([a for a, _ in game.presses],
+                         ['HeadLookReset', 'UI_Down', 'UI_Select', 'UI_Back'])

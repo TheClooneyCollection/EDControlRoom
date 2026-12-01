@@ -536,7 +536,8 @@ def undock(
         action=clear_result.action,
         dispatch=clear_result.dispatch,
         trigger_event=clear_result.trigger_event,
-        details={"phase": "complete", "undocked_event": result.trigger_event},
+        details={"phase": "complete", "undocked_event": result.trigger_event,
+                 "attempt_count": result.details["attempt_count"]},
     )
 
 
@@ -566,6 +567,36 @@ def _undock_until_undocked(
     if step_delay_s < 0:
         raise ValueError("step_delay_s must be non-negative")
 
+    # Count actual Select dispatches, including a dispatch that reports failure.
+    attempt_count = 0
+    undocked_event = None
+    pending_events: list[dict[str, object]] = []
+
+    def wait_failure() -> tuple[RoutineResult, list[dict[str, object]]]:
+        return RoutineResult(
+            action="UI_Select",
+            dispatch=ActionDispatchResult(
+                action="UI_Select", status="error",
+                reason=f"Undocked event was not observed within {undock_timeout_s:.0f}s — menu walk may have missed Launch",
+            ),
+            details={"phase": "wait_for_undocked", "undock_timeout_s": undock_timeout_s,
+                     "attempt_count": attempt_count},
+        ), []
+
+    def poll_late_undock() -> bool:
+        nonlocal undocked_event, pending_events
+        # Check any queued batch before polling, preserving events after Undocked
+        # for the normal station-clear path (including same-batch NoTrack).
+        for poll in (False, True):
+            if poll:
+                pending_events = watcher.poll()
+            for index, event in enumerate(pending_events):
+                if _is_undocked_event(event):
+                    undocked_event = event
+                    pending_events = pending_events[index + 1:]
+                    return True
+        return False
+
     def read_launch_status() -> ShipStatus | None:
         # Status.json can be briefly empty while the game rewrites it.
         for attempt in range(11):
@@ -583,7 +614,7 @@ def _undock_until_undocked(
         return RoutineResult(
             action=action,
             dispatch=ActionDispatchResult(action=action, status="error", reason=reason),
-            details={"phase": "confirm_launch_menu"},
+            details={"phase": "confirm_launch_menu", "attempt_count": attempt_count},
         ), []
 
     def menu_failure(
@@ -597,10 +628,15 @@ def _undock_until_undocked(
             return failure(action, f"Docked launch menu not confirmed (GuiFocus {status.gui_focus})")
         return None
 
-    def reset_menu() -> tuple[RoutineResult, list[dict[str, object]]] | None:
+    def reset_menu(*, retry: bool = False) -> tuple[RoutineResult, list[dict[str, object]]] | None:
         progress_fn("Exiting station services and confirming launch menu...")
         for attempt in range(11):
             status = read_launch_status()
+            if retry:
+                if poll_late_undock():
+                    return None
+                if status is not None and not status.flags.docked:
+                    return wait_failure()
             if status is None or not status.flags.docked or status.gui_focus is None:
                 return menu_failure("UI_Back", status)
             if status.gui_focus == 0:
@@ -609,7 +645,7 @@ def _undock_until_undocked(
                 return menu_failure("UI_Back", status)
             dispatch = controls.ui_back()
             if dispatch.status != "ok":
-                return RoutineResult(action="UI_Back", dispatch=dispatch, details={"phase": "reset"}), []
+                return RoutineResult(action="UI_Back", dispatch=dispatch, details={"phase": "reset", "attempt_count": attempt_count}), []
             # Separate presses give the game time to process lost/slow UI transitions.
             sleeper(max(step_delay_s, 0.3))
         return None
@@ -623,7 +659,7 @@ def _undock_until_undocked(
         return RoutineResult(
             action="HeadLookReset",
             dispatch=dispatch,
-            details={"phase": "reset"},
+            details={"phase": "reset", "attempt_count": attempt_count},
         ), []
     if step_delay_s > 0:
         sleeper(step_delay_s)
@@ -637,7 +673,7 @@ def _undock_until_undocked(
         return RoutineResult(
             action="UI_Down",
             dispatch=dispatch,
-            details={"phase": "navigate"},
+            details={"phase": "navigate", "attempt_count": attempt_count},
         ), []
     if step_delay_s > 0:
         sleeper(step_delay_s)
@@ -645,20 +681,22 @@ def _undock_until_undocked(
     blocked = menu_failure("UI_Select", read_launch_status())
     if blocked is not None:
         return blocked
+    attempt_count += 1
     launch_dispatch = controls.ui_select()
     if launch_dispatch.status != "ok":
         return RoutineResult(
             action="UI_Select",
             dispatch=launch_dispatch,
-            details={"phase": "launch"},
+            details={"phase": "launch", "attempt_count": attempt_count},
         ), []
 
-    for attempt_count in range(1, launch_retry_attempts + 2):
-        if attempt_count > 1:
-            progress_fn(f"Undocked not observed; retrying Launch ({attempt_count - 1}/{launch_retry_attempts})...")
-            blocked = reset_menu()
+    for retry_index in range(launch_retry_attempts + 1):
+        if retry_index:
+            progress_fn(f"Undocked not observed; retrying Launch ({retry_index}/{launch_retry_attempts})...")
+            blocked = reset_menu(retry=True)
+            if undocked_event is not None:
+                break
             if blocked is not None:
-                blocked[0].details["attempt_count"] = attempt_count - 1
                 return blocked
             actions = (
                 [("UI_Up", controls.ui_up)] * LAUNCH_RETRY_UP_PRESSES
@@ -666,21 +704,30 @@ def _undock_until_undocked(
                 + [("UI_Select", controls.ui_select)]
             )
             for action, press in actions:
-                blocked = menu_failure(action, read_launch_status())
+                status = read_launch_status()
+                if poll_late_undock():
+                    break
+                if status is not None and not status.flags.docked:
+                    return wait_failure()
+                blocked = menu_failure(action, status)
                 if blocked is not None:
-                    blocked[0].details["attempt_count"] = attempt_count - 1
                     return blocked
+                if action == "UI_Select":
+                    attempt_count += 1
                 dispatch = press()
                 if dispatch.status != "ok":
                     return RoutineResult(
                         action=action, dispatch=dispatch,
                         details={"phase": "launch" if action == "UI_Select" else "navigate",
-                                 "attempt_count": attempt_count - 1},
+                                 "attempt_count": attempt_count},
                     ), []
                 if action == "UI_Select":
                     launch_dispatch = dispatch
                 elif step_delay_s > 0:
                     sleeper(step_delay_s)
+
+            if undocked_event is not None:
+                break
 
         # Prime the watcher before waiting so events written during the menu walk
         # are not missed on the first poll.
@@ -697,16 +744,7 @@ def _undock_until_undocked(
         if undocked_event is not None:
             break
     if undocked_event is None:
-        return RoutineResult(
-            action="UI_Select",
-            dispatch=ActionDispatchResult(
-                action="UI_Select",
-                status="error",
-                reason=f"Undocked event was not observed within {undock_timeout_s:.0f}s — menu walk may have missed Launch",
-            ),
-            details={"phase": "wait_for_undocked", "undock_timeout_s": undock_timeout_s,
-                     "attempt_count": attempt_count},
-        ), []
+        return wait_failure()
 
     undocked_at = time_fn()
     station = undocked_event.get("StationName", "")
@@ -716,7 +754,8 @@ def _undock_until_undocked(
         action="Undocked",
         dispatch=launch_dispatch,
         trigger_event=undocked_event,
-        details={"phase": "wait_for_no_track", "undocked_at": undocked_at},
+        details={"phase": "wait_for_no_track", "undocked_at": undocked_at,
+                 "attempt_count": attempt_count},
     ), pending_events
 
 
