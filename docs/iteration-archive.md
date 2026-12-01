@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `427`
-- Latest generated iteration number: `560`
+- Generated iteration count: `428`
+- Latest generated iteration number: `561`
 
 ## Iteration 134
 
@@ -12192,3 +12192,30 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 - Normal undock walk still uses one Down after UI_Back to GuiFocus 0; the reset walk's Down x2 rests on the user's recollection. Verify live.
 - Whether Undocked is written at the press or after the hangar lift is unknown (no press timestamps); the default 4 x 30 s wait budget is 120 s worst case.
 - Re-measure on forge after updating to v1.43.0.
+
+## Iteration 561
+
+- When: `2026-12-01 13:34`
+- Area: `control-room`
+- Title: `surface-station-markers`
+- Source: [2026-12-01-13-34_control-room_surface-station-markers.md](iteration-logs/2026-12-01-13-34_control-room_surface-station-markers.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `surface-station-markers`
+- Started: `2026-12-01 13:34`
+
+## Summary
+
+- M25 (plan 0027): surface stations now show a planet marker in route and station pickers.
+
+## Changes
+
+- Server: `GET /api/station-types` (hub request `REQUEST_STATION_TYPES`), 200-pair cap, peer forwards to hub; schema join is `station.system_address = system.address`.
+- Web: `web/station-marker.js`, wired into `/routes`, `/haul`, `/markets`; missing types asked once per pair.
+- Suite stays over the 0.0007 s/test budget before and after; M27 owns that.
+
+## Follow-ups
+
+- Look-only browser check on the live hub.

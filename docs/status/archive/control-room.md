@@ -4,6 +4,10 @@ Prepend displaced older status blocks from `docs/status/control-room.md` here.
 
 Legacy pre-split global status history remains in `../../status-archive.md`.
 
+## Archived 2026-12-01
+
+- The headless server (`serve`/`lan`/`hub`/`peer`) also writes its log to rotating files (5 MB, 3 kept): `[control_room] log_file` (default `.control_room_server.log`, EDCR loggers plus uvicorn errors) and `access_log_file` (default `.control_room_access.log`, one line per request). `edcr/control_room/server/log_files.py`; uvicorn handlers attach after the last `uvicorn.Config` (each reapplies its logging config). Guide: `docs/user/troubleshooting.md#read-the-server-log`. Not yet tried on the live hub.
+
 ## Archived 2026-11-29
 
 - `serve`/`lan`/`local` speak TTS on the server host by default (platform voice or `[tts.piper]`); `--no-tts` silences it, and a `connect` TUI on the same machine needs it to avoid double callouts. The haul web page can also speak in the browser (`web/speech.js`) for iPhone/Safari: per-device opt-in, one tap per load, only while the screen is awake.
