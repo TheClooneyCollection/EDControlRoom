@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `425`
-- Latest generated iteration number: `558`
+- Generated iteration count: `426`
+- Latest generated iteration number: `559`
 
 ## Iteration 134
 
@@ -9385,7 +9385,7 @@ _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/ite
 
 ## Summary
 
-- The flaky `Tests` runs were never test failures. All five failures in the last 50 runs were the `test_timing` job: `tools/check_test_timing.py` times `uv run python3 -m unittest discover` end to end against 5s. The suite itself ran ~2s on CI; the rest was a fresh runner compiling `.pyc` files for dependencies and the repo. Passing runs sat at 4.0-4.8s, so runner noise tipped some over (5.1-6.1s).
+- The flaky `Tests` runs were never test failures. All five failures in the last 50 runs were the `test_timing` job: `tools/check_test_timing.py` times `uv run python3 -m unittest discover` end to end against the then-current 5s limit (raised to 10s in M24 after later runner-noise failures). The suite itself ran ~2s on CI; the rest was a fresh runner compiling `.pyc` files for dependencies and the repo. Passing runs sat at 4.0-4.8s, so runner noise tipped some over (5.1-6.1s).
 - Locally a cold bytecode cache adds ~1s (0.94s warm vs 1.97s cold); precompiling brings it back to ~1.15s.
 - Local suite time went from `0.64-0.66s` to `~0.60s` for 1076 tests (budget `0.6456s`).
 
@@ -12134,3 +12134,30 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 
 - Full-suite timing remains above the 0.0007s/test budget (changed suite allowance 1.0283s); reported to the interface for separate performance work. No live server or game checks performed.
 - Immediate fallback uses the latest default returned by the page search; fresh ship/config changes resolve at the next search.
+
+## Iteration 559
+
+- When: `2026-12-01 06:28`
+- Area: `ci`
+- Title: `loosen-test-timing-limit`
+- Source: [2026-12-01-06-28______ci______loosen-test-timing-limit.md](iteration-logs/2026-12-01-06-28______ci______loosen-test-timing-limit.md)
+
+# Iteration Log
+
+- Area: `ci`
+- Title: `loosen-test-timing-limit`
+- Started: `2026-12-01 06:28`
+
+## Summary
+
+- Raise the CI wall-clock test limit from 5s to 10s. Typical runs take 3-4.5s; runner noise reached 7.1s (M20) and 8.2s (M22), both passing on rerun. 10s leaves margin while remaining roughly 2.5x typical runtime to catch real regressions.
+
+## Changes
+
+- Update the workflow guard and rationale, current CI status, and the historical 5s reference with its later adjustment; regenerate the iteration archive. README and tools contain no other 5s CI-limit references.
+- Workflow YAML parses successfully. Full suite: 1469 tests in 1.245s, OK (1 skipped); rerun outside the sandbox because the localhost HTTP test requires socket binding.
+- The 1.0283s local per-test budget was exceeded; required timing diagnostic passed in 1.259s. Existing web flow tests lead at 63ms, 55ms and 53ms; no runtime or test implementation changes.
+
+## Follow-ups
+
+- Verify the 10s guard on the next CI run; local validation does not reproduce hosted-runner noise.
