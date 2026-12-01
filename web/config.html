@@ -113,11 +113,12 @@
           </div>
           <div class="panel-body">
             <div class="config-table-scroll"><table class="config-table">
-              <thead><tr><th>Timing</th><th>Configured seconds</th></tr></thead>
+              <thead><tr><th>Timing</th><th>Configured value</th></tr></thead>
               <tbody id="input-timing-rows"></tbody>
             </table></div>
             <div class="config-note">Saved on the selected node. Restart that node to apply all changes.
-              These are minimum durations; timing jitter may make them longer. Values outside the displayed bounds are rejected.</div>
+              Durations are in seconds; timing jitter may make them longer.
+              Launch retries count attempts after the first Launch press; 0 disables retries. Values outside the displayed bounds are rejected.</div>
             <button class="btn primary" type="button" id="input-timing-save" disabled>Save key timing</button>
           </div>
         </section>

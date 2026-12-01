@@ -181,9 +181,10 @@ class RelayTests(unittest.TestCase):
                 shown = hub.get("/api/input-timing", params=selected)
                 self.assertEqual(shown.json()["configured"]["hold.minimum_action_seconds"], 0.4)
                 saved = hub.post("/api/input-timing", params=selected,
-                                 json={"hold.minimum_action_seconds": 0.5})
+                                 json={"hold.minimum_action_seconds": 0.5, "undock.launch_retry_attempts": 0})
                 self.assertEqual(saved.status_code, 200)
                 self.assertEqual(saved.json()["configured"]["hold.minimum_action_seconds"], 0.5)
+                self.assertEqual(saved.json()["configured"]["undock.launch_retry_attempts"], 0)
                 self.assertEqual(hub.get("/api/input-timing", params=PAGE).json()["configured"]["hold.minimum_action_seconds"], 0.3)
                 self.assertEqual(hub.post("/api/input-timing", params=selected,
                                          json={"hold.minimum_action_seconds": 0}).status_code, 400)
@@ -192,6 +193,8 @@ class RelayTests(unittest.TestCase):
                 self.assertEqual(hub.post("/api/input-timing", params=selected,
                                          json={"hold.minimum_action_seconds": 0.6}).status_code, 502)
             self.assertIn("minimum_action_seconds = 0.5", peer_config.read_text(encoding="utf-8"))
+            self.assertIn("launch_retry_attempts = 0", peer_config.read_text(encoding="utf-8"))
+            self.assertNotIn("launch_retry_attempts", hub_config.read_text(encoding="utf-8"))
             self.assertIn("minimum_action_seconds = 0.3", hub_config.read_text(encoding="utf-8"))
 
     def test_recommendation_link_frame_updates_node_hydrate_and_speaks_once(self):

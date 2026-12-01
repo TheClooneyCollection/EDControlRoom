@@ -34,6 +34,30 @@ class InputTimingPageTests(unittest.TestCase):
             self.assertIn('# operator note', content)
             self.assertEqual(tomllib.loads(content)['control_room']['home_system'], 'Sol')
 
+    def test_launch_retries_default_to_three_and_save_only_nonnegative_integers(self):
+        field = "undock.launch_retry_attempts"
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "config.toml"
+            with TestClient(server(config_file=path)) as client:
+                shown = client.get('/api/input-timing', params=PAGE).json()
+                self.assertEqual(shown['configured'][field], 3)
+                for value in [0, 5]:
+                    response = client.post('/api/input-timing', params=PAGE, json={field: value})
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.json()['configured'][field], value)
+                    self.assertTrue(response.json()['restart_required'])
+                    stored = tomllib.loads(path.read_text(encoding='utf-8'))['controls']['undock']['launch_retry_attempts']
+                    self.assertIs(type(stored), int)
+                    self.assertEqual(stored, value)
+                original = path.read_text(encoding='utf-8')
+                for value in [True, False, 0.0, 3.0, 1.5, -1, '3', None]:
+                    with self.subTest(value=value):
+                        response = client.post('/api/input-timing', params=PAGE, json={field: value})
+                        self.assertEqual(response.status_code, 400)
+                        self.assertIn('integer', response.json()['detail'])
+                        self.assertEqual(path.read_text(encoding='utf-8'), original)
+                self.assertEqual(client.get('/api/input-timing', params=PAGE).json()['configured'][field], 5)
+
     def test_invalid_updates_leave_file_untouched_and_auth_is_required(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / 'config.toml'
@@ -97,16 +121,17 @@ const requests = [];
 let failure = false;
 let valid = true;
 const input = {dataset: {timing: 'hold.minimum_action_seconds'}, value: '0.123456', reportValidity() {return valid;}};
+const retryInput = {dataset: {timing: 'undock.launch_retry_attempts'}, value: '0', reportValidity() {return true;}};
 const context = vm.createContext({URL, URLSearchParams,
-  document: {getElementById: get, querySelectorAll: selector => selector === '[data-timing]' ? [input] : []},
+  document: {getElementById: get, querySelectorAll: selector => selector === '[data-timing]' ? [input, retryInput] : []},
   window: {location: {search: '', origin: 'http://fixture'}, localStorage: {getItem() {return '';}, setItem() {}, removeItem() {}},
     EDCRNode: {addTo(params) {params.set('node', 'peer');}}},
   fetch: async (url, options) => {
     requests.push({url, options});
     if (url.pathname !== '/api/input-timing') return {ok: false, json: async () => ({detail: 'No trip model'})};
     return {ok: !failure, json: async () => failure ? {detail: 'Node is offline'} : {
-      fields: [{name: 'hold.minimum_action_seconds', label: 'Key press duration'}],
-      configured: {'hold.minimum_action_seconds': 0.123456}, min_seconds: 0.001, max_seconds: 10}};
+      fields: [{name: 'hold.minimum_action_seconds', label: 'Key press duration'}, {name: 'undock.launch_retry_attempts', label: 'Launch retries (0 disables)', integer: true}],
+      configured: {'hold.minimum_action_seconds': 0.123456, 'undock.launch_retry_attempts': 3}, min_seconds: 0.001, max_seconds: 10}};
   }
 });
 vm.runInContext(fs.readFileSync('web/config.js', 'utf8'), context);
@@ -114,12 +139,14 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
 (async () => {
   await settle();
   assert.match(get('input-timing-rows').innerHTML, /0.123456/);
+  assert.match(get('input-timing-rows').innerHTML, /step="1"[\s\S]*min="0"/);
   assert.equal(get('input-timing-save').disabled, false);
   await get('input-timing-save').click();
   const saved = requests.at(-1);
   assert.equal(saved.url.searchParams.get('node'), 'peer');
   assert.equal(saved.options.method, 'POST');
   assert.equal(JSON.parse(saved.options.body)['hold.minimum_action_seconds'], 0.123456);
+  assert.equal(JSON.parse(saved.options.body)['undock.launch_retry_attempts'], 0);
   assert.match(get('input-timing-status').textContent, /Restart/);
   valid = false;
   const count = requests.length;

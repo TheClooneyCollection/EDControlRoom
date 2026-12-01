@@ -191,11 +191,11 @@ async function inputTimingRequest(method, body) {
 function renderInputTiming(payload) {
   document.getElementById("input-timing-rows").innerHTML = payload.fields.map((field) =>
     `<tr><td><label for="timing-${field.name}">${escapeHtml(field.label)}</label></td><td>
-    <input id="timing-${field.name}" class="field mono" type="number" step="any"
-      min="${payload.min_seconds}" max="${payload.max_seconds}" data-timing="${field.name}"
+    <input id="timing-${field.name}" class="field mono" type="number" step="${field.integer ? "1" : "any"}"
+      min="${field.integer ? 0 : payload.min_seconds}" ${field.integer ? "" : `max="${payload.max_seconds}"`} data-timing="${field.name}"
       value="${escapeHtml(payload.configured[field.name])}" required></td></tr>`).join("");
   document.getElementById("input-timing-save").disabled = false;
-  setText("input-timing-status", `Saved values · ${payload.min_seconds}–${payload.max_seconds} s`);
+  setText("input-timing-status", `Durations: ${payload.min_seconds}–${payload.max_seconds} s · retries: integer ≥ 0`);
 }
 
 async function loadInputTiming() {
