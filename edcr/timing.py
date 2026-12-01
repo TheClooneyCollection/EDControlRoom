@@ -72,7 +72,10 @@ class TimingSampler:
             # A clamped log-normal multiplier stays strictly positive and keeps a slight
             # long-tail bias that feels closer to human timing than uniform jitter.
             factor = math.exp(self._normal_sampler(-(sigma * sigma) / 2.0, sigma))
-        factor = min(max(factor, channel.min_factor), channel.max_factor)
+        # Legacy factors below 1 must never shorten a configured duration.
+        min_factor = max(1.0, channel.min_factor)
+        max_factor = max(min_factor, channel.max_factor)
+        factor = min(max(factor, min_factor), max_factor)
         return max(channel.min_seconds, bounded_seconds * factor)
 
 

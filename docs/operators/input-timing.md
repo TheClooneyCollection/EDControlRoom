@@ -14,12 +14,12 @@ It does not affect background housekeeping like journal polling or status refres
 
 ## What The Default Behavior Does
 
-The default timing model adds small variation around your configured delay instead of using the exact same number every time.
+The default timing model adds small upward variation to your configured delay instead of using the exact same number every time.
 
 In plain language:
 
 - most actions stay close to the configured value
-- some actions are a bit faster
+- no action is shorter than its configured value
 - some actions are a bit slower
 - very extreme values are clipped so timing stays within a safe band
 
@@ -34,19 +34,19 @@ distribution = "log_normal"
 
 [timing.delay]
 sigma = 0.18
-min_factor = 0.85
+min_factor = 1.0
 max_factor = 1.35
 min_seconds = 0.0
 
 [timing.hold]
 sigma = 0.12
-min_factor = 0.9
+min_factor = 1.0
 max_factor = 1.2
 min_seconds = 0.02
 
 [timing.typing]
 sigma = 0.28
-min_factor = 0.65
+min_factor = 1.0
 max_factor = 1.75
 min_seconds = 0.02
 ```
@@ -101,14 +101,14 @@ Good rule of thumb:
 
 ### `min_factor`
 
-The fastest allowed result, as a fraction of the base value.
+The fastest allowed result, as a multiple of the base value. The sampler clamps this to at least `1.0` for all three channels, including existing local overrides below `1.0`.
 
 Examples:
 
-- `0.85` means “never go below 85% of the configured delay”
+- `1.1` means “never go below 110% of the configured delay”
 - `1.0` means “never go faster than the configured delay”
 
-If your configured delay is `1.0s` and `min_factor = 0.85`, the randomized result will never be less than `0.85s`.
+If your configured delay is `0.1s`, even a legacy `min_factor = 0.85` cannot produce a result below `0.1s`.
 
 ### `max_factor`
 
@@ -119,18 +119,18 @@ Examples:
 - `1.35` means “never go above 135% of the configured delay”
 - `1.0` means “never go slower than the configured delay”
 
-If your configured delay is `1.0s` and `max_factor = 1.35`, the randomized result will never exceed `1.35s`.
+The effective maximum is at least the effective minimum factor; legacy maxima below `1.0` cannot shorten a duration. With a `1.0s` base and `max_factor = 1.35`, the result is at most `1.35s` unless `min_seconds` requires longer.
 
 ### `min_seconds`
 
-A hard floor in seconds.
+A hard floor in seconds for positive durations while timing is enabled. The result also remains at least the requested duration; zero stays zero.
 
 This is most useful for very short timings that still need a minimum practical dwell.
 
 Example:
 
 - base hold is `0.01s`
-- sampled value tries to go even lower
+- sampled value stays below `0.02s`
 - `min_seconds = 0.02`
 - final result becomes `0.02s`
 
@@ -140,7 +140,7 @@ If you want timing to be:
 
 - more consistent: lower `sigma`, tighten `min_factor`/`max_factor` toward `1.0`
 - more varied: raise `sigma`, widen the factor range a little
-- never too short: raise `min_factor` or `min_seconds`
+- require a larger minimum: raise `min_factor` or `min_seconds`
 - never too slow: lower `max_factor`
 
 ## Safe Starting Presets
@@ -162,19 +162,19 @@ distribution = "log_normal"
 
 [timing.delay]
 sigma = 0.1
-min_factor = 0.95
+min_factor = 1.0
 max_factor = 1.1
 min_seconds = 0.0
 
 [timing.hold]
 sigma = 0.08
-min_factor = 0.95
+min_factor = 1.0
 max_factor = 1.1
 min_seconds = 0.02
 
 [timing.typing]
 sigma = 0.15
-min_factor = 0.85
+min_factor = 1.0
 max_factor = 1.25
 min_seconds = 0.02
 ```
@@ -188,19 +188,19 @@ distribution = "log_normal"
 
 [timing.delay]
 sigma = 0.15
-min_factor = 0.9
+min_factor = 1.0
 max_factor = 1.2
 min_seconds = 0.0
 
 [timing.hold]
 sigma = 0.1
-min_factor = 0.95
+min_factor = 1.0
 max_factor = 1.15
 min_seconds = 0.02
 
 [timing.typing]
 sigma = 0.3
-min_factor = 0.6
+min_factor = 1.0
 max_factor = 1.8
 min_seconds = 0.02
 ```

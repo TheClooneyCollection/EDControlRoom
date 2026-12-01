@@ -33,9 +33,10 @@ class LinuxInputControllerTests(unittest.TestCase):
                 enabled=True,
                 distribution="log_normal",
                 delay=TimingChannelConfig(sigma=0.0, min_factor=1.0, max_factor=1.0),
-                hold=TimingChannelConfig(sigma=0.0, min_factor=1.0, max_factor=1.0, min_seconds=0.04),
-                typing=TimingChannelConfig(sigma=0.0, min_factor=1.0, max_factor=1.0, min_seconds=0.03),
-            )
+                hold=TimingChannelConfig(sigma=0.2, min_factor=0.9, max_factor=1.2, min_seconds=0.04),
+                typing=TimingChannelConfig(sigma=0.2, min_factor=0.65, max_factor=1.75, min_seconds=0.03),
+            ),
+            normal_sampler=lambda mu, sigma: -10.0,
         )
         controller = LinuxInputController(runner=backend.run, sleeper=backend.sleep, timing_sampler=timing_sampler)
 
@@ -44,6 +45,12 @@ class LinuxInputControllerTests(unittest.TestCase):
 
         self.assertIn(("sleep", "0.04"), backend.commands)
         self.assertIn(("xdotool", "type", "--delay", "30", "a"), backend.commands)
+
+        backend.commands.clear()
+        controller.tap_key("a", hold_s=0.1)
+        controller.type_text("a", char_delay_s=0.1001)
+        self.assertIn(("sleep", "0.1"), backend.commands)
+        self.assertIn(("xdotool", "type", "--delay", "101", "a"), backend.commands)
 
     def test_tap_letter_with_hold(self) -> None:
         controller, backend = _build()

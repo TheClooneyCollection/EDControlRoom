@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from math import ceil
 from shutil import which
 from subprocess import CalledProcessError, run
 from time import sleep as _default_sleep
@@ -195,7 +196,7 @@ class LinuxInputController(InputController):
 
     def type_text(self, text: str, char_delay_s: float = 0.05) -> None:
         sampled_delay_s = self._timing_sampler.sample_typing_delay(char_delay_s)
-        delay_ms = max(0, round(sampled_delay_s * 1000))
+        delay_ms = max(0, ceil(sampled_delay_s * 1000))
         self._runner(["xdotool", "type", "--delay", str(delay_ms), text])
 
     def current_target(self) -> InputTargetState:

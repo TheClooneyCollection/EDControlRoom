@@ -132,7 +132,7 @@ class LoadConfigTests(unittest.TestCase):
             self.assertTrue(config.timing.enabled)
             self.assertEqual(config.timing.distribution, "log_normal")
             self.assertEqual(config.timing.delay.sigma, 0.18)
-            self.assertEqual(config.timing.delay.min_factor, 0.85)
+            self.assertEqual(config.timing.delay.min_factor, 1.0)
             self.assertEqual(config.timing.delay.max_factor, 1.35)
             self.assertEqual(config.timing.hold.min_seconds, 0.02)
             self.assertEqual(config.timing.typing.max_factor, 1.75)

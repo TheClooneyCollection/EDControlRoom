@@ -76,9 +76,10 @@ class MacOSInputControllerTests(unittest.TestCase):
                 enabled=True,
                 distribution="log_normal",
                 delay=TimingChannelConfig(sigma=0.0, min_factor=1.0, max_factor=1.0),
-                hold=TimingChannelConfig(sigma=0.0, min_factor=1.0, max_factor=1.0, min_seconds=0.04),
-                typing=TimingChannelConfig(sigma=0.0, min_factor=1.0, max_factor=1.0, min_seconds=0.03),
-            )
+                hold=TimingChannelConfig(sigma=0.2, min_factor=0.9, max_factor=1.2, min_seconds=0.04),
+                typing=TimingChannelConfig(sigma=0.2, min_factor=0.65, max_factor=1.75, min_seconds=0.03),
+            ),
+            normal_sampler=lambda mu, sigma: -10.0,
         )
         controller = MacOSInputController(
             wine_helper=helper_client(),
@@ -94,6 +95,11 @@ class MacOSInputControllerTests(unittest.TestCase):
 
         self.assertIn(("sleep", 0.04), backend.events)
         self.assertIn(("sleep", 0.03), backend.events)
+
+        backend.events.clear()
+        controller.tap_key("a", hold_s=0.1)
+        controller.type_text("a", char_delay_s=0.1)
+        self.assertEqual([event[1] for event in backend.events if event[0] == "sleep"], [0.1, 0.1])
 
     def test_find_pid_in_ps_output_prefers_exact_command_name(self) -> None:
         pid = _find_pid_in_ps_output(

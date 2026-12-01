@@ -82,9 +82,10 @@ class LinuxUinputControllerTests(unittest.TestCase):
                 enabled=True,
                 distribution="log_normal",
                 delay=TimingChannelConfig(sigma=0.0, min_factor=1.0, max_factor=1.0),
-                hold=TimingChannelConfig(sigma=0.0, min_factor=1.0, max_factor=1.0, min_seconds=0.04),
-                typing=TimingChannelConfig(sigma=0.0, min_factor=1.0, max_factor=1.0, min_seconds=0.03),
-            )
+                hold=TimingChannelConfig(sigma=0.2, min_factor=0.9, max_factor=1.2, min_seconds=0.04),
+                typing=TimingChannelConfig(sigma=0.2, min_factor=0.65, max_factor=1.75, min_seconds=0.03),
+            ),
+            normal_sampler=lambda mu, sigma: -10.0,
         )
         driver = controller(write_key=keyboard.write_key, sleeper=keyboard.sleep, timing_sampler=sampler)
 
@@ -92,6 +93,11 @@ class LinuxUinputControllerTests(unittest.TestCase):
         driver.type_text("a", char_delay_s=0.01)
 
         self.assertEqual(keyboard.events, [("down", 30), ("sleep", 0.04), ("up", 30), ("down", 30), ("up", 30), ("sleep", 0.03)])
+
+        keyboard.events.clear()
+        driver.tap_key("a", hold_s=0.1)
+        driver.type_text("a", char_delay_s=0.1)
+        self.assertEqual([event[1] for event in keyboard.events if event[0] == "sleep"], [0.1, 0.1])
 
     def test_typing_a_system_name_shifts_capitals_and_symbols(self) -> None:
         driver, keyboard = recording()
