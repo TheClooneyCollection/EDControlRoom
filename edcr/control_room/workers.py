@@ -7,6 +7,7 @@ from typing import Any, Callable, Protocol
 from rich.markup import escape
 from textual.worker import get_current_worker
 
+from edcr.actions import ActionDispatchResult
 from edcr.control_room import error_text
 from edcr.control_room.haul_tracking import fail_haul_run
 from edcr.control_room.models import HaulStats
@@ -188,13 +189,7 @@ def run_routine_thread(
                     f"[green]Done: {escape(result.action)} ({escape(status)})[/]",
                 )
             else:
-                if app._active_routine_name == "haul":
-                    # Read once at failure, before UI cleanup; unavailable is explicit, never stale.
-                    try:
-                        status_snapshot = read_status(app._journal_dir, require_flags=True)
-                    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError):
-                        status_snapshot = None
-                    app.call_from_thread(record_failed_haul, app, worker, result, status_snapshot)
+                capture_failed_haul(app, worker, result)
                 message, suggestion = describe_routine_failure(result, app._config)
                 app.call_from_thread(
                     app._log,
@@ -210,6 +205,13 @@ def run_routine_thread(
     except RoutineCancelled:
         app.call_from_thread(app._log, "[yellow]Routine cancelled.[/]")
     except Exception as exc:
+        capture_failed_haul(app, worker, RoutineResult(
+            action=app._active_routine_name or "routine",
+            dispatch=ActionDispatchResult(
+                action=app._active_routine_name or "routine", status="error", reason=str(exc),
+            ),
+            details={"phase": type(exc).__name__, "exception_type": type(exc).__name__},
+        ))
         debug_log = getattr(app, "_debug_log", None)
         if callable(debug_log):
             debug_log(
@@ -225,6 +227,17 @@ def run_routine_thread(
             app.call_from_thread(app._log, f"[yellow]Try: {escape(suggestion)}[/]")
     finally:
         app.call_from_thread(clear_routine, app, worker)
+
+
+def capture_failed_haul(app: WorkerHost, worker: Any, result: RoutineResult) -> None:
+    if app._active_routine_name != "haul" or worker.is_cancelled:
+        return
+    # This is an after-failure snapshot. Step-time observations stay in result.details.
+    try:
+        status_snapshot = read_status(app._journal_dir, require_flags=True)
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError):
+        status_snapshot = None
+    app.call_from_thread(record_failed_haul, app, worker, result, status_snapshot)
 
 
 def record_failed_haul(

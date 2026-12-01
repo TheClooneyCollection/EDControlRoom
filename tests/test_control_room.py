@@ -5367,6 +5367,94 @@ class HaulRunHistoryTests(unittest.TestCase):
         self.assertTrue(self.app._haul_stats.suspended)
         self.assertNotIn("failure", self.app._haul_stats.current_run)
 
+    def test_exception_ends_haul_as_failure_and_survives_restart(self) -> None:
+        from edcr.control_room.persistence import load_saved_state
+        self.event("MarketBuy", "Alpha", 0, Type="gold", Count=4, TotalCost=40)
+
+        def broken_input():
+            raise RuntimeError("input helper disconnected")
+
+        self.run_worker(broken_input)
+        row, = self.rows()
+        self.assertEqual(row["status"], "aborted")
+        self.assertEqual(row["failure"]["step"], "RuntimeError")
+        self.assertEqual(row["failure"]["reason"], "input helper disconnected")
+        self.assertEqual(row["failure"]["details"]["exception_type"], "RuntimeError")
+        self.assertFalse(self.app._haul_stats.suspended)
+        restarted = _HarnessApp(_make_context(Path(self.tmpdir.name)), write_state_file=write_text_plain)
+        load_saved_state(restarted)
+        self.assertEqual(self.rows(), [row])
+
+    def test_exception_before_first_trade_still_creates_failure(self) -> None:
+        def broken_input():
+            raise OSError("input unavailable")
+
+        self.run_worker(broken_input)
+        row, = self.rows()
+        self.assertEqual(row["failure"]["step"], "OSError")
+        self.assertEqual(row["failure"]["reason"], "input unavailable")
+        self.assertEqual(row["profit"], 0)
+
+    def test_cancelled_or_replaced_worker_exception_cannot_fail_current_run(self) -> None:
+        self.event("MarketBuy", "Alpha", 0, Type="gold", Count=4, TotalCost=40)
+        newer = object()
+
+        def replaced_error():
+            self.app._routine_worker = newer
+            raise RuntimeError("old worker")
+
+        self.run_worker(replaced_error)
+        self.assertTrue(self.app._haul_stats.active)
+        self.assertIs(self.app._routine_worker, newer)
+        self.assertNotIn("failure", self.app._haul_stats.current_run)
+
+        def cancelled_error():
+            raise RuntimeError("cancelled worker")
+
+        self.run_worker(cancelled_error, cancelled=True)
+        self.assertTrue(self.app._haul_stats.suspended)
+        self.app._stop_haul_stats()
+        row, = self.rows()
+        self.assertNotIn("failure", row)
+
+    def test_failure_retains_step_observations_separately_from_later_status(self) -> None:
+        (self.app._journal_dir / "Status.json").write_text('{"Flags": 0, "GuiFocus": 0}')
+        observations = {
+            "phase": "confirm_launch_menu", "attempt_count": 3,
+            "actual_gui_focus": 5, "expected_gui_focus": 0, "docked": True,
+            "confirm_launch_timeout_s": 10.0,
+        }
+        result = RoutineResult(action="Undock", dispatch=ActionDispatchResult(
+            action="Undock", status="error", reason="menu not confirmed"), details=observations)
+        self.run_worker(lambda: result)
+        row, = self.rows()
+        failure = row["failure"]
+        self.assertEqual(failure["details"], observations)
+        self.assertEqual(failure["status_snapshot_source"], "post_failure_status_json")
+        self.assertEqual(failure["gui_focus"], 0)
+        self.assertFalse(failure["status_flags"]["docked"])
+        self.assertEqual(failure["details_omitted_count"], 0)
+        self.assertEqual(failure["details_truncated_fields"], [])
+
+    def test_failure_details_are_bounded_and_json_safe(self) -> None:
+        import json
+        result = RoutineResult(action="MarketBuy", dispatch=ActionDispatchResult(
+            action="MarketBuy", status="error", reason="failed"), details={
+                "phase": "open_market", "market_error": "x" * 10000,
+                "attempt_count": object(), "timeout_s": float("nan"),
+                "max_retries": 1 << 100, "actual_gui_focus": None,
+                "unknown_payload": {"nested": object()},
+            })
+        self.run_worker(lambda: result)
+        row, = self.rows()
+        failure = row["failure"]
+        self.assertEqual(failure["details"], {
+            "phase": "open_market", "market_error": "x" * 512, "actual_gui_focus": None,
+        })
+        self.assertEqual(failure["details_omitted_count"], 4)
+        self.assertEqual(failure["details_truncated_fields"], ["market_error"])
+        json.dumps(row, allow_nan=False)
+
     def test_warning_before_first_buy_is_retained_on_completed_run(self) -> None:
         self.app._announce_tts(AnnouncementId.ROUTE_UNCONFIRMED)
         self.complete()

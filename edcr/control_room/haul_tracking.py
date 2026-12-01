@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import math
 from dataclasses import asdict
 from typing import Any, Callable, Protocol
 
@@ -160,19 +161,53 @@ def record_haul_warning(app: HaulTrackingHost, message_id: AnnouncementId) -> No
     app._save_saved_state()
 
 
+# Keep only diagnostic scalars, never arbitrary objects or journal payloads. The fixed
+# key set and 512-character strings bound the row size even for malformed details.
+_FAILURE_DETAIL_KEYS = frozenset({
+    "phase", "exception_type", "attempt", "attempts", "attempt_count", "max_retries",
+    "gui_focus", "actual_gui_focus", "expected_gui_focus", "actual_focus", "expected_focus",
+    "docked", "confirm_launch_timeout_s", "dock_timeout_s", "undock_timeout_s",
+    "no_track_timeout_s", "timeout_s", "market_error", "expected_count", "actual_count",
+    "target", "side", "amount",
+})
+
+
+def failure_details(details: dict[str, Any]) -> tuple[dict[str, Any], int, list[str]]:
+    retained: dict[str, Any] = {}
+    truncated: list[str] = []
+    for key in sorted(_FAILURE_DETAIL_KEYS):
+        if key not in details:
+            continue
+        value = details[key]
+        if type(value) is str:
+            retained[key] = value[:512]
+            if len(value) > 512:
+                truncated.append(key)
+        elif (value is None or type(value) is bool
+              or (type(value) is int and value.bit_length() <= 64)
+              or (type(value) is float and math.isfinite(value))):
+            retained[key] = value
+    return retained, len(details) - len(retained), truncated
+
+
 def fail_haul_run(app: HaulTrackingHost, result: RoutineResult, status: ShipStatus | None) -> None:
     """Persist a detected failure, including failures before the first trade."""
     if not app._haul_stats.active:
         return
     row = _ensure_run(app)
     reason = result.dispatch.reason or result.dispatch.status
+    details, omitted, truncated = failure_details(result.details or {})
     row["failure"] = {
-        "step": (result.details or {}).get("phase") or result.action,
+        "step": details.get("phase") or result.action,
         "action": result.action,
         "reason": reason,
         "gui_focus": status.gui_focus if status is not None else None,
         "status_flags": asdict(status.flags) if status is not None else None,
         "warning_ids": list(row["warnings"]),
+        "details": details,
+        "details_omitted_count": omitted,
+        "details_truncated_fields": truncated,
+        "status_snapshot_source": "post_failure_status_json",
     }
     abort_run(app._haul_stats, reason, utc_timestamp(None), app._time_fn())
     stop_haul_stats(app)
