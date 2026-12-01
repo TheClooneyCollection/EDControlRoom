@@ -41,6 +41,7 @@ class ServicesEndpointTests(unittest.TestCase):
         store.close()
 
     def setUp(self):
+        self.clients = {}
         data = _base_data_read_model()
         self.data = replace(data, ship=replace(data.ship, system='Sol', ship_type='python'))
         defaults = patch('edcr.control_room.server.app.load_haul_search_config',
@@ -53,9 +54,11 @@ class ServicesEndpointTests(unittest.TestCase):
                       spansh_post=kwargs.pop('spansh_post', unexpected_post), **kwargs)
 
     def get(self, app, **params):
-        with TestClient(app) as client:
-            return client.get('/api/nearest-services', params={
-                'access_token': TOKEN, 'service': 'carriermanagement', **params})
+        # Repeated requests in one flow share its app lifespan and session.
+        if app not in self.clients:
+            self.clients[app] = self.enterContext(TestClient(app))
+        return self.clients[app].get('/api/nearest-services', params={
+            'access_token': TOKEN, 'service': 'carriermanagement', **params})
 
     def answer(self, app, **params):
         return app.state.link_handlers[REQUEST_NEAREST_SERVICES]({
