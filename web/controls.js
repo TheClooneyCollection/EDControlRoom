@@ -1,3 +1,5 @@
+import { createSessionConnection, sessionUrl } from "./lib/socket.js";
+import { roleLabel, serverVersionLabel } from "./lib/format.js";
 import { escapeHtml } from "./lib/dom.js";
 
 const WEB_CONFIG = window.EDCR_WEB_CONFIG || {};
@@ -9,8 +11,13 @@ const queryParams = new URLSearchParams(window.location.search);
 const queryAccessToken = queryParams.get(AUTH_QUERY_PARAMETER_NAME) || queryParams.get("access_token") || "";
 const cachedAccessToken = window.localStorage.getItem(TOKEN_STORAGE_KEY) || "";
 let accessToken = queryAccessToken || cachedAccessToken || SERVER_DEFAULT_ACCESS_TOKEN;
+const connection = createSessionConnection({
+  openSocket: url => new WebSocket(url),
+  schedule: (callback, delay) => window.setTimeout(callback, delay),
+  cancel: timer => window.clearTimeout(timer),
+});
 let socket = null;
-let reconnectTimer = null;
+
 let clientRole = "observer";
 let commandSequence = 1;
 let currentRoutine = {};
@@ -34,16 +41,7 @@ function setText(id, value) {
   }
 }
 
-function roleLabel(role) {
-  return String(role || "observer").replace(/_/g, " ");
-}
 
-function serverVersionLabel(version, commit) {
-  if (!version) {
-    return "-";
-  }
-  return commit ? `${version} (${commit})` : version;
-}
 
 function applyWebConfigLabels() {
   setText("host-label", WEB_CONFIG.hostLabel || window.location.host || "-");
@@ -176,12 +174,12 @@ function applyHydrate(payload) {
 }
 
 function websocketUrl() {
-  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+
   const params = new URLSearchParams({ client_name: "web-controls" });
   params.set(AUTH_QUERY_PARAMETER_NAME, accessToken);
   // On a hub, the node picked in the sidebar (nav.js).
   window.EDCRNode.addTo(params);
-  return `${protocol}//${window.location.host}/session?${params.toString()}`;
+  return sessionUrl(params, window.location);
 }
 
 function isSocketReady() {
@@ -209,14 +207,11 @@ function connectWebsocket() {
     addLocalActivity("Enter and save an access token to use the controls.", "warning");
     return;
   }
-  if (reconnectTimer) {
-    window.clearTimeout(reconnectTimer);
-    reconnectTimer = null;
-  }
+  connection.cancelRetry();
   if (socket) {
     socket.close();
   }
-  const ws = new WebSocket(websocketUrl());
+  const ws = connection.connect(websocketUrl());
   socket = ws;
   ws.addEventListener("message", (event) => {
     const message = JSON.parse(event.data);
@@ -254,7 +249,7 @@ function connectWebsocket() {
     clientRole = "observer";
     setText("role-label", "disconnected");
     updateButtons();
-    reconnectTimer = window.setTimeout(connectWebsocket, 3000);
+    connection.retry(connectWebsocket, 3000);
   });
 }
 

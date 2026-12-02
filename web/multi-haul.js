@@ -1,3 +1,5 @@
+import { createSessionConnection, sessionUrl } from "./lib/socket.js";
+import { formatCredits, roleLabel, serverVersionLabel } from "./lib/format.js";
 import { escapeHtml } from "./lib/dom.js";
 
 const WEB_CONFIG = window.EDCR_WEB_CONFIG || {};
@@ -8,6 +10,11 @@ const queryParams = new URLSearchParams(window.location.search);
 const queryAccessToken = queryParams.get(AUTH_QUERY_PARAMETER_NAME) || queryParams.get("access_token") || "";
 const cachedAccessToken = window.localStorage.getItem(TOKEN_STORAGE_KEY) || "";
 let accessToken = queryAccessToken || cachedAccessToken || SERVER_DEFAULT_ACCESS_TOKEN;
+const connection = createSessionConnection({
+  openSocket: url => new WebSocket(url),
+  schedule: (callback, delay) => window.setTimeout(callback, delay),
+  cancel: timer => window.clearTimeout(timer),
+});
 let socket = null;
 let clientRole = "observer";
 let commandSequence = 1;
@@ -70,9 +77,6 @@ function setChecked(id, value) {
   }
 }
 
-function roleLabel(role) {
-  return String(role || "observer").replace(/_/g, " ");
-}
 
 function numericStationDistanceDefault() {
   const raw = String(WEB_DEFAULTS.maxStationDistanceLs || "").trim();
@@ -83,12 +87,6 @@ function numericStationDistanceDefault() {
   return Number.isFinite(numeric) ? String(numeric) : WEB_DEFAULTS.maxStationDistanceRange;
 }
 
-function serverVersionLabel(version, commit) {
-  if (!version) {
-    return "-";
-  }
-  return commit ? `${version} (${commit})` : version;
-}
 
 function applyWebConfigLabels() {
   setText("host-label", WEB_CONFIG.hostLabel || window.location.host || "-");
@@ -115,10 +113,6 @@ function applyMultiDefaults() {
   setChecked("multi-avoid-loops", WEB_DEFAULTS.multiAvoidLoops);
 }
 
-function formatCredits(value) {
-  const amount = Number(value || 0);
-  return `${amount.toLocaleString()} CR`;
-}
 
 function normalizedShipType(shipType) {
   return String(shipType || "").trim().toLowerCase().replace(/[\s-]/g, "_");
@@ -319,14 +313,14 @@ function applyShipDefaults(ship) {
 }
 
 function websocketUrl() {
-  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+
   const params = new URLSearchParams({
     client_name: "web-multi-haul"
   });
   params.set(AUTH_QUERY_PARAMETER_NAME, accessToken);
   // On a hub, the node picked in the sidebar (nav.js).
   window.EDCRNode.addTo(params);
-  return `${protocol}//${window.location.host}/session?${params.toString()}`;
+  return sessionUrl(params, window.location);
 }
 
 function isSocketReady() {
@@ -353,7 +347,7 @@ function connectWebsocket() {
   if (!accessToken) {
     return;
   }
-  socket = new WebSocket(websocketUrl());
+  socket = connection.connect(websocketUrl());
   socket.addEventListener("message", (event) => {
     const message = JSON.parse(event.data);
     if (message.message_type === "event.connection_ready") {

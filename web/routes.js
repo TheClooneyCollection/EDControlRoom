@@ -1,3 +1,4 @@
+import { serverVersionLabel } from "./lib/format.js";
 import { escapeHtml } from "./lib/dom.js";
 
 const WEB_CONFIG = window.EDCR_WEB_CONFIG || {};
@@ -40,12 +41,6 @@ function setText(id, value) {
   }
 }
 
-function serverVersionLabel(version, commit) {
-  if (!version) {
-    return "-";
-  }
-  return commit ? `${version} (${commit})` : version;
-}
 
 function applyWebConfigLabels() {
   setText("host-label", WEB_CONFIG.hostLabel || window.location.host || "-");

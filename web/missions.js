@@ -1,3 +1,4 @@
+import { createSessionConnection, sessionUrl } from "./lib/socket.js";
 import { escapeHtml } from "./lib/dom.js";
 
 const WEB_CONFIG = window.EDCR_WEB_CONFIG || {};
@@ -9,8 +10,13 @@ try { token = query.get(AUTH_PARAM) || query.get("access_token") || window.local
 const field = (id) => document.getElementById(id);
 const text = (id, value) => { field(id).textContent = value; };
 let refreshing = false;
+const connection = createSessionConnection({
+  openSocket: url => new WebSocket(url),
+  schedule: (callback, delay) => window.setTimeout(callback, delay),
+  cancel: timer => window.clearTimeout(timer),
+});
 let socket = null;
-let reconnectTimer = null;
+
 let completedMissions = [];
 let shownCompleted = 0;
 const INITIAL_COMPLETED = 5;
@@ -92,13 +98,13 @@ async function refresh() {
 }
 
 function connect() {
-  if (reconnectTimer) window.clearTimeout(reconnectTimer);
+  connection.cancelRetry();
   if (socket) { const previous = socket; socket = null; previous.close(); }
   if (!token) return;
   const params = new URLSearchParams({ client_name: "web-missions" });
   params.set(AUTH_PARAM, token);
   window.EDCRNode.addTo(params);
-  const ws = new WebSocket(`${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/session?${params}`);
+  const ws = connection.connect(sessionUrl(params, window.location));
   socket = ws;
   ws.addEventListener("message", (event) => {
     if (socket !== ws) return;
@@ -113,7 +119,7 @@ function connect() {
   ws.addEventListener("close", () => {
     if (socket !== ws) return;
     text("role-label", "disconnected");
-    reconnectTimer = window.setTimeout(connect, 3000);
+    connection.retry(connect, 3000);
   });
 }
 

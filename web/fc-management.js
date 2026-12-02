@@ -1,3 +1,4 @@
+import { createSessionConnection, sessionUrl } from "./lib/socket.js";
 import { escapeHtml } from "./lib/dom.js";
 
 // Carrier management is read-only. The selected node supplies targets; the hub supplies the facts.
@@ -7,8 +8,13 @@ import { escapeHtml } from "./lib/dom.js";
   const tokenKey = "edcr.haul.accessToken";
   const query = new URLSearchParams(window.location.search);
   let token = query.get(authParam) || query.get("access_token") || window.localStorage.getItem(tokenKey) || config.defaultAccessToken || "";
+  const connection = createSessionConnection({
+    openSocket: url => new WebSocket(url),
+    schedule: (callback, delay) => window.setTimeout(callback, delay),
+    cancel: timer => window.clearTimeout(timer),
+  });
   let socket = null;
-  let reconnectTimer = null;
+
   let targets = null;
   let carriers = [];
   let requestVersion = 0;
@@ -114,13 +120,13 @@ import { escapeHtml } from "./lib/dom.js";
   }
 
   function connect() {
-    if (reconnectTimer) window.clearTimeout(reconnectTimer);
+    connection.cancelRetry();
     if (socket) { const previous = socket; socket = null; previous.close(); }
     if (!token) { setText("connection-status", "Enter and save an access token to view node targets."); return; }
     const params = new URLSearchParams({ client_name: "web-fc-management" });
     params.set(authParam, token);
     window.EDCRNode.addTo(params);
-    const ws = new WebSocket(`${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/session?${params}`);
+    const ws = connection.connect(sessionUrl(params, window.location));
     socket = ws;
     ws.addEventListener("message", (event) => {
       if (socket !== ws) return;
@@ -132,7 +138,7 @@ import { escapeHtml } from "./lib/dom.js";
       if (socket !== ws) return;
       setText("role-label", "disconnected");
       setText("connection-status", "Node disconnected; targets reflect the last received state.");
-      reconnectTimer = window.setTimeout(connect, 3000);
+      connection.retry(connect, 3000);
     });
   }
 

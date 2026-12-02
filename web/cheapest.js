@@ -1,3 +1,4 @@
+import { numberLabel, ageLabel } from "./lib/format.js";
 import { escapeHtml } from "./lib/dom.js";
 
 const WEB_CONFIG = window.EDCR_WEB_CONFIG || {};
@@ -15,16 +16,7 @@ const field = (id) => document.getElementById(id);
 const setText = (id, value) => { field(id).textContent = value; };
 
 
-function numberLabel(value) {
-  return value == null ? "?" : Number(value).toLocaleString(undefined, { maximumFractionDigits: 1 });
-}
 
-function ageLabel(seconds) {
-  if (seconds == null) return "unknown";
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} min`;
-  if (seconds < 172800) return `${Math.floor(seconds / 3600)} h`;
-  return `${Math.floor(seconds / 86400)} d`;
-}
 
 function prefill(query) {
   FIELDS.forEach((key) => { field(key).value = query[key === "system" ? "reference_system" : key] ?? ""; });

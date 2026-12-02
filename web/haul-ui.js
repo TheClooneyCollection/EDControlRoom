@@ -1,3 +1,5 @@
+import { createSessionConnection, sessionUrl } from "./lib/socket.js";
+import { formatCompactCredits as formatCredits, roleLabel, serverVersionLabel } from "./lib/format.js";
 import { escapeHtml } from "./lib/dom.js";
 
 let routes = [];
@@ -25,6 +27,11 @@ let routes = [];
     let cachedAccessToken = "";
     try { cachedAccessToken = window.localStorage.getItem(TOKEN_STORAGE_KEY) || ""; } catch (_) {}
     let accessToken = queryAccessToken || cachedAccessToken || SERVER_DEFAULT_ACCESS_TOKEN;
+    const connection = createSessionConnection({
+      openSocket: url => new WebSocket(url),
+      schedule: (callback, delay) => window.setTimeout(callback, delay),
+      cancel: timer => window.clearTimeout(timer),
+    });
     let socket = null;
     let clientRole = "observer";
     let commandSequence = 1;
@@ -33,7 +40,7 @@ let routes = [];
     let currentRoutine = {};
     let haulTracking = false;
     let reconnectDelayMs = RECONNECT_INITIAL_DELAY_MS;
-    let reconnectTimer = null;
+
     let reconnectCountdownTimer = null;
     let reconnectDeadlineMs = 0;
     let reconnectAttempts = 0;
@@ -300,9 +307,6 @@ let routes = [];
       }
     }
 
-    function roleLabel(role) {
-      return String(role || "observer").replace(/_/g, " ");
-    }
 
     function setElementValue(id, value) {
       const element = document.getElementById(id);
@@ -327,12 +331,6 @@ let routes = [];
       select.value = resolved;
     }
 
-    function serverVersionLabel(version, commit) {
-      if (!version) {
-        return "-";
-      }
-      return commit ? `${version} (${commit})` : version;
-    }
 
 
     function applyWebConfigLabels() {
@@ -844,10 +842,7 @@ let routes = [];
     }
 
     function clearReconnectTimer({ resetBackoff = false } = {}) {
-      if (reconnectTimer !== null) {
-        window.clearTimeout(reconnectTimer);
-        reconnectTimer = null;
-      }
+      connection.cancelRetry();
       if (reconnectCountdownTimer !== null) {
         window.clearInterval(reconnectCountdownTimer);
         reconnectCountdownTimer = null;
@@ -878,7 +873,7 @@ let routes = [];
         setConnectionBanner("danger", "Access token required", "Enter the shared access token to reconnect.");
         return;
       }
-      if (reconnectTimer !== null) {
+      if (connection.retryPending) {
         updateReconnectBanner(reason);
         return;
       }
@@ -888,7 +883,7 @@ let routes = [];
       reconnectDeadlineMs = Date.now() + delayMs;
       updateReconnectBanner(reason);
       reconnectCountdownTimer = window.setInterval(() => updateReconnectBanner(reason), 1000);
-      reconnectTimer = window.setTimeout(() => {
+      connection.retry(() => {
         clearReconnectTimer();
         connectWebsocket({ automatic: true });
       }, delayMs);
@@ -968,14 +963,14 @@ let routes = [];
     window.EDCR_HAUL.galmapSettleTime = galmapSettleTime;
 
     function websocketUrl() {
-      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+
       const params = new URLSearchParams({
         client_name: WEB_CONFIG.clientName || "web-haul"
       });
       params.set(AUTH_QUERY_PARAMETER_NAME, accessToken);
       // On a hub, the node picked in the sidebar (nav.js).
       window.EDCRNode.addTo(params);
-      return `${protocol}//${window.location.host}/session?${params.toString()}`;
+      return sessionUrl(params, window.location);
     }
 
     function disconnectWebsocket() {
@@ -1005,7 +1000,7 @@ let routes = [];
         manual ? "Manual websocket reconnect in progress." : "Opening websocket session."
       );
       updateOperatorState();
-      socket = new WebSocket(websocketUrl());
+      socket = connection.connect(websocketUrl());
       let receivedConnectionReady = false;
       socket.addEventListener("open", () => {
         appendActivity("Websocket connected.", "Session", "success");
@@ -1225,20 +1220,6 @@ let routes = [];
       return [hours, minutes, secs].map((value) => String(value).padStart(2, "0")).join(":");
     }
 
-    function formatCredits(value) {
-      const amount = Number(value || 0);
-      const abs = Math.abs(amount);
-      if (abs >= 1000000000) {
-        return `${(amount / 1000000000).toFixed(2)}b CR`;
-      }
-      if (abs >= 1000000) {
-        return `${(amount / 1000000).toFixed(1)}m CR`;
-      }
-      if (abs >= 1000) {
-        return `${(amount / 1000).toFixed(1)}k CR`;
-      }
-      return `${amount} CR`;
-    }
 
     function sessionProfit(haulSession) {
       return Number(haulSession.accumulated_profit || 0) + Number(haulSession.current_run_profit || 0);
