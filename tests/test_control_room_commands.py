@@ -211,29 +211,6 @@ class ControlRoomCommandTests(unittest.TestCase):
         self.assertIsNone(self.app._active_routine_name)
         self.assertIn("no active routine to cancel", "\n".join(self.app.logged))
 
-    def test_request_interrupt_cancels_active_haul_prompt(self) -> None:
-        self.app._haul_params = {"station_1": "Jameson Memorial"}
-        self.app._haul_prompt_defaults = {"station_1": "Jameson Memorial"}
-        self.app._haul_prompt_step = "station_1_system"
-        self.app._haul_prompt_raw_command = "haul gold"
-        self.app._haul_prompt_skip_delay = True
-        self.app._prompt_state.command_input_placeholder = "station 1 system..."
-        self.app._prompt_state.command_input_value = "Sol"
-
-        self.app._handle_interrupt("Stop")
-
-        self.assertEqual(self.app._haul_params, {})
-        self.assertEqual(self.app._haul_prompt_defaults, {})
-        self.assertEqual(self.app._haul_prompt_step, "")
-        self.assertEqual(self.app._haul_prompt_raw_command, "")
-        self.assertFalse(self.app._haul_prompt_skip_delay)
-        self.assertEqual(
-            self.app._prompt_state.command_input_placeholder,
-            "",
-        )
-        self.assertEqual(self.app._prompt_state.command_input_value, "")
-        self.assertIn("cancelling haul prompt", "\n".join(self.app.logged))
-
     def test_clear_routine_publishes_protocol_data_refresh(self) -> None:
         sink = _EventSinkStub()
         self.app._protocol_external_event_sink = sink

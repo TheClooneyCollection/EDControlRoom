@@ -47,11 +47,7 @@ def cmd_dest(
                 f"[red]{escape(error_text.render(app._config, 'home_not_set'))}[/]"
             )
             return
-    app._start_dest_prompt(
-        destination,
-        skip_delay=skip_delay,
-        raw_command=raw_command,
-    )
+    app._log("[dim]Use the web page to configure and start this action.[/]")
 
 
 def dispatch_dest(

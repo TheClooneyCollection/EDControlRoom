@@ -10,12 +10,6 @@ from edcr.control_room import (
     persistence as _persistence,
 )
 from edcr.control_room import (
-    prompts as _prompts,
-)
-from edcr.control_room import (
-    replay as _replay,
-)
-from edcr.control_room import (
     routines_haul,
     routines_movement,
     routines_nav,
@@ -40,38 +34,14 @@ class ControlRoomFacade:
     def __init__(
         self,
         app: ControlRoomCore,
-        *,
-        default_placeholder: str,
     ) -> None:
         self._app = app
-        self._default_placeholder = default_placeholder
 
     def dispatch_command(self, raw: str, *, skip_delay: bool | None = None) -> None:
         _commands.dispatch(self._app, raw, skip_delay_override=skip_delay)
 
     def record_history_entry(self, entry: CommandHistoryEntry) -> None:
         _persistence.record_history_entry(self._app, entry)
-
-    def show_resume_picker(self) -> None:
-        _replay.show_resume_picker(self._app)
-
-    def refresh_resume_picker(self) -> None:
-        _replay.refresh_resume_picker(self._app)
-
-    def close_resume_picker(self) -> None:
-        _replay.close_resume_picker(self._app)
-
-    def resume_execute_selected(self) -> None:
-        _replay.resume_execute_selected(self._app)
-
-    def resume_execute_selected_immediate(self) -> None:
-        _replay.resume_execute_selected_immediate(self._app)
-
-    def resume_edit_selected(self) -> None:
-        _replay.resume_edit_selected(self._app)
-
-    def resume_toggle_default_selected(self) -> None:
-        _replay.resume_toggle_default_selected(self._app)
 
     def load_market_json(self) -> None:
         from edcr.control_room import bootstrap as _bootstrap
@@ -131,22 +101,6 @@ class ControlRoomFacade:
     def cmd_boost(self, *, skip_delay: bool = False) -> None:
         routines_movement.cmd_boost(self._app, skip_delay=skip_delay)
 
-    def start_dest_prompt(
-        self,
-        destination: str,
-        *,
-        settle_default: float | None = None,
-        skip_delay: bool = False,
-        raw_command: str | None = None,
-    ) -> None:
-        _prompts.start_dest_prompt(
-            self._app,
-            destination,
-            settle_default=settle_default,
-            skip_delay=skip_delay,
-            raw_command=raw_command,
-        )
-
     def cmd_dest(
         self,
         destination: str,
@@ -173,43 +127,6 @@ class ControlRoomFacade:
             self._app,
             destination,
             galaxy_map_settle,
-            skip_delay=skip_delay,
-            raw_command=raw_command,
-        )
-
-    def saved_haul_defaults(self, seed: dict[str, str] | None = None) -> dict[str, str]:
-        return _prompts.saved_haul_defaults(self._app, seed)
-
-    def start_haul_prompt(
-        self,
-        *,
-        commodity: str,
-        prompt_for_commodity: bool,
-        seed: dict[str, str] | None = None,
-        skip_delay: bool = False,
-        raw_command: str | None = None,
-    ) -> None:
-        _prompts.start_haul_prompt(
-            self._app,
-            commodity=commodity,
-            prompt_for_commodity=prompt_for_commodity,
-            seed=seed,
-            skip_delay=skip_delay,
-            raw_command=raw_command,
-        )
-
-    def start_haul_search_prompt(
-        self,
-        *,
-        system_name: str,
-        seed: dict[str, str] | None = None,
-        skip_delay: bool = False,
-        raw_command: str | None = None,
-    ) -> None:
-        _prompts.start_haul_search_prompt(
-            self._app,
-            system_name=system_name,
-            seed=seed,
             skip_delay=skip_delay,
             raw_command=raw_command,
         )
@@ -304,23 +221,6 @@ class ControlRoomFacade:
             raw_command=raw_command,
         )
 
-    def start_haul_confirm_prompt(self, station: str) -> None:
-        _prompts.start_haul_confirm_prompt(self._app, station)
-
-    def handle_haul_confirm_prompt(self, value: str) -> None:
-        _prompts.handle_haul_confirm_prompt(
-            self._app,
-            value,
-            default_placeholder=self._default_placeholder,
-        )
-
-    def handle_haul_prompt(self, value: str) -> None:
-        _prompts.handle_haul_prompt(
-            self._app,
-            value,
-            default_placeholder=self._default_placeholder,
-        )
-
     def dispatch_haul_loop(
         self,
         *,
@@ -364,13 +264,6 @@ class ControlRoomFacade:
 
 FACADE_METHOD_MAP = {
     "_record_history_entry": "record_history_entry",
-    "_show_resume_picker": "show_resume_picker",
-    "_refresh_resume_picker": "refresh_resume_picker",
-    "_close_resume_picker": "close_resume_picker",
-    "_resume_execute_selected": "resume_execute_selected",
-    "_resume_execute_selected_immediate": "resume_execute_selected_immediate",
-    "_resume_edit_selected": "resume_edit_selected",
-    "_resume_toggle_default_selected": "resume_toggle_default_selected",
     "_load_market_json": "load_market_json",
     "_check_routine_ready": "check_routine_ready",
     "_make_progress": "make_progress",
@@ -384,12 +277,8 @@ FACADE_METHOD_MAP = {
     "_cmd_jump": "cmd_jump",
     "_cmd_escape": "cmd_escape",
     "_cmd_boost": "cmd_boost",
-    "_start_dest_prompt": "start_dest_prompt",
     "_cmd_dest": "cmd_dest",
     "_dispatch_dest": "dispatch_dest",
-    "_saved_haul_defaults": "saved_haul_defaults",
-    "_start_haul_prompt": "start_haul_prompt",
-    "_start_haul_search_prompt": "start_haul_search_prompt",
     "_cmd_buy": "cmd_buy",
     "_cmd_sell": "cmd_sell",
     "_sell_item": "sell_item",
@@ -397,9 +286,6 @@ FACADE_METHOD_MAP = {
     "_cmd_haul": "cmd_haul",
     "_cmd_multi_leg_haul": "cmd_multi_leg_haul",
     "_cmd_travel": "cmd_travel",
-    "_start_haul_confirm_prompt": "start_haul_confirm_prompt",
-    "_handle_haul_confirm_prompt": "handle_haul_confirm_prompt",
-    "_handle_haul_prompt": "handle_haul_prompt",
     "_dispatch_haul_loop": "dispatch_haul_loop",
     "_dispatch_haul_search": "dispatch_haul_search",
     "_dispatch_travel": "dispatch_travel",

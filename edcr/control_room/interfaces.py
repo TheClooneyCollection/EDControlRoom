@@ -8,7 +8,6 @@ from edcr.config import AppConfig
 from edcr.control_room.models import (
     HaulStats,
     MarketData,
-    PromptState,
     ShipState,
     TradeRoutesData,
 )
@@ -81,7 +80,6 @@ class CommandHost(Protocol):
     ) -> None: ...
     def _cmd_reload_config(self) -> None: ...
     def _cmd_reload_keymap(self) -> None: ...
-    def _show_resume_picker(self) -> None: ...
     def _load_market_json(self) -> None: ...
     def _lock_market_display(self) -> None: ...
     def _unlock_market_display(self) -> None: ...
@@ -145,14 +143,6 @@ class RoutineHost(Protocol):
 
 class NavigationHost(RoutineHost, Protocol):
     def _record_history_entry(self, entry: CommandHistoryEntry) -> None: ...
-    def _start_dest_prompt(
-        self,
-        destination: str,
-        *,
-        settle_default: float | None = None,
-        skip_delay: bool = False,
-        raw_command: str | None = None,
-    ) -> None: ...
 
 
 class TradeHost(RoutineHost, Protocol):
@@ -162,31 +152,10 @@ class TradeHost(RoutineHost, Protocol):
 class HaulHost(RoutineHost, Protocol):
     _haul_params: dict[str, str]
     _saved_state: ControlRoomState
-    _trade_route_picker_open: bool
     _selected_trade_route_index: int | None
-    _presented_trade_route_query_url: str
-    _presented_trade_route_searched_at: str
 
     def _record_history_entry(self, entry: CommandHistoryEntry) -> None: ...
     def _save_saved_state(self) -> None: ...
-    def _start_haul_search_prompt(
-        self,
-        *,
-        system_name: str,
-        seed: dict[str, str] | None = None,
-        skip_delay: bool = False,
-        raw_command: str | None = None,
-    ) -> None: ...
-    def _start_haul_prompt(
-        self,
-        *,
-        commodity: str,
-        prompt_for_commodity: bool,
-        seed: dict[str, str] | None = None,
-        skip_delay: bool = False,
-        raw_command: str | None = None,
-    ) -> None: ...
-    def _start_haul_confirm_prompt(self, station: str) -> None: ...
     def _dispatch_haul_search(
         self,
         *,
@@ -212,7 +181,3 @@ class HaulHost(RoutineHost, Protocol):
 
 class TravelHost(RoutineHost, Protocol):
     def _record_history_entry(self, entry: CommandHistoryEntry) -> None: ...
-
-
-class ReplayInputHost(Protocol):
-    _prompt_state: PromptState

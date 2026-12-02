@@ -32,12 +32,6 @@ class _FakeFacade:
     def load_trade_route(self, *args, **kwargs) -> None:
         self.calls.append(("load_trade_route", args, kwargs))
 
-    def handle_haul_prompt(self, *args, **kwargs) -> None:
-        self.calls.append(("handle_haul_prompt", args, kwargs))
-
-    def handle_haul_confirm_prompt(self, *args, **kwargs) -> None:
-        self.calls.append(("handle_haul_confirm_prompt", args, kwargs))
-
 
 class _FakeExecution:
     def __init__(self) -> None:
@@ -57,12 +51,6 @@ class _FakeExecution:
 
     def load_trade_route(self, *args, **kwargs) -> None:
         self.calls.append(("load_trade_route", args, kwargs))
-
-    def handle_haul_prompt(self, *args, **kwargs) -> None:
-        self.calls.append(("handle_haul_prompt", args, kwargs))
-
-    def handle_haul_confirm_prompt(self, *args, **kwargs) -> None:
-        self.calls.append(("handle_haul_confirm_prompt", args, kwargs))
 
     def cancel_active_routine(self, *, stop_mode="toggle") -> None:
         self.calls.append(("cancel_active_routine", (), {"stop_mode": stop_mode}))
@@ -187,8 +175,6 @@ class ControlRoomDependenciesTests(unittest.TestCase):
         execution.dispatch_travel(
             system="Sol", station="Abraham Lincoln", raw_command="travel"
         )
-        execution.handle_haul_prompt("gold")
-        execution.handle_haul_confirm_prompt("yes")
         execution.cancel_active_routine()
 
         self.assertEqual(
@@ -198,8 +184,6 @@ class ControlRoomDependenciesTests(unittest.TestCase):
                 "dispatch_dest",
                 "dispatch_haul_loop",
                 "dispatch_travel",
-                "handle_haul_prompt",
-                "handle_haul_confirm_prompt",
                 "interrupt",
             ],
         )
@@ -220,8 +204,6 @@ class ControlRoomDependenciesTests(unittest.TestCase):
             system="Sol", station="Abraham Lincoln", raw_command="travel"
         )
         backend.load_trade_route(route)
-        backend.handle_haul_prompt("gold")
-        backend.handle_haul_confirm_prompt("yes")
 
         self.assertEqual(
             [call[0] for call in execution.calls],
@@ -231,8 +213,6 @@ class ControlRoomDependenciesTests(unittest.TestCase):
                 "dispatch_haul_loop",
                 "dispatch_travel",
                 "load_trade_route",
-                "handle_haul_prompt",
-                "handle_haul_confirm_prompt",
             ],
         )
         self.assertEqual(

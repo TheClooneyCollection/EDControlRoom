@@ -27,7 +27,6 @@ from edcr.control_room_state import CommandHistoryEntry
 from edcr.platform.input.base import InputTargetState
 from edcr.runtime import ResolvedPath, RuntimeContext
 from edcr.tts import AnnouncementId, NullSpeechBackend, PiperSpeechBackend, TTSAnnouncer
-from edcr.version import GitHubRelease
 from tests.builders import (
     make_runtime_context as _make_context,
 )
@@ -148,30 +147,6 @@ class ControlRoomDispatchTests(unittest.TestCase):
 
         self.assertEqual(captured["destination"], "Achenar")
         self.assertEqual(captured["raw_command"], "home")
-
-    def test_dest_home_routes_to_saved_system(self) -> None:
-        self.app._controls = object()
-        self.app._config = replace(
-            self.app._config,
-            control_room=replace(
-                self.app._config.control_room,
-                home_system="Achenar",
-            ),
-        )
-
-        self.app._dispatch_command("dest home")
-
-        self.assertEqual(self.app._prompt_state.dest_prompt_destination, "Achenar")
-        self.assertEqual(self.app._prompt_state.dest_prompt_raw_command, "dest home")
-
-    def test_dest_home_requires_saved_home_system(self) -> None:
-        self.app._controls = object()
-
-        self.app._dispatch_command("dest home")
-
-        output = "\n".join(self.app.logged)
-        self.assertIn("Home system is not set", output)
-        self.assertEqual(self.app._prompt_state.dest_prompt_destination, "")
 
     def test_home_set_updates_config_file_and_runtime_config(self) -> None:
         config_path = Path(self.tmpdir.name) / "config.toml"
@@ -370,17 +345,6 @@ class ControlRoomDispatchTests(unittest.TestCase):
             created = temp_root / "config.toml"
             self.assertTrue(created.exists())
             self.assertIn('home_system = "Sol"', created.read_text(encoding="utf-8"))
-
-    def test_history_alias_opens_replay_picker(self) -> None:
-        self.app._saved_state.history = [
-            CommandHistoryEntry(raw="dock", command="dock", timestamp="1"),
-        ]
-
-        self.app._dispatch_command("history")
-
-        self.assertTrue(self.app._resume_open)
-        entry = self._last_history()
-        self.assertEqual(entry.command, "replay")
 
     def test_exit_alias_requests_shutdown(self) -> None:
         self.app._dispatch_command("exit")
@@ -1018,43 +982,6 @@ class ControlRoomDispatchTests(unittest.TestCase):
 
         self.assertIn((AnnouncementId.STARTUP_GREETING, {}), self.app._tts.calls)
 
-    def test_log_current_version_reports_current_version(self) -> None:
-        self.app._current_version = "1.7.1"
-
-        self.app._log_current_version(is_latest=None)
-
-        self.assertIn(
-            "Currently running version *v1.7.1* of EDControlRoom",
-            "\n".join(self.app.logged),
-        )
-
-    def test_log_current_version_reports_latest_version(self) -> None:
-        self.app._current_version = "1.7.1"
-
-        self.app._log_current_version(is_latest=True)
-
-        self.assertIn(
-            "Currently running latest version (*v1.7.1*) of EDControlRoom",
-            "\n".join(self.app.logged),
-        )
-
-    def test_log_update_available_reports_newer_release(self) -> None:
-        self.app._current_version = "1.7.1"
-
-        self.app._log_update_available(
-            GitHubRelease(
-                tag_name="v1.8.0",
-                name="",
-                html_url="https://github.com/TheClooneyCollection/EDControlRoom/releases/tag/v1.8.0",
-                published_at="2026-06-10T00:00:00Z",
-            )
-        )
-
-        output = "\n".join(self.app.logged)
-        self.assertIn("A newer EDControlRoom release is available: v1.8.0", output)
-        self.assertIn("Currently running version *v1.7.1* of EDControlRoom", output)
-        self.assertIn("releases/tag/v1.8.0", output)
-
     def test_log_bindings_status_reports_effective_bindings_file(self) -> None:
         bindings_path = Path(self.tmpdir.name) / "Custom.binds"
         resolved = ResolvedPath(
@@ -1455,113 +1382,6 @@ class ControlRoomDispatchTests(unittest.TestCase):
         self.assertEqual(delays, [])
         self.assertEqual(called, ["jump"])
         self.assertNotIn("Executing jump in 5.0s...", "\n".join(self.app.logged))
-
-    def test_replay_execute_uses_same_command_delay(self) -> None:
-        delays: list[float] = []
-        called: list[str] = []
-
-        self.app._controls = object()
-        self.app._config = self.app._config.__class__(
-            paths=self.app._config.paths,
-            controls=self.app._config.controls,
-            runtime=self.app._config.runtime,
-            timing=self.app._config.timing,
-            control_room=ControlRoomConfig(
-                state_file=self.app._config.control_room.state_file,
-                haul_runs_file=self.app._config.control_room.haul_runs_file,
-                recent_markets_file=self.app._config.control_room.recent_markets_file,
-                history_limit=self.app._config.control_room.history_limit,
-                activity_log_max_lines=self.app._config.control_room.activity_log_max_lines,
-                command_delay_seconds=5.0,
-            ),
-        )
-        self.app._make_progress = lambda: lambda _: None
-        self.app._make_controls = lambda progress: object()
-        self.app._make_watcher = lambda: object()
-        self.app._make_sleeper = lambda: lambda delay: delays.append(delay)
-        self.app._run_in_thread = lambda fn: fn()
-
-        def fake_jump(controls, watcher, **kwargs):
-            called.append("jump")
-            return None
-
-        with patch("edcr.control_room.routines_movement.jump", new=fake_jump):
-            self.app._replay_history_entry(
-                CommandHistoryEntry(raw="jump", command="jump", timestamp="1"),
-                edit=False,
-            )
-
-        self.assertEqual(delays, [5.0])
-        self.assertEqual(called, ["jump"])
-
-    def test_replay_immediate_executes_without_prefixing_saved_history(self) -> None:
-        delays: list[float] = []
-        called: list[str] = []
-
-        self.app._controls = object()
-        self.app._config = self.app._config.__class__(
-            paths=self.app._config.paths,
-            controls=self.app._config.controls,
-            runtime=self.app._config.runtime,
-            timing=self.app._config.timing,
-            control_room=ControlRoomConfig(
-                state_file=self.app._config.control_room.state_file,
-                haul_runs_file=self.app._config.control_room.haul_runs_file,
-                recent_markets_file=self.app._config.control_room.recent_markets_file,
-                history_limit=self.app._config.control_room.history_limit,
-                activity_log_max_lines=self.app._config.control_room.activity_log_max_lines,
-                command_delay_seconds=5.0,
-            ),
-        )
-        self.app._make_progress = lambda: lambda _: None
-        self.app._make_controls = lambda progress: object()
-        self.app._make_watcher = lambda: object()
-        self.app._make_sleeper = lambda: lambda delay: delays.append(delay)
-        self.app._run_in_thread = lambda fn: fn()
-
-        def fake_jump(controls, watcher, **kwargs):
-            called.append("jump")
-            return None
-
-        with patch("edcr.control_room.routines_movement.jump", new=fake_jump):
-            self.app._replay_history_entry(
-                CommandHistoryEntry(raw="jump", command="jump", timestamp="1"),
-                edit=False,
-                skip_delay=True,
-            )
-
-        self.assertEqual(delays, [])
-        self.assertEqual(called, ["jump"])
-        self.assertEqual(self._last_history().raw, "jump")  # type: ignore[union-attr]
-
-    def test_replay_edit_stays_immediate(self) -> None:
-        delays: list[float] = []
-
-        self.app._config = self.app._config.__class__(
-            paths=self.app._config.paths,
-            controls=self.app._config.controls,
-            runtime=self.app._config.runtime,
-            timing=self.app._config.timing,
-            control_room=ControlRoomConfig(
-                state_file=self.app._config.control_room.state_file,
-                haul_runs_file=self.app._config.control_room.haul_runs_file,
-                recent_markets_file=self.app._config.control_room.recent_markets_file,
-                history_limit=self.app._config.control_room.history_limit,
-                activity_log_max_lines=self.app._config.control_room.activity_log_max_lines,
-                command_delay_seconds=5.0,
-            ),
-        )
-        self.app._make_sleeper = lambda: lambda delay: delays.append(delay)
-
-        self.app._replay_history_entry(
-            CommandHistoryEntry(raw="jump", command="jump", timestamp="1"),
-            edit=True,
-        )
-
-        self.assertEqual(delays, [])
-        self.assertEqual(self.app._prompt_state.command_input_value, "jump")
-        self.assertTrue(self.app._prompt_state.command_input_prefill_active)
-        self.assertEqual(self.app._prompt_state.command_input_value, "jump")
 
     def test_non_executable_command_stays_immediate_even_with_delay_configured(
         self,

@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from edcr.control_room_state import CommandHistoryEntry
 from edcr.haul_phase_times import PhaseTimes
 from edcr.inara.trade_routes import TradeRoute
 
@@ -94,10 +93,7 @@ class TradeRoutesData:
 
 @dataclass
 class TradeRoutePickerState:
-    open: bool = False
     selected_route_index: int | None = None
-    presented_query_url: str = ""
-    presented_searched_at: str = ""
 
 
 @dataclass(frozen=True)
@@ -110,45 +106,8 @@ class CommandHelp:
 
 
 @dataclass
-class ReplaySelection:
-    entry: CommandHistoryEntry
-    label: str
-    detail: str
-
-
-@dataclass
 class PromptState:
     haul_params: dict[str, str] = field(default_factory=dict)
-    haul_search_params: dict[str, str] = field(default_factory=dict)
-    haul_prompt_defaults: dict[str, str] = field(default_factory=dict)
-    haul_search_prompt_defaults: dict[str, str] = field(default_factory=dict)
-    haul_prompt_step: str = ""
-    haul_prompt_mode: str = ""
-    haul_confirm_buy_station: str = ""
-    haul_prompt_raw_command: str = ""
-    haul_prompt_skip_delay: bool = False
-    dest_prompt_destination: str = ""
-    dest_prompt_settle_default: float | None = None
-    dest_prompt_raw_command: str = ""
-    dest_prompt_skip_delay: bool = False
-    command_input_prefill_active: bool = False
-    command_input_placeholder: str = ""
-    command_input_value: str = ""
-
-
-@dataclass
-class HistoryState:
-    entries: list[str] = field(default_factory=list)
-    pos: int = 0
-    draft: str = ""
-
-
-@dataclass
-class ReplayBrowserState:
-    entries: list[ReplaySelection] = field(default_factory=list)
-    open: bool = False
-    filter_text: str = ""
-    selected_history_entry: CommandHistoryEntry | None = None
 
 
 @dataclass

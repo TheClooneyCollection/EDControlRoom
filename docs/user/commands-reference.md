@@ -42,7 +42,7 @@ Use `/markets` for visited markets, commodity tables and Best deal. Terminal mar
 - `new_session` — reset session statistics.
 - `stop` — end session statistics or Track only.
 
-Use **Stop after run** or **Stop now** on the web page for routine stops. Press `Ctrl-C` in the server terminal to shut down. Closing a browser does not stop the server. TUI replay and keyboard shortcuts are no longer available.
+Use **Stop after run** or **Stop now** on the web page for routine stops. Press `Ctrl-C` in the server terminal to shut down. Closing a browser does not stop the server. TUI prompts, `replay` / `history` browsing commands, and keyboard shortcuts are no longer available. `home set <system>` remains available through the command API and the Controls page.
 
 ## Panels
 

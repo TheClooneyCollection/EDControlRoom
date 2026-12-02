@@ -654,178 +654,12 @@ manual_landing = true
         output = "\n".join(self.app.logged)
         self.assertIn("Haul config file not found", output)
 
-    def test_haul_search_uses_all_at_once_prompt_and_ship_cargo_default(self) -> None:
-        self.app._ship.system = "Praea Euq AK-A d25"
-        self.app._ship.cargo_capacity = 460
-        self.app._controls = object()
-        self.app._run_in_thread = lambda fn: fn()
-
-        result = TradeRouteSearchResult(
-            system_name="Praea Euq AK-A d25",
-            query_url="https://inara.cz/elite/market-traderoutes/?ps1=Praea+Euq+AK-A+d25",
-            searched_at="2026-06-22T11:00:00Z",
-            routes=(
-                TradeRoute(
-                    index=1,
-                    from_station="Savitskaya Orbital",
-                    from_system="TSONGORIS",
-                    to_station="Scully-Power Station",
-                    to_system="IX",
-                    route_distance="33.08 Ly",
-                    profit_per_unit="45,485 Cr",
-                    profit_per_hour="88,275,035 Cr",
-                    updated="4 hours ago",
-                ),
-            ),
-        )
-
-        with (
-            patch(
-                "edcr.control_room.routines_haul.search_trade_routes",
-                return_value=result,
-            ),
-            patch(
-                "edcr.control_room.routines_haul.save_haul_search_config"
-            ) as save_defaults,
-        ):
-            self.app._cmd_haul("search", raw_command="haul search")
-            self.assertEqual(self.app._prompt_state.haul_prompt_mode, "search")
-            self.assertEqual(self.app._haul_prompt_step, "search_edit")
-            self.assertIn(
-                "near_system='Praea Euq AK-A d25'",
-                self.app._prompt_state.command_input_value,
-            )
-            self.assertIn(
-                "cargo_capacity=460", self.app._prompt_state.command_input_value
-            )
-            self.app._handle_haul_prompt(self.app._prompt_state.command_input_value)
-
-        self.assertEqual(self.app._trade_routes.system_name, "Praea Euq AK-A d25")
-        self.assertEqual(len(self.app._trade_routes.routes), 1)
-        self.assertFalse(self.app._trade_routes.loading)
-        self.assertIsNone(self.app._trade_routes.error)
-        self.assertTrue(self.app._trade_route_picker_open)
-        self.assertEqual(self.app._selected_trade_route_index, 1)
-        self.assertEqual(self.app._saved_state.history[-1].params["mode"], "search")
-        self.assertEqual(
-            self.app._saved_state.history[-1].params["near_system"],
-            "Praea Euq AK-A d25",
-        )
-        self.assertEqual(
-            self.app._saved_state.history[-1].params["cargo_capacity"], "460"
-        )
-        save_defaults.assert_called_once()
-        self.assertIn("max_route_distance_ly", save_defaults.call_args.args[0])
-        self.assertEqual(save_defaults.call_args.kwargs["exclude"], ("cargo_capacity",))
-        self.assertIn("Loaded 1 Inara route(s)", "\n".join(self.app.logged))
-
-    def test_haul_search_accepts_any_for_max_station_distance(self) -> None:
-        self.app._ship.system = "Ix"
-        self.app._ship.cargo_capacity = 460
-        self.app._controls = object()
-        self.app._run_in_thread = lambda fn: fn()
-
-        result = TradeRouteSearchResult(
-            system_name="Ix",
-            query_url="https://inara.cz/elite/market-traderoutes/?ps1=Ix&pi9=0",
-            searched_at="2026-06-27T14:00:00Z",
-            routes=(),
-        )
-
-        with (
-            patch(
-                "edcr.control_room.routines_haul.search_trade_routes",
-                return_value=result,
-            ),
-            patch(
-                "edcr.control_room.routines_haul.save_haul_search_config"
-            ) as save_defaults,
-        ):
-            self.app._cmd_haul("search", raw_command="haul search")
-            self.app._handle_haul_prompt(
-                "near_system=Ix cargo_capacity=460 max_route_distance_ly=500 "
-                "max_price_age_hours=8 min_landing_pad=large max_station_distance_ls=any "
-                "use_surface_stations=no min_supply=5000 min_demand=5000 "
-                "include_round_trips=true order_by=best_profit_per_hour_estimate"
-            )
-
-        self.assertEqual(
-            self.app._saved_state.history[-1].params["max_station_distance_ls"],
-            "any",
-        )
-        self.assertEqual(
-            save_defaults.call_args.args[0]["max_station_distance_ls"],
-            "any",
-        )
-        self.assertIn(
-            "Max. station distance (Ls): [cyan]Any[/]", "\n".join(self.app.logged)
-        )
-
-    def test_haul_search_accepts_a_decimal_route_distance_saved_by_the_web_page(
-        self,
-    ) -> None:
-        self.app._ship.system = "Ix"
-        self.app._ship.cargo_capacity = 460
-        self.app._controls = object()
-        self.app._run_in_thread = lambda fn: fn()
-
-        result = TradeRouteSearchResult(
-            system_name="Ix",
-            query_url="https://inara.cz/elite/market-traderoutes/?ps1=Ix&pi2=17.2",
-            searched_at="2026-11-09T21:00:00Z",
-            routes=(),
-        )
-
-        with (
-            patch(
-                "edcr.control_room.routines_haul.search_trade_routes",
-                return_value=result,
-            ),
-            patch("edcr.control_room.routines_haul.save_haul_search_config"),
-        ):
-            self.app._cmd_haul("search", raw_command="haul search")
-            self.app._handle_haul_prompt(
-                "near_system=Ix cargo_capacity=460 max_route_distance_ly=17.2 "
-                "max_price_age_hours=8 min_landing_pad=large max_station_distance_ls=1000 "
-                "use_surface_stations=no min_supply=5000 min_demand=5000 "
-                "include_round_trips=true order_by=best_profit_per_hour_estimate"
-            )
-
-        self.assertEqual(
-            self.app._saved_state.history[-1].params["max_route_distance_ly"], "17.2"
-        )
-        self.assertNotIn("must be a number", "\n".join(self.app.logged))
-
     def test_haul_search_reports_missing_system_when_current_unknown(self) -> None:
         self.app._controls = object()
 
         self.app._cmd_haul("search", raw_command="haul search")
 
         self.assertIn("haul search needs a system name", "\n".join(self.app.logged))
-
-    def test_haul_search_home_uses_saved_home_system(self) -> None:
-        self.app._config = replace(
-            self.app._config,
-            control_room=replace(
-                self.app._config.control_room,
-                home_system="Achenar",
-            ),
-        )
-
-        self.app._cmd_haul("search home", raw_command="haul search home")
-
-        self.assertEqual(self.app._prompt_state.haul_prompt_mode, "search")
-        self.assertEqual(self.app._haul_prompt_step, "search_edit")
-        self.assertIn("near_system=Achenar", self.app._prompt_state.command_input_value)
-        self.assertEqual(
-            self.app._prompt_state.haul_prompt_raw_command, "haul search home"
-        )
-
-    def test_haul_search_home_requires_saved_home_system(self) -> None:
-        self.app._cmd_haul("search home", raw_command="haul search home")
-
-        self.assertIn("Home system is not set", "\n".join(self.app.logged))
-        self.assertNotEqual(self.app._prompt_state.haul_prompt_mode, "search")
 
     def test_haul_search_url_fetches_directly(self) -> None:
         self.app._controls = object()
@@ -864,7 +698,6 @@ manual_landing = true
             )
 
         self.assertEqual(self.app._trade_routes.system_name, "Praea Euq AK-A d25")
-        self.assertTrue(self.app._trade_route_picker_open)
         self.assertEqual(self.app._saved_state.history[-1].params["mode"], "search")
         self.assertEqual(
             self.app._saved_state.history[-1].params["near_system"],
@@ -876,37 +709,6 @@ manual_landing = true
         )
         self.assertEqual(
             save_defaults.call_args.args[0]["max_route_distance_ly"], "500"
-        )
-
-    def test_haul_route_loads_trade_route_into_haul_prompt(self) -> None:
-        self.app._trade_routes = TradeRoutesData(
-            system_name="Praea Euq AK-A d25",
-            routes=[
-                TradeRoute(
-                    index=2,
-                    from_station="Savitskaya Orbital",
-                    from_system="TSONGORIS",
-                    to_station="Nyberg Vision",
-                    to_system="NJOKUJINUN",
-                    source_buy_commodity="Beryllium",
-                    target_buy_commodity="Bauxite",
-                )
-            ],
-        )
-
-        self.app._cmd_haul("route 2", raw_command="haul route 2")
-
-        self.assertEqual(self.app._haul_prompt_step, "station_1_buying")
-        self.assertEqual(self.app._prompt_state.command_input_value, "Beryllium")
-        self.assertEqual(
-            self.app._prompt_state.haul_prompt_defaults["station_2_buying"], "Bauxite"
-        )
-        self.assertEqual(
-            self.app._prompt_state.haul_prompt_defaults["station_1"],
-            "Savitskaya Orbital",
-        )
-        self.assertEqual(
-            self.app._prompt_state.haul_prompt_defaults["station_2"], "Nyberg Vision"
         )
 
     def test_haul_start_dispatches_selected_trade_route(self) -> None:
@@ -1231,14 +1033,6 @@ manual_landing = true
 
         self.assertIn("Usage: multi_leg_haul", "\n".join(self.app.logged))
 
-    def test_haul_confirm_no_cancels_launch(self) -> None:
-        self.app._haul_confirm_buy_station = "Mystery Base"
-
-        self.app._handle_haul_confirm_prompt("no")
-
-        self.assertEqual(self.app._haul_confirm_buy_station, "")
-        self.assertIn("Haul launch cancelled", "\n".join(self.app.logged))
-
     def test_record_history_entry_trims_to_configured_limit(self) -> None:
         self.app._config = self.app._config.__class__(
             paths=self.app._config.paths,
@@ -1268,109 +1062,6 @@ manual_landing = true
         self.assertEqual(
             [entry.raw for entry in self.app._saved_state.history], ["jump", "undock"]
         )
-        self.assertEqual(self.app._history, ["jump", "undock"])
-
-    def test_saved_haul_defaults_use_explicit_default_haul(self) -> None:
-        self.app._saved_state.default_haul = {
-            "station_1_buying": "Aluminium",
-            "station_2": "Hutton Orbital",
-            "galaxy_map_settle": "5.0",
-        }
-        self.app._ship.station = "Jameson Memorial"
-        self.app._ship.system = "Shinrarta Dezhra"
-
-        defaults = self.app._saved_haul_defaults()
-
-        self.assertEqual(defaults["station_1_buying"], "Aluminium")
-        self.assertEqual(defaults["station_2"], "Hutton Orbital")
-        self.assertEqual(defaults["station_1"], "Jameson Memorial")
-        self.assertEqual(defaults["station_1_system"], "Shinrarta Dezhra")
-        self.assertEqual(defaults["galaxy_map_settle"], "5.0")
-
-    def test_saved_haul_defaults_seed_can_clear_saved_text(self) -> None:
-        self.app._saved_state.default_haul = {
-            "station_1_buying": "Aluminium",
-            "station_2_buying": "Bertrandite",
-        }
-
-        defaults = self.app._saved_haul_defaults({"station_2_buying": ""})
-
-        self.assertEqual(defaults["station_1_buying"], "Aluminium")
-        self.assertEqual(defaults["station_2_buying"], "")
-
-    def test_start_haul_prompt_prefills_existing_answers_into_input(self) -> None:
-        self.app._saved_state.default_haul = {
-            "station_1_buying": "Aluminium",
-            "station_1": "Pawelczyk Dock",
-        }
-
-        self.app._start_haul_prompt(
-            commodity="",
-            prompt_for_commodity=True,
-            raw_command="haul",
-        )
-
-        self.assertEqual(self.app._haul_prompt_step, "station_1_buying")
-        self.assertEqual(self.app._prompt_state.command_input_value, "Aluminium")
-
-    def test_haul_prompt_blank_input_clears_prefilled_station_2_buying(self) -> None:
-
-        self.app._start_haul_prompt(
-            commodity="",
-            prompt_for_commodity=True,
-            seed={
-                "station_1_buying": "Aluminium",
-                "station_1": "Pawelczyk Dock",
-                "station_1_system": "Sol",
-                "station_1_manual_landing": "false",
-                "station_2_buying": "Bertrandite",
-                "station_2": "Trevithick Dock",
-                "station_2_system": "Achenar",
-            },
-            raw_command="haul",
-        )
-
-        self.assertEqual(self.app._prompt_state.command_input_value, "Aluminium")
-        self.app._handle_haul_prompt("Aluminium")
-        self.assertEqual(self.app._prompt_state.command_input_value, "Pawelczyk Dock")
-        self.app._handle_haul_prompt("Pawelczyk Dock")
-        self.assertEqual(self.app._prompt_state.command_input_value, "Sol")
-        self.app._handle_haul_prompt("Sol")
-        self.assertEqual(self.app._haul_prompt_step, "station_1_manual_landing")
-        self.app._handle_haul_prompt("no")
-        self.assertEqual(self.app._prompt_state.command_input_value, "Bertrandite")
-
-        self.app._handle_haul_prompt("")
-
-        self.assertEqual(self.app._haul_params["station_2_buying"], "")
-        self.assertEqual(self.app._haul_prompt_step, "station_2")
-        self.assertEqual(self.app._prompt_state.command_input_value, "Trevithick Dock")
-
-    def test_filtered_resume_entries_uses_prefix_match(self) -> None:
-        self.app._saved_state.history = [
-            CommandHistoryEntry(raw="dock", command="dock", timestamp="1"),
-            CommandHistoryEntry(raw="dest Sol", command="dest", timestamp="2"),
-            CommandHistoryEntry(raw="dest Colonia", command="dest", timestamp="3"),
-            CommandHistoryEntry(raw="sell Aluminium", command="sell", timestamp="4"),
-        ]
-
-        self.app._resume_filter = "dest "
-        labels = [item.label for item in self.app._filtered_resume_entries()]
-
-        self.assertEqual(len(labels), 2)
-        self.assertIn("dest Colonia", labels[0])
-        self.assertIn("dest Sol", labels[1])
-
-    def test_filtered_resume_entries_empty_filter_returns_full_history(self) -> None:
-        self.app._saved_state.history = [
-            CommandHistoryEntry(raw="dock", command="dock", timestamp="1"),
-            CommandHistoryEntry(raw="jump", command="jump", timestamp="2"),
-        ]
-
-        self.app._resume_filter = ""
-        raws = [item.entry.raw for item in self.app._filtered_resume_entries()]
-
-        self.assertEqual(raws, ["jump", "dock"])
 
     def test_log_lines_use_fold_wrap(self) -> None:
         line = _build_log_text("A" * 200, timestamp="2026-06-30T16:44:02Z")

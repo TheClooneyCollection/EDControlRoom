@@ -75,5 +75,5 @@ On a hub ([hub.md](hub.md)), add `?node=<node_id>` (from `GET /api/nodes`) to ru
 
 ## Limits
 
-- Commands that open a prompt or only show local info (`haul`, `dest`, `home`, `market`, `help`, `history`, `replay`, `commands`) are not run by the server; the activity log reports them as unknown. Use the web pages for those.
+- Former prompt commands (`haul`, `dest`, `set_dest`, `home`) and the terminal-only `market` command direct you to the web pages. `home set <system>` saves your home system through the server. `help` and `commands` write to the activity log; replay/history browsing commands have been removed.
 - `200` means accepted, not finished. Poll `GET /hydrate` (`routine.routine_active`) or watch `/controls` to see when a routine ends.

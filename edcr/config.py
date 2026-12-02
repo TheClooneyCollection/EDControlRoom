@@ -238,7 +238,6 @@ class ControlRoomConfig:
     activity_log_max_lines: int
     command_delay_seconds: float
     status_refresh_seconds: float = 2.0
-    check_for_updates: bool = True
     home_system: str = ""
     clear_session_on_launch: bool = False
     route_compare_navroute_wait_seconds: float = 6.0
@@ -1580,11 +1579,6 @@ def load_config(path: Path | str = DEFAULT_CONFIG_PATH) -> AppConfig:
                 control_room,
                 "status_refresh_seconds",
                 _float(default_control_room, "status_refresh_seconds", 0.0),
-            ),
-            check_for_updates=_boolean(
-                control_room,
-                "check_for_updates",
-                _boolean(default_control_room, "check_for_updates", True),
             ),
             home_system=_string(
                 control_room,

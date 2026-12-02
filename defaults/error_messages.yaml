@@ -10,16 +10,16 @@ error_messages:
       suggestion: "Retry. If it keeps failing, run `set_input wine_helper` to reconnect, restart Control Room to restart the helper, or switch with `set_input foreground` and keep Elite in front. See docs/user/background-input.md, Troubleshooting."
     station_mismatch:
       message: "Station mismatch: market data indicates {market_station}, but we are docked at {docked_station}."
-      suggestion: "Open replay history with Ctrl-R, press e to edit the station name, then rerun. If this is a different route, start a new haul with the correct station parameters."
+      suggestion: "Review the station name and route on the web haul page, then start the corrected route."
     route_mismatch:
       message: "Destination mismatch: expected a route to {expected}, but Elite plotted {actual}."
-      suggestion: "Use Ctrl-R then e to edit the destination or haul parameters, or start a new haul with the correct route."
+      suggestion: "Review the destination and haul parameters on the web page, then start the corrected route."
     market_target_not_found:
       message: "Commodity mismatch: {target} was not found in this station's market list."
-      suggestion: "Check the commodity name and station, then use Ctrl-R and e to edit the saved command or start a new haul with the correct parameters."
+      suggestion: "Check the commodity name and station on the web haul page, then start the corrected route."
     market_target_data_mismatch:
       message: "Commodity mismatch: {target} appeared in the station list, but the market data for that commodity did not line up."
-      suggestion: "Refresh the station market, then retry. If the route parameters are wrong, use Ctrl-R and e to edit them."
+      suggestion: "Refresh the station market, then retry. Correct any wrong route parameters on the web haul page."
     journal_docked_state_missing:
       message: "Couldn't confirm the current docked station from the journal yet."
       suggestion: "Wait until Elite finishes writing the docked state, then retry."
@@ -31,7 +31,7 @@ error_messages:
       suggestion: "Dock first, then rerun the sell step."
     sell_return_station_check:
       message: "Sell completed, but we could not confirm the ship returned to a docked station state afterward."
-      suggestion: "Check whether the station menu is fully open again, then retry or resume from replay history."
+      suggestion: "Check whether the station menu is fully open again, then restart the route from the web haul page."
     amount_minimum:
       message: "Amount must be at least 1."
     trade_event_timeout:

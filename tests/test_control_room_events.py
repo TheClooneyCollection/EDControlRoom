@@ -169,8 +169,8 @@ class ControlRoomFailureMessageTests(unittest.TestCase):
         self.assertIn("market data indicates", message)
         self.assertIn("we are docked at", message)
         self.assertIsNotNone(suggestion)
-        self.assertIn("Ctrl-R", suggestion or "")
-        self.assertIn("press e to edit", suggestion or "")
+        self.assertIn("web", suggestion or "")
+        self.assertIn("start the corrected route", suggestion or "")
 
     def test_wine_helper_focus_failure_names_input_and_recovery_commands(self) -> None:
         message, suggestion = describe_routine_exception(
@@ -189,7 +189,7 @@ class ControlRoomFailureMessageTests(unittest.TestCase):
         self.assertEqual(message, "Routine hit an unexpected error: boom.")
         self.assertIn("ACTIVITY", suggestion or "")
 
-    def test_route_mismatch_includes_replay_guidance(self) -> None:
+    def test_route_mismatch_includes_web_route_guidance(self) -> None:
         result = RoutineResult(
             action="GalaxyMapOpen",
             dispatch=ActionDispatchResult(
@@ -205,7 +205,7 @@ class ControlRoomFailureMessageTests(unittest.TestCase):
         self.assertIn("Sol", message)
         self.assertIn("Achenar", message)
         self.assertIsNotNone(suggestion)
-        self.assertIn("Ctrl-R", suggestion or "")
+        self.assertIn("web", suggestion or "")
 
     def test_market_target_mismatch_uses_operator_language(self) -> None:
         result = RoutineResult(
@@ -283,7 +283,9 @@ class ControlRoomFailureMessageTests(unittest.TestCase):
 
         joined = "\n".join(app.logged)
         self.assertIn("Failed: MarketBuy -- Station mismatch", joined)
-        self.assertIn("Try: Open replay history with Ctrl-R, press e to edit", joined)
+        self.assertIn(
+            "Try: Review the station name and route on the web haul page", joined
+        )
 
     def test_controls_unavailable_uses_configured_message(self) -> None:
         self.app._controls = None

@@ -13,7 +13,6 @@ from edcr.config import (
 )
 from edcr.runtime import ResolvedPath, RuntimeContext
 from edcr.timing import TimingChannelConfig, TimingConfig, TimingSampler
-from edcr.version import GitHubRelease
 
 
 def make_timing_config() -> TimingConfig:
@@ -132,16 +131,11 @@ class FakeVersionSource:
         self,
         *,
         current_version: str = "9.9.9",
-        latest_release: GitHubRelease | None = None,
     ) -> None:
         self.current_version = current_version
-        self.latest_release = latest_release
 
     def get_current_version(self) -> str:
         return self.current_version
 
     def get_current_commit(self) -> str:
         return "abc1234"
-
-    def fetch_latest_github_release(self) -> GitHubRelease | None:
-        return self.latest_release

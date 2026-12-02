@@ -96,4 +96,4 @@
 
 [error_messages.templates.station_mismatch]
 # message = "Station mismatch: market data indicates {market_station}, but we are docked at {docked_station}."
-# suggestion = "Open replay history with Ctrl-R, press e to edit the station name, then rerun."
+# suggestion = "Review the station name on the web haul page, then start the corrected route."

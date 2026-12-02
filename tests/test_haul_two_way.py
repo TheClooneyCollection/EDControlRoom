@@ -3485,7 +3485,9 @@ class TwoWayHaulLoopTests(unittest.TestCase):
         self.assertIn(f"system='{_SYSTEM_1}'", progress[-1])
         self.assertNotIn(f"system='{_SYSTEM_2}'", progress[-1])
 
-    def test_undock_aborts_haul_on_no_track_timeout_and_logs_replay_hint(self) -> None:
+    def test_undock_aborts_haul_on_no_track_timeout_and_logs_web_restart_hint(
+        self,
+    ) -> None:
         controls = FakeShipControls()
         watcher = FakeWatcher(
             [
@@ -3549,7 +3551,12 @@ class TwoWayHaulLoopTests(unittest.TestCase):
             )
 
         self.assertEqual(result.dispatch.status, "error")
-        self.assertTrue(any("replay / ctrl-r" in message for message in messages))
+        self.assertTrue(
+            any(
+                "restart the route from the web haul page" in message
+                for message in messages
+            )
+        )
         self.assertIn((AnnouncementId.HAUL_ABORTED, {}), announcements)
         actions = [call["action"] for call in controls.calls]
         self.assertIn("GalaxyMapOpen", actions)

@@ -163,10 +163,6 @@ class ControlRoomExecution(Protocol):
         raw_command: str | None = None,
     ) -> None: ...
 
-    def handle_haul_prompt(self, value: str) -> None: ...
-
-    def handle_haul_confirm_prompt(self, value: str) -> None: ...
-
     def cancel_active_routine(
         self, *, stop_mode: RoutineStopMode = "toggle"
     ) -> None: ...
@@ -429,12 +425,6 @@ class LocalControlRoomExecution:
         raw_command: str | None = None,
     ) -> None:
         self._app._facade.load_trade_route(route, raw_command=raw_command)
-
-    def handle_haul_prompt(self, value: str) -> None:
-        self._app._facade.handle_haul_prompt(value)
-
-    def handle_haul_confirm_prompt(self, value: str) -> None:
-        self._app._facade.handle_haul_confirm_prompt(value)
 
     def cancel_active_routine(self, *, stop_mode: RoutineStopMode = "toggle") -> None:
         if stop_mode == "toggle":

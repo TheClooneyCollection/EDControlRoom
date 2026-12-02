@@ -27,9 +27,6 @@ class PersistenceHost(Protocol):
     _saved_state: ControlRoomState
     _state_path: Path
     _write_state_file: Callable[[Path, str], None]
-    _history: list[str]
-    _history_pos: int
-    _history_draft: str
     _time_fn: Callable[[], float]
 
     def _log(self, msg: str) -> None: ...
@@ -44,8 +41,6 @@ def load_saved_state(app: PersistenceHost) -> None:
             f"[yellow]Failed to load control-room state "
             f"from {escape(str(app._state_path))}: {escape(str(exc))}[/]"
         )
-    app._history = [entry.raw for entry in app._saved_state.history if entry.raw]
-    app._history_pos = len(app._history)
     app._instant_mode = app._saved_state.instant_mode
     app._haul_history_cache.invalidate()
     _restore_persisted_session(app)
@@ -101,9 +96,6 @@ def record_history_entry(app: PersistenceHost, entry: CommandHistoryEntry) -> No
     if len(app._saved_state.history) > limit:
         app._saved_state.history = app._saved_state.history[-limit:]
 
-    app._history = [item.raw for item in app._saved_state.history if item.raw]
-    app._history_pos = len(app._history)
-    app._history_draft = ""
     save_saved_state(app)
 
 

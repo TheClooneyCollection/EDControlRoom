@@ -7,7 +7,6 @@ from pathlib import Path
 
 from edcr.control_room.backend import ControlRoomBackend, LocalControlRoomBackend
 from edcr.control_room.core import ControlRoomCore
-from edcr.control_room.models import ReplaySelection
 from edcr.control_room.protocol import (
     ActivityLogEntry,
     build_activity_log_entry,
@@ -17,7 +16,6 @@ from edcr.control_room.protocol.events import (
     AnnouncementEvent,
 )
 from edcr.control_room.protocol.sink import ControlRoomEventSink
-from edcr.control_room_state import CommandHistoryEntry
 from edcr.inara.trade_routes import TradeRoute
 from edcr.runtime import RuntimeContext
 from edcr.tts import AnnouncementId
@@ -106,12 +104,6 @@ class _BackendStub(ControlRoomBackend):
     ) -> None:
         return None
 
-    def handle_haul_prompt(self, value: str) -> None:
-        return None
-
-    def handle_haul_confirm_prompt(self, value: str) -> None:
-        return None
-
     def load_trade_route(
         self, route: TradeRoute, *, raw_command: str | None = None
     ) -> None:
@@ -193,12 +185,6 @@ class _ExecutionRecorder:
     def load_trade_route(
         self, route: TradeRoute, *, raw_command: str | None = None
     ) -> None:
-        return None
-
-    def handle_haul_prompt(self, value: str) -> None:
-        return None
-
-    def handle_haul_confirm_prompt(self, value: str) -> None:
         return None
 
     def cancel_active_routine(self, *, stop_mode="toggle") -> None:
@@ -308,27 +294,6 @@ class ControlRoomProtocolSnapshotTests(unittest.TestCase):
         app._dispatch_command("commands", skip_delay=True)
 
         self.assertEqual(execution.dispatched_commands, [("commands", True)])
-
-    def test_resume_execute_selected_dispatches_through_execution(self) -> None:
-        backend = _IntentRecorderBackend()
-        execution = _ExecutionRecorder()
-        app = _ProtocolHarnessApp(
-            _make_context(Path(self.tmpdir.name)),
-            backend=backend,
-        )
-        app._dependencies = replace(app._dependencies, execution=execution)
-        app._resume_entries = [
-            ReplaySelection(
-                entry=CommandHistoryEntry(raw="jump", command="jump", timestamp="1"),
-                label="jump",
-                detail="jump",
-            )
-        ]
-
-        app._resume_execute_selected()
-
-        self.assertFalse(app._resume_open)
-        self.assertEqual(execution.dispatched_commands, [("jump", None)])
 
 
 if __name__ == "__main__":

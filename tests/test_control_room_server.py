@@ -292,7 +292,7 @@ class ControlRoomServerTests(unittest.TestCase):
 
         self.assertIsNone(host._market_filter)
         self.assertIn(
-            "Unknown command: market filter gold",
+            "Use the web page for market.",
             "\n".join(entry.message_text for entry in host._protocol_activity_log),
         )
         self.assertEqual(host._saved_state.history[-1].command, "market")
@@ -311,9 +311,67 @@ class ControlRoomServerTests(unittest.TestCase):
 
         self.assertIsNone(host._market_filter)
         self.assertIn(
-            "Unknown command: market filter gold",
+            "Use the web page for market.",
             "\n".join(entry.message_text for entry in host._protocol_activity_log),
         )
+
+    def test_headless_host_bare_home_without_saved_system_reports_error(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            context = _make_context(Path(temp_dir))
+            context = replace(
+                context,
+                config=replace(
+                    context.config,
+                    control_room=replace(context.config.control_room, home_system=""),
+                ),
+            )
+            host = HeadlessControlRoomHost(
+                context,
+                speech_backend=NullSpeechBackend(),
+                version_source=_FakeVersionSource(),
+                record_station_facts=_drop_facts,
+                write_state_file=write_text_plain,
+            )
+            self.addCleanup(host.close)
+
+            self.assertTrue(host.submit_input("home"))
+
+            output = "\n".join(
+                entry.message_text for entry in host._protocol_activity_log
+            )
+            self.assertIn("Home system is not set", output)
+            self.assertNotIn("Unknown command", output)
+
+    def test_headless_host_home_set_via_submit_input_persists_system(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            host = HeadlessControlRoomHost(
+                _make_context(Path(temp_dir)),
+                speech_backend=NullSpeechBackend(),
+                version_source=_FakeVersionSource(),
+                record_station_facts=_drop_facts,
+                write_state_file=write_text_plain,
+            )
+            self.addCleanup(host.close)
+
+            self.assertTrue(host.submit_input("home set Alpha Centauri"))
+
+            from edcr.config import load_config
+
+            self.assertEqual(
+                load_config(host._config_path).control_room.home_system,
+                "Alpha Centauri",
+            )
+            data = host.dependencies.data_source.current()
+            self.assertEqual(
+                data.command_history.history_entries[-1].params,
+                {"mode": "set", "system": "Alpha Centauri"},
+            )
+            output = "\n".join(
+                entry.message_text for entry in host._protocol_activity_log
+            )
+            self.assertIn("Home system saved:", output)
+            self.assertIn("Alpha Centauri", output)
+            self.assertNotIn("Unknown command", output)
 
     def test_headless_host_accepts_stats_via_submit_input(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -442,27 +500,6 @@ class ControlRoomServerTests(unittest.TestCase):
 
         self.assertEqual(sink.data_refresh_count, 1)
         self.assertEqual(host._saved_state.history[-1].raw, "market filter gold")
-
-    def test_headless_host_remote_ctrl_c_cancels_prompt_flow_and_publishes_data_refresh(
-        self,
-    ) -> None:
-        with tempfile.TemporaryDirectory() as temp_dir:
-            host = HeadlessControlRoomHost(
-                _make_context(Path(temp_dir)),
-                speech_backend=NullSpeechBackend(),
-                version_source=_FakeVersionSource(),
-                record_station_facts=_drop_facts,
-                write_state_file=write_text_plain,
-            )
-            sink = _EventSinkRecorder()
-            host._protocol_event_sink = sink
-            host._start_dest_prompt("Achenar")
-
-            host.cancel_active_routine()
-
-        self.assertEqual(host._dest_prompt_destination, "")
-        self.assertIsNone(host._dest_prompt_settle_default)
-        self.assertEqual(sink.data_refresh_count, 1)
 
     def test_http_endpoints_and_websocket_observer_stream(self) -> None:
         broker = InMemoryObserverSessionBroker()
@@ -2718,7 +2755,7 @@ class ControlRoomServerTests(unittest.TestCase):
                         "active_operator",
                     )
 
-    def test_websocket_session_client_local_command_is_treated_as_unknown(self) -> None:
+    def test_websocket_session_prompt_command_points_to_web_page(self) -> None:
         def _receive_until_message_type(
             websocket, expected_type: str
         ) -> dict[str, object]:
@@ -2769,7 +2806,7 @@ class ControlRoomServerTests(unittest.TestCase):
                     )
                     self.assertIsNone(host._market_filter)
                     self.assertIn(
-                        "Unknown command: market filter gold",
+                        "Use the web page for market.",
                         "\n".join(
                             entry.message_text for entry in host._protocol_activity_log
                         ),

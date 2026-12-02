@@ -31,19 +31,10 @@ from edcr.control_room import (
     haul_tracking as _haul_tracking,
 )
 from edcr.control_room import (
-    history as _history,
-)
-from edcr.control_room import (
     persistence as _persistence,
 )
 from edcr.control_room import (
-    prompts as _prompts,
-)
-from edcr.control_room import (
     rendering as _rendering,
-)
-from edcr.control_room import (
-    replay as _replay,
 )
 from edcr.control_room import (
     workers as _workers,
@@ -55,11 +46,8 @@ from edcr.control_room.dependencies import (
 )
 from edcr.control_room.models import (
     HaulStats,
-    HistoryState,
     MarketData,
     PromptState,
-    ReplayBrowserState,
-    ReplaySelection,
     RuntimeUIState,
     ShipState,
     TradeRoutePickerState,
@@ -82,7 +70,6 @@ from edcr.control_room.routine_runner import (
 from edcr.control_room.routine_stop import RoutineStopMode
 from edcr.control_room.watcher import run_watcher_loop
 from edcr.control_room_state import (
-    CommandHistoryEntry,
     ControlRoomState,
 )
 from edcr.eddn.messages import EddnUpdate, journal_event_updates
@@ -116,7 +103,6 @@ _STARTUP_BINDING_WARNING_IGNORED_ACTIONS = frozenset(
     }
 )
 
-_DEFAULT_COMMAND_PLACEHOLDER = "commands | help dock | replay | dock | undock | boost | escape | jump | buy <item> [N] | sell [item] | haul [commodity] | haul start | haul load | haul search [system] | haul search url <url> | haul route <n> | travel <system> [/ <station>] | pause | resume | multi_leg_haul <route> | dest <system> | home | set_input | set_pid | set_hwnd | market ... | instant | stats [window] | new_session | stop | say <text> | voice | reload_config | reload_keymap | q"
 _JOURNAL_ARTIFACT_LOG_PATH = Path("artifacts/control-room.log")
 _DEBUG_ARTIFACT_LOG_PATH = Path("artifacts/control-room-debug.log")
 _JOURNAL_ARTIFACT_LOG_BUFFER_SIZE = 8192
@@ -153,8 +139,6 @@ class VersionSource(Protocol):
 
     def get_current_commit(self) -> str: ...
 
-    def fetch_latest_github_release(self) -> _version.GitHubRelease | None: ...
-
 
 class DefaultVersionSource:
     def get_current_version(self) -> str:
@@ -162,9 +146,6 @@ class DefaultVersionSource:
 
     def get_current_commit(self) -> str:
         return _version.get_startup_commit()
-
-    def fetch_latest_github_release(self) -> _version.GitHubRelease | None:
-        return _version.fetch_latest_github_release()
 
 
 # ── App ────────────────────────────────────────────────────────────────────────
@@ -189,7 +170,6 @@ class ControlRoomCore:
         self._config: AppConfig = ctx.config
         self._config_path: Path = ctx.config_path
         self._config_loaded_from_example_fallback = ctx.used_example_config_fallback
-        self._default_command_placeholder = _DEFAULT_COMMAND_PLACEHOLDER
         self._journal_dir: Path | None = ctx.journal.effective_path
         self._market_path: Path | None = (
             self._journal_dir / "Market.json" if self._journal_dir is not None else None
@@ -204,7 +184,6 @@ class ControlRoomCore:
         self._controls: ShipControls | None = None
         self._runtime_state = RuntimeUIState()
         self._prompt_state = PromptState()
-        self._history_state = HistoryState()
         self._state_path: Path = self._config.control_room.state_file
         # Atomic in production; tests pass a plain write so each save skips the fsync and rename.
         self._write_state_file = write_state_file
@@ -221,7 +200,6 @@ class ControlRoomCore:
         self._protocol_announcements: list[AnnouncementEvent] = []
         self._protocol_external_event_sink: ControlRoomEventSink | None = None
         self._saved_state = ControlRoomState()
-        self._replay_state = ReplayBrowserState()
         self._trade_route_picker_state = TradeRoutePickerState()
         self._watcher_stop = Event()
         self._watcher_thread: Thread | None = None
@@ -236,10 +214,7 @@ class ControlRoomCore:
         self._version_source = version_source or DefaultVersionSource()
         self._current_version = self._version_source.get_current_version()
         self._current_commit = self._version_source.get_current_commit()
-        self._facade = _facade.ControlRoomFacade(
-            self,
-            default_placeholder=_DEFAULT_COMMAND_PLACEHOLDER,
-        )
+        self._facade = _facade.ControlRoomFacade(self)
         self._dependencies = dependencies or build_local_control_room_dependencies(self)
         self._backend: ControlRoomBackend = backend or LocalControlRoomBackend(self)
 
@@ -274,164 +249,12 @@ class ControlRoomCore:
         self._prompt_state.haul_params = value
 
     @property
-    def _haul_prompt_defaults(self) -> dict[str, str]:
-        return self._prompt_state.haul_prompt_defaults
-
-    @_haul_prompt_defaults.setter
-    def _haul_prompt_defaults(self, value: dict[str, str]) -> None:
-        self._prompt_state.haul_prompt_defaults = value
-
-    @property
-    def _haul_prompt_step(self) -> str:
-        return self._prompt_state.haul_prompt_step
-
-    @_haul_prompt_step.setter
-    def _haul_prompt_step(self, value: str) -> None:
-        self._prompt_state.haul_prompt_step = value
-
-    @property
-    def _haul_confirm_buy_station(self) -> str:
-        return self._prompt_state.haul_confirm_buy_station
-
-    @_haul_confirm_buy_station.setter
-    def _haul_confirm_buy_station(self, value: str) -> None:
-        self._prompt_state.haul_confirm_buy_station = value
-
-    @property
-    def _haul_prompt_raw_command(self) -> str:
-        return self._prompt_state.haul_prompt_raw_command
-
-    @_haul_prompt_raw_command.setter
-    def _haul_prompt_raw_command(self, value: str) -> None:
-        self._prompt_state.haul_prompt_raw_command = value
-
-    @property
-    def _haul_prompt_skip_delay(self) -> bool:
-        return self._prompt_state.haul_prompt_skip_delay
-
-    @_haul_prompt_skip_delay.setter
-    def _haul_prompt_skip_delay(self, value: bool) -> None:
-        self._prompt_state.haul_prompt_skip_delay = value
-
-    @property
-    def _dest_prompt_destination(self) -> str:
-        return self._prompt_state.dest_prompt_destination
-
-    @_dest_prompt_destination.setter
-    def _dest_prompt_destination(self, value: str) -> None:
-        self._prompt_state.dest_prompt_destination = value
-
-    @property
-    def _dest_prompt_settle_default(self) -> float | None:
-        return self._prompt_state.dest_prompt_settle_default
-
-    @_dest_prompt_settle_default.setter
-    def _dest_prompt_settle_default(self, value: float | None) -> None:
-        self._prompt_state.dest_prompt_settle_default = value
-
-    @property
-    def _dest_prompt_raw_command(self) -> str:
-        return self._prompt_state.dest_prompt_raw_command
-
-    @_dest_prompt_raw_command.setter
-    def _dest_prompt_raw_command(self, value: str) -> None:
-        self._prompt_state.dest_prompt_raw_command = value
-
-    @property
-    def _dest_prompt_skip_delay(self) -> bool:
-        return self._prompt_state.dest_prompt_skip_delay
-
-    @_dest_prompt_skip_delay.setter
-    def _dest_prompt_skip_delay(self, value: bool) -> None:
-        self._prompt_state.dest_prompt_skip_delay = value
-
-    @property
-    def _history(self) -> list[str]:
-        return self._history_state.entries
-
-    @_history.setter
-    def _history(self, value: list[str]) -> None:
-        self._history_state.entries = value
-
-    @property
-    def _history_pos(self) -> int:
-        return self._history_state.pos
-
-    @_history_pos.setter
-    def _history_pos(self, value: int) -> None:
-        self._history_state.pos = value
-
-    @property
-    def _history_draft(self) -> str:
-        return self._history_state.draft
-
-    @_history_draft.setter
-    def _history_draft(self, value: str) -> None:
-        self._history_state.draft = value
-
-    @property
-    def _resume_entries(self) -> list[ReplaySelection]:
-        return self._replay_state.entries
-
-    @_resume_entries.setter
-    def _resume_entries(self, value: list[ReplaySelection]) -> None:
-        self._replay_state.entries = value
-
-    @property
-    def _resume_open(self) -> bool:
-        return self._replay_state.open
-
-    @_resume_open.setter
-    def _resume_open(self, value: bool) -> None:
-        self._replay_state.open = value
-
-    @property
-    def _resume_filter(self) -> str:
-        return self._replay_state.filter_text
-
-    @_resume_filter.setter
-    def _resume_filter(self, value: str) -> None:
-        self._replay_state.filter_text = value
-
-    @property
-    def _selected_resume_history_entry(self) -> CommandHistoryEntry | None:
-        return self._replay_state.selected_history_entry
-
-    @_selected_resume_history_entry.setter
-    def _selected_resume_history_entry(self, value: CommandHistoryEntry | None) -> None:
-        self._replay_state.selected_history_entry = value
-
-    @property
-    def _trade_route_picker_open(self) -> bool:
-        return self._trade_route_picker_state.open
-
-    @_trade_route_picker_open.setter
-    def _trade_route_picker_open(self, value: bool) -> None:
-        self._trade_route_picker_state.open = value
-
-    @property
     def _selected_trade_route_index(self) -> int | None:
         return self._trade_route_picker_state.selected_route_index
 
     @_selected_trade_route_index.setter
     def _selected_trade_route_index(self, value: int | None) -> None:
         self._trade_route_picker_state.selected_route_index = value
-
-    @property
-    def _presented_trade_route_query_url(self) -> str:
-        return self._trade_route_picker_state.presented_query_url
-
-    @_presented_trade_route_query_url.setter
-    def _presented_trade_route_query_url(self, value: str) -> None:
-        self._trade_route_picker_state.presented_query_url = value
-
-    @property
-    def _presented_trade_route_searched_at(self) -> str:
-        return self._trade_route_picker_state.presented_searched_at
-
-    @_presented_trade_route_searched_at.setter
-    def _presented_trade_route_searched_at(self, value: str) -> None:
-        self._trade_route_picker_state.presented_searched_at = value
 
     @property
     def _routine_active(self) -> bool:
@@ -698,26 +521,6 @@ class ControlRoomCore:
     def _announce_startup_greeting(self) -> None:
         self._announce_tts(AnnouncementId.STARTUP_GREETING)
 
-    def _log_current_version(self, *, is_latest: bool | None) -> None:
-        current = _version.display_version(self._current_version)
-        if is_latest is True:
-            self._log(
-                f"[dim]Currently running latest version "
-                f"(*{escape(current)}*) of {_version.PROJECT_DISPLAY_NAME}[/]"
-            )
-            return
-        self._log(
-            f"[dim]Currently running version *{escape(current)}* of {_version.PROJECT_DISPLAY_NAME}[/]"
-        )
-
-    def _log_update_available(self, release: _version.GitHubRelease) -> None:
-        self._log(
-            f"[yellow]A newer {_version.PROJECT_DISPLAY_NAME} release is available: "
-            f"{escape(release.display_name)}[/]"
-        )
-        self._log_current_version(is_latest=False)
-        self._log(f"[dim]{escape(release.html_url)}[/]")
-
     def _bootstrap_ship_state(self) -> None:
         _bootstrap.bootstrap_ship_state(self)
         self._tts.set_commander_name(self._ship.commander)
@@ -907,78 +710,6 @@ class ControlRoomCore:
             return
         sink.publish_data_refresh()
 
-    def _default_haul_matches(self, entry: CommandHistoryEntry) -> bool:
-        return _replay.default_haul_matches(self, entry)
-
-    def _resume_label(self, entry: CommandHistoryEntry) -> str:
-        return _history.resume_label(entry, self._saved_state.default_haul)
-
-    def _filtered_resume_entries(self) -> list[ReplaySelection]:
-        return _replay.filtered_resume_entries(self)
-
-    def _selected_resume_entry(self) -> CommandHistoryEntry | None:
-        return _replay.selected_resume_entry(self)
-
-    def _show_resume_picker(self) -> None:
-        _replay.show_resume_picker(self)
-
-    def _refresh_resume_picker(self) -> None:
-        _replay.refresh_resume_picker(self)
-
-    def _close_resume_picker(self) -> None:
-        _replay.close_resume_picker(self)
-
-    def _resume_execute_selected(self) -> None:
-        entry = self._selected_resume_entry()
-        if entry is None:
-            return
-        self._close_resume_picker()
-        _replay.replay_history_entry(self, entry, edit=False)
-
-    def _resume_execute_selected_immediate(self) -> None:
-        entry = self._selected_resume_entry()
-        if entry is None:
-            return
-        self._close_resume_picker()
-        _replay.replay_history_entry(self, entry, edit=False, skip_delay=True)
-
-    def _resume_edit_selected(self) -> None:
-        entry = self._selected_resume_entry()
-        if entry is None:
-            return
-        self._close_resume_picker()
-        _replay.replay_history_entry(self, entry, edit=True)
-
-    def _resume_toggle_default_selected(self) -> None:
-        entry = self._selected_resume_entry()
-        if entry is None:
-            return
-        if entry.command != "haul" or _history.is_haul_search_entry(entry):
-            self._log(
-                "[dim]Only two-station haul loop entries can be saved as the default.[/]"
-            )
-            return
-        if _replay.default_haul_matches(self, entry):
-            self._saved_state.default_haul = {}
-            self._log("[dim]Cleared saved default haul.[/]")
-        else:
-            self._saved_state.default_haul = {
-                str(key): str(value) for key, value in entry.params.items()
-            }
-            cargo = self._saved_state.default_haul.get("station_1_buying", "haul")
-            self._log(f"[dim]Saved default haul from history: {escape(cargo)}[/]")
-        self._save_saved_state()
-        self._refresh_resume_picker()
-
-    def _replay_history_entry(
-        self,
-        entry: CommandHistoryEntry,
-        *,
-        edit: bool,
-        skip_delay: bool = False,
-    ) -> None:
-        _replay.replay_history_entry(self, entry, edit=edit, skip_delay=skip_delay)
-
     # ── Market JSON ────────────────────────────────────────────────────────────
 
     # ── Journal event processing ───────────────────────────────────────────────
@@ -1062,23 +793,12 @@ class ControlRoomCore:
 
     # ── Quit ───────────────────────────────────────────────────────────────────
 
-    def _cancel_prompt_flow(self, source: str) -> bool:
-        return _prompts.cancel_prompt_flow(
-            self,
-            default_placeholder=self._default_command_placeholder,
-            source=source,
-        )
-
     def _handle_interrupt(self, source: str) -> None:
-        if self._cancel_prompt_flow(source):
-            return
         self._cancel_active_routine(source)
 
     def _handle_routine_stop_request(
         self, source: str, *, stop_mode: RoutineStopMode
     ) -> None:
-        if self._cancel_prompt_flow(source):
-            return
         self._cancel_active_routine(source, stop_mode=stop_mode)
 
     def _request_haul_pause(self, source: str) -> None:
@@ -1379,35 +1099,6 @@ class ControlRoomCore:
     def _dispatch_command(self, raw: str, *, skip_delay: bool | None = None) -> None:
         self._dependencies.execution.submit_command(raw, skip_delay=skip_delay)
 
-    def _submit_prompt_input(self, raw: str) -> None:
-        if self._haul_prompt_step:
-            self._handle_haul_prompt(raw)
-            return
-        if self._haul_confirm_buy_station:
-            self._handle_haul_confirm_prompt(raw)
-            return
-        if self._dest_prompt_destination:
-            dispatch = _prompts.resolve_destination_prompt_submission(
-                self._prompt_state,
-                raw,
-                parse_optional_nonnegative_float=lambda value, default, label: (
-                    self._parse_optional_nonnegative_float(
-                        value,
-                        default=default,
-                        label=label,
-                    )
-                ),
-            )
-            if dispatch is None:
-                return
-            _prompts.clear_command_input_prefill(self._prompt_state)
-            self._dispatch_dest(
-                dispatch.destination,
-                dispatch.galaxy_map_settle,
-                skip_delay=dispatch.skip_delay,
-                raw_command=dispatch.raw_command,
-            )
-
     def _dispatch_dest(
         self,
         destination: str,
@@ -1450,20 +1141,4 @@ class ControlRoomCore:
             manual_landing=manual_landing,
             skip_delay=skip_delay,
             raw_command=raw_command,
-        )
-
-    def _handle_haul_prompt(self, value: str) -> None:
-        self._dependencies.execution.handle_haul_prompt(value)
-
-    def _handle_haul_confirm_prompt(self, value: str) -> None:
-        self._dependencies.execution.handle_haul_confirm_prompt(value)
-
-    def _parse_optional_nonnegative_float(
-        self, raw: str, *, default: float, label: str
-    ) -> float | None:
-        return _prompts.parse_optional_nonnegative_float(
-            self,
-            raw,
-            default=default,
-            label=label,
         )

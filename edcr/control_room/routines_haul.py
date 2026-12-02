@@ -193,13 +193,7 @@ def cmd_haul(
                 "[red]haul search needs a system name, or the current ship system must be known.[/]"
             )
             return
-        app._start_haul_search_prompt(
-            system_name=system_name,
-            seed=None,
-            skip_delay=skip_delay,
-            raw_command=raw_command
-            or f"{'!' if skip_delay else ''}haul search {system_name}".strip(),
-        )
+        app._log("[dim]Use the web page to configure and start this action.[/]")
         return
     if not app._check_routine_ready():
         return
@@ -222,20 +216,7 @@ def cmd_haul(
             or f"{'!' if skip_delay else ''}haul load {source}".strip(),
         )
         return
-    if not station_1_buying:
-        app._start_haul_prompt(
-            commodity="",
-            prompt_for_commodity=True,
-            skip_delay=skip_delay,
-            raw_command=raw_command,
-        )
-    else:
-        app._start_haul_prompt(
-            commodity=station_1_buying,
-            prompt_for_commodity=False,
-            skip_delay=skip_delay,
-            raw_command=raw_command,
-        )
+    app._log("[dim]Use the web page to configure and start this action.[/]")
 
 
 def load_haul_from_trade_route(
@@ -276,13 +257,7 @@ def load_haul_from_trade_route_entry(
         f"Loading haul from route [cyan]{escape(route.from_station)}[/] -> "
         f"[cyan]{escape(route.to_station)}[/]"
     )
-    app._start_haul_prompt(
-        commodity="",
-        prompt_for_commodity=True,
-        seed=haul_params_from_trade_route(route),
-        skip_delay=skip_delay,
-        raw_command=raw_command,
-    )
+    app._log("[dim]Use the web page to configure and start this action.[/]")
 
 
 def start_selected_haul_route(
@@ -373,22 +348,6 @@ def haul_params_from_trade_route(route: TradeRoute) -> dict[str, str]:
     }
 
 
-def open_trade_route_picker(app: HaulHost) -> None:
-    if not app._trade_routes.routes:
-        return
-    app._trade_route_picker_open = True
-    if app._selected_trade_route_index not in {
-        route.index for route in app._trade_routes.routes
-    }:
-        app._selected_trade_route_index = app._trade_routes.routes[0].index
-
-
-def close_trade_route_picker(app: HaulHost) -> None:
-    if not app._trade_route_picker_open:
-        return
-    app._trade_route_picker_open = False
-
-
 def _set_trade_routes_loading(
     app: HaulHost, *, system_name: str, query_url: str
 ) -> None:
@@ -400,10 +359,7 @@ def _set_trade_routes_loading(
         error=None,
         routes=[],
     )
-    app._trade_route_picker_open = False
     app._selected_trade_route_index = None
-    app._presented_trade_route_query_url = query_url
-    app._presented_trade_route_searched_at = app._trade_routes.searched_at
     app._publish_protocol_data_refresh()
 
 
@@ -437,9 +393,6 @@ def _set_trade_routes_loaded(app: HaulHost, result) -> None:
     app._selected_trade_route_index = (
         app._trade_routes.routes[0].index if app._trade_routes.routes else None
     )
-    app._trade_route_picker_open = bool(app._trade_routes.routes)
-    app._presented_trade_route_query_url = result.query_url
-    app._presented_trade_route_searched_at = result.searched_at
     app._publish_protocol_data_refresh()
 
 
@@ -454,10 +407,7 @@ def _set_trade_routes_error(
         error=message,
         routes=[],
     )
-    app._trade_route_picker_open = False
     app._selected_trade_route_index = None
-    app._presented_trade_route_query_url = query_url
-    app._presented_trade_route_searched_at = app._trade_routes.searched_at
     app._publish_protocol_data_refresh()
 
 

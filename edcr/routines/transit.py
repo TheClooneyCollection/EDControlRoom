@@ -596,7 +596,7 @@ def undock_and_route_to_system(
     if clear_result.dispatch.status != "ok":
         runtime.progress_fn(
             "Error: "
-            f"{clear_result.dispatch.reason}; {routine_name} aborted. You can resume with replay / ctrl-r."
+            f"{clear_result.dispatch.reason}; {routine_name} aborted. You can restart the route from the web haul page."
         )
         runtime.announce_fn(AnnouncementId.HAUL_ABORTED)
         return clear_result

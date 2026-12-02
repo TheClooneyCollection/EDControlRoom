@@ -201,11 +201,6 @@ def dispatch(
             )
         )
         cmd_help(app, raw_rest)
-    elif verb in {"replay", "history"}:
-        app._record_history_entry(
-            CommandHistoryEntry(raw=raw, command="replay", timestamp=now_iso())
-        )
-        cmd_resume(app)
     elif verb == "say":
         app._record_history_entry(
             CommandHistoryEntry(raw=raw, command="say", timestamp=now_iso())
@@ -301,10 +296,6 @@ def cmd_commands(app: CommandHost) -> None:
         app._log(
             f"[bold]{escape(command.usage)}[/] — {escape(command.summary)}{aliases}"
         )
-
-
-def cmd_resume(app: CommandHost) -> None:
-    app._show_resume_picker()
 
 
 def cmd_help(app: CommandHost, rest: str) -> None:

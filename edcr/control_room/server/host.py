@@ -16,15 +16,9 @@ from edcr.runtime import RuntimeContext
 from edcr.tts import SpeechBackend, TTSAnnouncer
 
 _CLIENT_LOCAL_REMOTE_VERBS = {
-    "?",
-    "commands",
     "dest",
     "haul",
-    "help",
-    "history",
-    "home",
     "market",
-    "replay",
     "set_dest",
 }
 
@@ -79,7 +73,7 @@ class HeadlessControlRoomHost(ControlRoomCore):
         if skip_delay is True and not raw_input.startswith("!"):
             resolved = f"!{raw_input}"
         if self._is_client_local_remote_command(resolved):
-            self._record_unknown_remote_command(resolved)
+            self._record_web_only_command(resolved)
             self._publish_protocol_data_refresh()
             return True
         refusals_before = self._runtime_state.busy_refusals
@@ -191,7 +185,7 @@ class HeadlessControlRoomHost(ControlRoomCore):
             return False
         return parts[0].lower() in _CLIENT_LOCAL_REMOTE_VERBS
 
-    def _record_unknown_remote_command(self, raw: str) -> None:
+    def _record_web_only_command(self, raw: str) -> None:
         command_raw = raw[1:].lstrip() if raw.startswith("!") else raw
         parts = command_raw.split(None, 1)
         verb = parts[0].lower() if parts else ""
@@ -205,4 +199,4 @@ class HeadlessControlRoomHost(ControlRoomCore):
                 timestamp=now_iso(),
             )
         )
-        self._log(f"[dim]Unknown command: {escape(raw)}[/]")
+        self._log(f"[dim]Use the web page for {escape(verb)}.[/]")

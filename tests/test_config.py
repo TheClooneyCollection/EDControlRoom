@@ -233,7 +233,6 @@ class LoadConfigTests(unittest.TestCase):
             self.assertEqual(config.control_room.activity_log_max_lines, 2000)
             self.assertEqual(config.control_room.command_delay_seconds, 5.0)
             self.assertEqual(config.control_room.status_refresh_seconds, 2.0)
-            self.assertTrue(config.control_room.check_for_updates)
             self.assertEqual(config.control_room.home_system, "")
             self.assertFalse(config.control_room.clear_session_on_launch)
             self.assertEqual(
@@ -341,7 +340,7 @@ message = "Market data says {market_station}; docked station says {docked_statio
             )
             self.assertEqual(
                 config.error_messages.templates["route_mismatch_suggestion"],
-                "Use Ctrl-R then e to edit the destination or haul parameters, or start a new haul with the correct route.",
+                "Review the destination and haul parameters on the web page, then start the corrected route.",
             )
 
     def test_message_partial_override_keeps_default_templates(self) -> None:
@@ -651,7 +650,7 @@ nav_panel_open_delay_seconds = 4.0
                 config.controls.haul_two_way_nav_panel_open_delay_seconds, 4.0
             )
 
-    def test_loads_control_room_update_check_override(self) -> None:
+    def test_ignores_legacy_control_room_update_check_key(self) -> None:
         with TemporaryDirectory() as temp_dir:
             config_path = Path(temp_dir) / "config.toml"
             _write_config(
@@ -670,7 +669,7 @@ check_for_updates = false
 
             config = load_config(config_path)
 
-            self.assertFalse(config.control_room.check_for_updates)
+            self.assertFalse(hasattr(config.control_room, "check_for_updates"))
 
     def test_loads_control_room_activity_log_limit_override(self) -> None:
         with TemporaryDirectory() as temp_dir:

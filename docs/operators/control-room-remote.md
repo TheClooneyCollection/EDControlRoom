@@ -42,7 +42,7 @@ For a browser-native smoke check against the same LAN server, open:
 http://<server-host>:8765/browser-probe
 ```
 
-The served page uses `fetch()` plus browser `WebSocket` directly against `GET /health`, `GET /capabilities`, `GET /hydrate`, `GET /schema/control_room_message.json`, and `WS /session`, and it can claim operator, submit command input, cancel active routines, and exercise replay-browser commands. It follows the server's advertised websocket auth query-parameter metadata instead of hardcoding `access_token`, uses reconnect/backoff so stale browser state heals from fresh hydrate data after transient disconnects, disables mutating controls while the browser session is only an observer, reacts explicitly to active-operator changes, and shows recent activity state directly in the page.
+The served page uses `fetch()` plus browser `WebSocket` directly against `GET /health`, `GET /capabilities`, `GET /hydrate`, `GET /schema/control_room_message.json`, and `WS /session`, and it can claim operator, submit command input, and cancel active routines. It follows the server's advertised websocket auth query-parameter metadata instead of hardcoding `access_token`, uses reconnect/backoff so stale browser state heals from fresh hydrate data after transient disconnects, disables mutating controls while the browser session is only an observer, reacts explicitly to active-operator changes, and shows recent activity state directly in the page.
 
 If you want to open the same probe from disk instead of through the server, the source file still lives at:
 
