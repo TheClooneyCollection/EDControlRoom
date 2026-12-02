@@ -76,25 +76,6 @@ class WorkerHost(Protocol):
     def _make_sleeper(self) -> Callable[[float], None]: ...
     def _run_in_thread(self, fn: Callable[[], Any]) -> RoutineHandle: ...
     def _finalize_shutdown(self) -> None: ...
-    def call_from_thread(self, callback: Callable[..., Any], *args: Any) -> None: ...
-
-
-def start_watcher_loop(app: WorkerHost, worker: Any) -> None:
-    watcher = JournalWatcher(app._journal_dir)
-    refresh_interval_s = app._config.control_room.status_refresh_seconds
-    last_market_check = 0.0
-    while not worker.is_cancelled:
-        try:
-            for ev in watcher.poll():
-                app.call_from_thread(app._handle_event, ev)
-            now = time.monotonic()
-            if now - last_market_check > refresh_interval_s:
-                app.call_from_thread(app._sync_status_state)
-                app.call_from_thread(app._load_market_json)
-                app.call_from_thread(app._refresh_haul_stats)
-                last_market_check = now
-        except Exception:
-            time.sleep(1.0)
 
 
 def check_routine_ready(app: WorkerHost) -> bool:

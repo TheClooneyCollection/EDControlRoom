@@ -53,7 +53,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
-from threading import RLock
+from threading import Event, RLock, Thread
 from typing import IO, TYPE_CHECKING, Any, Protocol
 
 from rich.markup import escape
@@ -73,7 +73,6 @@ from textual.widgets import (
     Tab,
     Tabs,
 )
-from textual.worker import get_current_worker
 
 from edcr import version as _version
 from edcr.binding_conflicts import read_galaxy_map_binding_conflicts
@@ -148,6 +147,7 @@ from edcr.control_room.routine_runner import (
 )
 from edcr.control_room.routine_stop import RoutineStopMode
 from edcr.control_room.view_actions import ControlRoomViewActions
+from edcr.control_room.watcher import run_watcher_loop
 from edcr.control_room_state import (
     CommandHistoryEntry,
     ControlRoomState,
@@ -166,6 +166,7 @@ from edcr.runtime import (
     load_config_with_fallback,
 )
 from edcr.ship_controls import DEFAULT_SHIP_CONTROL_ACTIONS, ShipControls
+from edcr.state import JournalWatcher
 from edcr.tts import (
     AnnouncementId,
     TTSAnnouncer,
@@ -510,7 +511,8 @@ class ControlRoomApp(App[None]):
         self._saved_state = ControlRoomState()
         self._replay_state = ReplayBrowserState()
         self._trade_route_picker_state = TradeRoutePickerState()
-        self._watcher_worker: Any | None = None
+        self._watcher_stop = Event()
+        self._watcher_thread: Thread | None = None
         self._routine_worker: RoutineHandle | None = None
         self._routine_runner = RoutineRunner(start_daemon_thread)
         self._routine_lock = RLock()
@@ -900,7 +902,7 @@ class ControlRoomApp(App[None]):
         self._refresh_haul_stats()
         self._refresh_market()
         self._refresh_trade_routes()
-        self._watcher_worker = self._start_watcher()
+        self._start_watcher_loop()
         self.set_interval(0.1, self._drain_pending_sigint)
         self.set_focus(self.query_one("#cmd", Input))
         self._update_resume_detail()
@@ -1712,9 +1714,32 @@ class ControlRoomApp(App[None]):
 
     # ── Background status watcher ──────────────────────────────────────────────
 
-    @work(thread=True, group="watchers", exclusive=True)
-    def _start_watcher(self) -> None:
-        _workers.start_watcher_loop(self, get_current_worker())
+    def _start_watcher_loop(self) -> None:
+        if self._watcher_thread is not None:
+            return
+        watcher = JournalWatcher(self._journal_dir)
+        self._watcher_thread = Thread(
+            target=run_watcher_loop,
+            kwargs={
+                "stop": self._watcher_stop,
+                "poll": watcher.poll,
+                "handle_event": self._handle_event,
+                "sync_status": self._sync_status_state,
+                "load_market": self._load_market_json,
+                "refresh_haul": self._refresh_haul_stats,
+                "refresh_s": self._config.control_room.status_refresh_seconds,
+                "clock": time.monotonic,
+                "sleep": time.sleep,
+            },
+            name="journal-watcher",
+            daemon=True,
+        )
+        self._watcher_thread.start()
+
+    def _close_watcher(self) -> None:
+        self._watcher_stop.set()
+        if self._watcher_thread is not None:
+            self._watcher_thread.join(timeout=1.0)
 
     @work(thread=True, group="watchers", exclusive=False)
     def _check_for_updates(self) -> None:
@@ -2070,6 +2095,7 @@ class ControlRoomApp(App[None]):
             self._shutdown_finalized = True
             self._routines_closed = True
         self._close_routines()
+        self._close_watcher()
         if self._journal_artifact_log_handle is not None:
             self._flush_journal_artifact_log()
             try:

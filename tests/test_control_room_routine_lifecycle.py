@@ -204,6 +204,35 @@ class RoutineLifecycleTests(unittest.TestCase):
         self.assertEqual(self.threads[0].timeouts, [1.0])
         self.assert_cleared()
 
+    def test_host_close_stops_watcher_after_joining_routine(self):
+        self.assert_watcher_shutdown(self.host.close)
+
+    def test_app_shutdown_stops_watcher_after_joining_routine(self):
+        from edcr.control_room.app import ControlRoomApp
+
+        self.host.exit = lambda: None
+        self.assert_watcher_shutdown(
+            lambda: ControlRoomApp._finalize_shutdown(self.host)
+        )
+
+    def assert_watcher_shutdown(self, close):
+        handle = self.start(lambda: None)
+        observations = []
+        watcher = QueuedThread(
+            lambda: observations.append(
+                (
+                    handle.token.is_cancelled,
+                    self.threads[0].finished,
+                    self.host._watcher_stop.is_set(),
+                )
+            )
+        )
+        self.host._watcher_thread = watcher
+        close()
+        close()
+        self.assertEqual(observations, [(True, True, True)])
+        self.assertEqual(watcher.timeouts, [1.0])
+
     def test_thread_failure_is_logged_and_clears_state(self):
         def broken():
             raise ValueError("broken routine")

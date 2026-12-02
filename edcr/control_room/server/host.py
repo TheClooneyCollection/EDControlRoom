@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import threading
-import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -15,7 +13,6 @@ from edcr.eddn.messages import EddnUpdate
 from edcr.inara.trade_routes import TradeRoute
 from edcr.routing.types import Route
 from edcr.runtime import RuntimeContext
-from edcr.state import JournalWatcher
 from edcr.tts import SpeechBackend, TTSAnnouncer
 
 _CLIENT_LOCAL_REMOTE_VERBS = {
@@ -121,8 +118,6 @@ class HeadlessControlRoomHost(ControlRoomApp):
             platform_name=self._config.runtime.platform,
             backend=speech_backend,
         )
-        self._watcher_stop = threading.Event()
-        self._watcher_thread: threading.Thread | None = None
 
     def query_one(self, selector: str, widget_type=None):  # type: ignore[override]
         if selector == "#activity":
@@ -189,9 +184,7 @@ class HeadlessControlRoomHost(ControlRoomApp):
             self._shutdown_finalized = True
             self._routines_closed = True
         self._close_routines()
-        self._watcher_stop.set()
-        if self._watcher_thread is not None:
-            self._watcher_thread.join(timeout=1.0)
+        self._close_watcher()
         self._tts.close()
         if self._ctx.input_controller is not None:
             self._ctx.input_controller.close()
@@ -342,27 +335,3 @@ class HeadlessControlRoomHost(ControlRoomApp):
             )
         )
         self._log(f"[dim]Unknown command: {escape(raw)}[/]")
-
-    def _start_watcher_loop(self) -> None:
-        if self._watcher_thread is not None:
-            return
-        self._watcher_thread = threading.Thread(target=self._watch_loop, daemon=True)
-        self._watcher_thread.start()
-
-    def _watch_loop(self) -> None:
-        watcher = JournalWatcher(self._journal_dir)
-        refresh_interval_s = self._config.control_room.status_refresh_seconds
-        last_market_check = 0.0
-        while not self._watcher_stop.is_set():
-            try:
-                for ev in watcher.poll():
-                    self._handle_event(ev)
-                now = time.monotonic()
-                if now - last_market_check > refresh_interval_s:
-                    self._sync_status_state()
-                    self._load_market_json()
-                    self._refresh_haul_stats()
-                    last_market_check = now
-            except Exception:
-                time.sleep(1.0)
-            time.sleep(0.1)

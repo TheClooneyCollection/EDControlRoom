@@ -1128,7 +1128,7 @@ class ControlRoomDispatchTests(unittest.TestCase):
         self.app._refresh_haul_stats = lambda: None
         self.app._refresh_market = lambda: None
         self.app._refresh_trade_routes = lambda: None
-        self.app._start_watcher = lambda: None
+        self.app._start_watcher_loop = lambda: None
         self.app.set_interval = lambda *args, **kwargs: None
         self.app.set_focus = lambda *args, **kwargs: None
         self.app._update_resume_detail = lambda: None
