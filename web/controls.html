@@ -8,10 +8,6 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/haul-ui.css">
   <style>
-    /* One rule for color: every action is neutral, red only means stop. */
-    .btn:not(:disabled):hover {
-      background: var(--bg-3);
-    }
     .btn.danger:not(:disabled):hover {
       filter: brightness(1.2);
     }
@@ -75,9 +71,6 @@
       gap: 10px;
       margin-top: 10px;
     }
-    .voice-model {
-      margin-top: 14px;
-    }
     .voice-sliders {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -109,9 +102,6 @@
       height: 8px;
       border-radius: 50%;
       background: currentColor;
-    }
-    .busy-state.busy {
-      color: var(--amber);
     }
     .big-stop {
       width: 100%;
@@ -194,7 +184,7 @@
     }
   </style>
 </head>
-<body>
+<body class="page-controls">
   <div class="shell">
     <aside class="sidebar" aria-label="Navigation">
       <div class="brand">

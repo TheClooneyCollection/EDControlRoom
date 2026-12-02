@@ -14,10 +14,6 @@
       gap: 16px;
       align-items: start;
     }
-    .market-list {
-      display: grid;
-      gap: 6px;
-    }
     .market-pick {
       display: grid;
       gap: 2px;
@@ -29,9 +25,6 @@
       border: 1px solid var(--border);
       border-radius: var(--radius);
       cursor: pointer;
-    }
-    .market-pick:hover {
-      background: var(--bg-3);
     }
     .market-pick[aria-pressed="true"] {
       border-color: var(--amber);
@@ -55,10 +48,6 @@
       font-size: 12px;
       color: var(--text-2);
     }
-    .market-table-scroll {
-      max-width: 100%;
-      overflow-x: auto;
-    }
     .market-table {
       width: 100%;
       min-width: 520px;
@@ -71,21 +60,6 @@
       border-bottom: 1px solid var(--border);
       white-space: nowrap;
     }
-    .market-table th:first-child,
-    .market-table td:first-child {
-      text-align: left;
-      white-space: normal;
-    }
-    .market-table th {
-      color: var(--text-2);
-      font-weight: 500;
-    }
-    .market-table td {
-      font-family: var(--mono);
-    }
-    .market-table td:first-child {
-      font-family: inherit;
-    }
     .market-table .sort {
       padding: 0;
       font: inherit;
@@ -93,14 +67,6 @@
       background: none;
       border: 0;
       cursor: pointer;
-    }
-    .market-table .sort[aria-pressed="true"] {
-      color: var(--amber);
-    }
-    .market-category {
-      display: block;
-      font-size: 11px;
-      color: var(--text-3);
     }
     .deal-form {
       display: grid;
@@ -139,31 +105,11 @@
     .deal-prices {
       margin: 0 0 8px;
     }
-    .deal-metric-note {
-      display: block;
-      font-size: 11px;
-      color: var(--text-3);
-    }
     .deal-panel h3 {
       margin: 16px 0 6px;
       font-size: 12px;
       color: var(--text-2);
       overflow-wrap: anywhere;
-    }
-    .deal-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 8px;
-    }
-    .deal-actions a.btn {
-      text-decoration: none;
-    }
-    .profit {
-      color: var(--green);
-    }
-    .empty-note {
-      color: var(--text-2);
     }
     @media (max-width: 900px) {
       .markets-layout,
@@ -173,7 +119,7 @@
     }
   </style>
 </head>
-<body>
+<body class="page-markets">
   <div class="shell">
     <aside class="sidebar" aria-label="Navigation">
       <div class="brand">

@@ -12,7 +12,7 @@ def _haul_web_source() -> str:
     web_dir = Path(__file__).resolve().parents[1] / "web"
     return "\n".join(
         (web_dir / name).read_text(encoding="utf-8")
-        for name in ("haul-v1.html", "haul-ui.css", "haul-ui.js")
+        for name in ("haul-v1.html", "components.css", "haul-ui.js")
     )
 
 
@@ -20,7 +20,7 @@ def _multi_haul_web_source() -> str:
     web_dir = Path(__file__).resolve().parents[1] / "web"
     return "\n".join(
         (web_dir / name).read_text(encoding="utf-8")
-        for name in ("multi-haul.html", "haul-ui.css", "multi-haul.js")
+        for name in ("multi-haul.html", "components.css", "multi-haul.js")
     )
 
 
@@ -254,7 +254,7 @@ class ControlRoomHaulWebTests(unittest.TestCase):
         self,
     ) -> None:
         web_dir = Path(__file__).resolve().parents[1] / "web"
-        css = (web_dir / "haul-ui.css").read_text(encoding="utf-8")
+        css = (web_dir / "components.css").read_text(encoding="utf-8")
         dock = (web_dir / "activity-dock.js").read_text(encoding="utf-8")
 
         for page in ("haul-v1.html", "controls.html", "travel.html", "routes.html"):
@@ -281,9 +281,9 @@ class ControlRoomHaulWebTests(unittest.TestCase):
         )
 
     def test_sidebar_sticks_to_the_viewport_on_desktop(self) -> None:
-        css = (Path(__file__).resolve().parents[1] / "web" / "haul-ui.css").read_text(
-            encoding="utf-8"
-        )
+        css = (
+            Path(__file__).resolve().parents[1] / "web" / "components.css"
+        ).read_text(encoding="utf-8")
 
         sidebar = css[css.index("    .sidebar {") : css.index("    .brand {")]
         for rule in (
@@ -310,7 +310,7 @@ class ControlRoomHaulWebTests(unittest.TestCase):
     def test_phone_nav_shows_four_pages_and_moves_the_rest_behind_more(self) -> None:
         web_dir = Path(__file__).resolve().parents[1] / "web"
         nav = (web_dir / "nav.js").read_text(encoding="utf-8")
-        css = (web_dir / "haul-ui.css").read_text(encoding="utf-8")
+        css = (web_dir / "components.css").read_text(encoding="utf-8")
 
         primary = re.findall(
             r'href: "(/[a-z-]+)",\s*label: "[^"]+",\s*mobile: true', nav

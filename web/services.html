@@ -8,21 +8,10 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/haul-ui.css">
   <style>
-    main > .panel + .panel { margin-top: 16px; }
-    .services-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
-    .services-field { display: grid; gap: 6px; }
-    .services-actions { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin-top: 18px; }
-    .service-table-scroll { overflow-x: auto; }
-    .service-table { width: 100%; border-collapse: collapse; }
-    .service-table th, .service-table td { padding: 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
-    .service-table th { color: var(--text-2); font-weight: 500; }
-    .service-table .numeric { text-align: right; font-family: var(--mono); }
     .services-field[hidden] { display: none; }
-    .carrier-badge { border: 1px solid var(--border); border-radius: var(--radius); padding: 2px 5px; font-size: 10px; color: var(--text-2); }
-    #results-status { overflow-wrap: anywhere; }
   </style>
 </head>
-<body>
+<body class="page-services">
   <div class="shell">
     <aside class="sidebar" aria-label="Navigation">
       <div class="brand">

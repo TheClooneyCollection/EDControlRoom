@@ -8,28 +8,9 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/haul-ui.css">
   <style>
-    .config-tools {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-    .config-tools .btn[aria-pressed="true"] {
-      border-color: var(--amber);
-      color: var(--amber);
-    }
     .config-tools .select {
       width: auto;
       max-width: 100%;
-    }
-    .config-table-scroll {
-      max-width: 100%;
-      overflow-x: auto;
-    }
-    .config-table {
-      width: 100%;
-      border-collapse: collapse;
     }
     .config-table th,
     .config-table td {
@@ -44,9 +25,6 @@
     .config-table .field {
       width: 7em;
       text-align: right;
-    }
-    .config-table .kept {
-      color: var(--text-2);
     }
     @media (max-width: 760px) {
       .config-table th,
@@ -64,7 +42,7 @@
     }
   </style>
 </head>
-<body>
+<body class="page-config">
   <div class="shell">
     <aside class="sidebar" aria-label="Navigation">
       <div class="brand">

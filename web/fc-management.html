@@ -9,7 +9,6 @@
   <link rel="stylesheet" href="/assets/haul-ui.css">
   <style>
     .carrier { margin-bottom: 20px; }
-    .carrier .mini-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .carrier-note { color: var(--text-2); font-size: 12px; margin: 8px 0; }
     .carrier-warning { color: var(--warning, #f4ba59); margin: 8px 0; }
     .carrier-target { border-top: 1px solid var(--border); padding: 14px 0; overflow-wrap: anywhere; }
@@ -18,7 +17,7 @@
     @media (max-width: 760px) { .carrier .mini-metrics { grid-template-columns: 1fr; } }
   </style>
 </head>
-<body>
+<body class="page-fc-management">
   <div class="shell">
     <aside class="sidebar" aria-label="Navigation">
       <div class="brand">

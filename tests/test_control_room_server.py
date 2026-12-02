@@ -2282,6 +2282,8 @@ class ControlRoomServerTests(unittest.TestCase):
 
         with TestClient(app) as client:
             css_response = client.get("/assets/haul-ui.css")
+            components_response = client.get("/assets/components.css")
+            tokens_response = client.get("/assets/tokens.css")
             js_response = client.get("/assets/haul-ui.js")
             multi_js_response = client.get("/assets/multi-haul.js")
             speech_js_response = client.get("/assets/speech.js")
@@ -2289,7 +2291,14 @@ class ControlRoomServerTests(unittest.TestCase):
 
         self.assertEqual(css_response.status_code, 200)
         self.assertEqual(css_response.headers["cache-control"], "no-store")
-        self.assertIn(".shell", css_response.text)
+        self.assertIn("./tokens.css", css_response.text)
+        self.assertIn("./components.css", css_response.text)
+        for response in (components_response, tokens_response):
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers["cache-control"], "no-store")
+            self.assertIn("text/css", response.headers["content-type"])
+        self.assertIn(".shell", components_response.text)
+        self.assertIn("--bg-0", tokens_response.text)
         self.assertEqual(js_response.status_code, 200)
         self.assertEqual(js_response.headers["cache-control"], "no-store")
         self.assertIn("function connectWebsocket", js_response.text)

@@ -8,12 +8,6 @@
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/haul-ui.css">
   <style>
-    .travel-summary {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .carrier + .carrier {
-      margin-top: 14px;
-    }
     .carrier .mini-metrics {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
@@ -30,15 +24,9 @@
     .carrier-note {
       margin-top: 8px;
     }
-    .carrier .deal-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 8px;
-    }
   </style>
 </head>
-<body>
+<body class="page-travel">
   <div class="shell">
     <aside class="sidebar" aria-label="Navigation">
       <div class="brand">

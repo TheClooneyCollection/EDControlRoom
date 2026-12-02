@@ -14,29 +14,11 @@
       gap: 10px;
       margin-bottom: 12px;
     }
-    .routes-tools {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-    .routes-tools .btn[aria-pressed="true"] {
-      border-color: var(--amber);
-      color: var(--amber);
-    }
     .route-allegiance-filter {
       min-width: 0;
       margin: 0 0 12px;
       padding: 10px;
       border: 1px solid var(--border);
-    }
-    .route-allegiance-filter legend {
-      color: var(--text-2);
-    }
-    .route-table-scroll {
-      max-width: 100%;
-      overflow-x: auto;
     }
     #route-table.searching {
       opacity: 0.45;
@@ -67,36 +49,13 @@
       border-bottom: 1px solid var(--border);
       white-space: nowrap;
     }
-    .route-table th:nth-child(-n+3),
-    .route-table td:nth-child(-n+3) {
-      text-align: left;
-      white-space: normal;
-    }
-    .route-table th {
-      color: var(--text-2);
-      font-weight: 500;
-    }
-    .route-table td {
-      font-family: var(--mono);
-    }
-    .route-table td:nth-child(-n+3) {
-      font-family: inherit;
-    }
     .route-tag {
       margin-left: 4px;
       font-size: 11px;
       color: var(--text-3);
     }
-    .route-sub {
-      display: block;
-      font-size: 11px;
-      color: var(--text-3);
-    }
     .route-sub.nowrap {
       white-space: nowrap;
-    }
-    .profit {
-      color: var(--green);
     }
     .carrier-open:has(input:disabled) {
       opacity: 0.45;
@@ -106,12 +65,6 @@
       flex-wrap: wrap;
       justify-content: flex-end;
       gap: 6px;
-    }
-    .route-actions a.btn {
-      text-decoration: none;
-    }
-    .empty-note {
-      color: var(--text-2);
     }
     /* A label that wraps (Max station distance) would push its input below the others. */
     .routes-form .spansh-field {
@@ -148,7 +101,7 @@
     }
   </style>
 </head>
-<body>
+<body class="page-routes">
   <div class="shell">
     <aside class="sidebar" aria-label="Navigation">
       <div class="brand">
