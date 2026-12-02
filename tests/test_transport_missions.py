@@ -134,8 +134,13 @@ class TransportMissionTests(unittest.TestCase):
             self.assertEqual([mission["name"] for mission in default_missions], ["Courier Hub"])
             self.assertEqual(empty_node_missions, default_missions)
             self.assertEqual([mission["name"] for mission in node_missions], ["Courier B"])
+            with TestClient(server(journal_events_file=path)) as client:
+                default_missions = client.get("/api/transport-missions", params={"access_token": TOKEN}).json()["missions"]
+                node_missions = client.get("/api/transport-missions", params={"access_token": TOKEN, "node": "node-b"}).json()["missions"]
+            self.assertEqual({mission["name"] for mission in default_missions}, {"Courier A", "Courier B", "Courier Hub"})
+            self.assertEqual(node_missions, default_missions)
 
-    def test_peer_forwards_selected_node_and_page_is_served(self) -> None:
+    def test_peer_ignores_selected_node_and_page_is_served(self) -> None:
         class Peer:
             hub_label = "Home"
             request_timeout_s = 1.0
@@ -159,7 +164,7 @@ class TransportMissionTests(unittest.TestCase):
                 page = client.get("/missions")
                 script = client.get("/assets/missions.js")
                 default_response = client.get("/api/transport-missions", params={"access_token": TOKEN})
-                response = client.get("/api/transport-missions", params={"access_token": TOKEN, "node": "peer-42"})
+                response = client.get("/api/transport-missions", params={"access_token": TOKEN, "node": "other"})
             self.assertEqual(page.status_code, 200)
             self.assertIn("Transport missions", page.text)
             self.assertEqual(script.status_code, 200)
@@ -168,7 +173,7 @@ class TransportMissionTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
         self.assertEqual(peer.requests, [
             (REQUEST_TRANSPORT_MISSIONS, {"node_id": PEER_NODE.node_id}),
-            (REQUEST_TRANSPORT_MISSIONS, {"node_id": "peer-42"}),
+            (REQUEST_TRANSPORT_MISSIONS, {"node_id": PEER_NODE.node_id}),
         ])
 
 

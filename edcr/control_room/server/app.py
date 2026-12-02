@@ -1173,10 +1173,11 @@ def build_observer_server_app(
         auth_failure = require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
-        requested_node = (request.query_params.get("node") or "").strip()
-        node_id = requested_node or (own_node.node_id if own_node is not None else None)
+        node_id = own_node.node_id if own_node is not None else None
         if peer_link is not None:
             return await ask_hub(REQUEST_TRANSPORT_MISSIONS, {"node_id": node_id})
+        if hub_side is not None:
+            node_id = (request.query_params.get("node") or "").strip() or node_id
         return link_reply_response(await asyncio.to_thread(answer_transport_missions, {"node_id": node_id}))
 
     def answer_carrier_targets(body: Any) -> LinkReply:
