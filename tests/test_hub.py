@@ -1069,6 +1069,10 @@ class LinkedServerTests(unittest.TestCase):
                 return_value=saved,
             ),
             patch(
+                "edcr.control_room.server.markets_api.load_haul_search_config",
+                return_value=saved,
+            ),
+            patch(
                 "edcr.control_room.server.eddn_api.parse_route_query", side_effect=spy
             ),
             TestClient(peer) as client,
@@ -1143,6 +1147,10 @@ class LinkedServerTests(unittest.TestCase):
         with (
             patch(
                 "edcr.control_room.server.eddn_api.load_haul_search_config",
+                return_value={},
+            ),
+            patch(
+                "edcr.control_room.server.markets_api.load_haul_search_config",
                 return_value={},
             ),
             TestClient(self.peer_app(data_provider=flying)) as client,
