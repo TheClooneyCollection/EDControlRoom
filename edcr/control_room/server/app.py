@@ -9,7 +9,6 @@ import shutil
 import socket
 import sqlite3
 import tempfile
-import threading
 import time
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import closing
@@ -21,6 +20,7 @@ from typing import TYPE_CHECKING, Any
 
 import httpx
 
+from edcr.control_room.server.context import NodeLoop, ServerContext
 from edcr.control_room.server.route_inputs import with_ship_laden_range
 
 if TYPE_CHECKING:
@@ -332,34 +332,6 @@ def _haul_web_config(
     }
 
 
-class NodeLoop:
-    """One long-lived event loop for the work a hub page runs on this peer (session commands, actions, reads).
-
-    A local page's handlers run on the server's loop, and a routine they start (a Textual thread worker)
-    lives on that loop. A fresh `asyncio.run` per relayed command would instead wait, as it closes its
-    loop, for that routine thread to end, holding the hub page's channel (and its stop) for the whole run.
-    Started on first use, so a server no hub page drives never starts it.
-    """
-
-    def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._loop: asyncio.AbstractEventLoop | None = None
-
-    def run(self, work: Awaitable[Any]) -> Any:
-        """Run `work` on the loop and wait for its result; never call this on the loop itself."""
-        return asyncio.run_coroutine_threadsafe(work, self._started()).result()
-
-    def _started(self) -> asyncio.AbstractEventLoop:
-        with self._lock:
-            if self._loop is None:
-                loop = asyncio.new_event_loop()
-                threading.Thread(
-                    target=loop.run_forever, name="node-loop", daemon=True
-                ).start()
-                self._loop = loop
-            return self._loop
-
-
 def build_observer_server_app(
     *,
     start_eddn: Callable[[], None],
@@ -405,21 +377,39 @@ def build_observer_server_app(
             clock=time.time,
         )
 
-    def unauthorized_response() -> JSONResponse:
-        return JSONResponse(
-            {"detail": "authentication required"},
-            status_code=401,
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    def require_http_auth(request: Request) -> JSONResponse | None:
-        if auth.is_http_request_authorized(request):
-            return None
-        return unauthorized_response()
+    ctx = ServerContext(
+        start_eddn=start_eddn,
+        export_market_db=export_market_db,
+        import_market_db=import_market_db,
+        database_upload_limit=database_upload_limit,
+        data_provider=data_provider,
+        command_handler=command_handler,
+        broker=broker,
+        auth=auth,
+        web_default_access_token=web_default_access_token,
+        journal_dir=journal_dir,
+        haul_runs_file=haul_runs_file,
+        recent_markets_file=recent_markets_file,
+        eddn_status=eddn_status,
+        market_database_file=market_database_file,
+        journal_events_file=journal_events_file,
+        time_models=time_models,
+        config_file=config_file,
+        ardent_lookup=ardent_lookup,
+        peer_link=peer_link,
+        hub_side=hub_side,
+        peer_recommendations=peer_recommendations,
+        night_mode=night_mode,
+        spansh_post=spansh_post,
+        route_compare_navroute_wait_seconds=route_compare_navroute_wait_seconds,
+        route_compare_compare_retry_attempts=route_compare_compare_retry_attempts,
+        node_loop=NodeLoop(),
+        database_io_lock=asyncio.Lock(),
+    )
 
     async def health(request):
-        data = data_provider()
-        auth_description = auth.describe()
+        data = ctx.data_provider()
+        auth_description = ctx.auth.describe()
         return JSONResponse(
             {
                 "status": "ok",
@@ -432,11 +422,11 @@ def build_observer_server_app(
         )
 
     async def capabilities(request):
-        auth_failure = require_http_auth(request)
+        auth_failure = ctx.require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
-        data = data_provider()
-        auth_description = auth.describe()
+        data = ctx.data_provider()
+        auth_description = ctx.auth.describe()
         return JSONResponse(
             build_remote_observer_capabilities_payload(
                 capability_names=data.server_status.capability_names,
@@ -451,11 +441,13 @@ def build_observer_server_app(
         )
 
     async def hydrate(request):
-        auth_failure = require_http_auth(request)
+        auth_failure = ctx.require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
         return JSONResponse(
-            hydrate_message(_server_hydrate_data(data_provider(), broker=broker))
+            hydrate_message(
+                _server_hydrate_data(ctx.data_provider(), broker=ctx.broker)
+            )
         )
 
     async def message_schema(request):
@@ -465,162 +457,162 @@ def build_observer_server_app(
         return HTMLResponse(CONTROL_ROOM_BROWSER_PROBE_HTML)
 
     async def haul_web(request):
-        data = data_provider()
+        data = ctx.data_provider()
         return HTMLResponse(
             _render_haul_web_html(
                 web_config=_haul_web_config(
                     data,
-                    auth=auth,
+                    auth=ctx.auth,
                     request=request,
-                    web_default_access_token=web_default_access_token,
+                    web_default_access_token=ctx.web_default_access_token,
                 )
             ),
             headers={"Cache-Control": "no-store"},
         )
 
     async def multi_haul_web(request):
-        data = data_provider()
+        data = ctx.data_provider()
         return HTMLResponse(
             _render_multi_haul_web_html(
                 web_config=_haul_web_config(
                     data,
-                    auth=auth,
+                    auth=ctx.auth,
                     request=request,
-                    web_default_access_token=web_default_access_token,
+                    web_default_access_token=ctx.web_default_access_token,
                 )
             ),
             headers={"Cache-Control": "no-store"},
         )
 
     async def controls_web(request):
-        data = data_provider()
+        data = ctx.data_provider()
         return HTMLResponse(
             _render_controls_web_html(
                 web_config=_haul_web_config(
                     data,
-                    auth=auth,
+                    auth=ctx.auth,
                     request=request,
-                    web_default_access_token=web_default_access_token,
+                    web_default_access_token=ctx.web_default_access_token,
                 )
             ),
             headers={"Cache-Control": "no-store"},
         )
 
     async def markets_web(request):
-        data = data_provider()
+        data = ctx.data_provider()
         return HTMLResponse(
             _render_web_html(
                 _MARKETS_WEB_PATH,
                 web_config=_haul_web_config(
                     data,
-                    auth=auth,
+                    auth=ctx.auth,
                     request=request,
-                    web_default_access_token=web_default_access_token,
+                    web_default_access_token=ctx.web_default_access_token,
                 ),
             ),
             headers={"Cache-Control": "no-store"},
         )
 
     async def cheapest_web(request):
-        data = data_provider()
+        data = ctx.data_provider()
         return HTMLResponse(
             _render_web_html(
                 _CHEAPEST_WEB_PATH,
                 web_config=_haul_web_config(
                     data,
-                    auth=auth,
+                    auth=ctx.auth,
                     request=request,
-                    web_default_access_token=web_default_access_token,
+                    web_default_access_token=ctx.web_default_access_token,
                 ),
             ),
             headers={"Cache-Control": "no-store"},
         )
 
     async def services_web(request):
-        data = data_provider()
+        data = ctx.data_provider()
         return HTMLResponse(
             _render_web_html(
                 _SERVICES_WEB_PATH,
                 web_config=_haul_web_config(
                     data,
-                    auth=auth,
+                    auth=ctx.auth,
                     request=request,
-                    web_default_access_token=web_default_access_token,
+                    web_default_access_token=ctx.web_default_access_token,
                 ),
             ),
             headers={"Cache-Control": "no-store"},
         )
 
     async def routes_web(request):
-        data = data_provider()
+        data = ctx.data_provider()
         return HTMLResponse(
             _render_web_html(
                 _ROUTES_WEB_PATH,
                 web_config=_haul_web_config(
                     data,
-                    auth=auth,
+                    auth=ctx.auth,
                     request=request,
-                    web_default_access_token=web_default_access_token,
+                    web_default_access_token=ctx.web_default_access_token,
                 ),
             ),
             headers={"Cache-Control": "no-store"},
         )
 
     async def config_web(request):
-        data = data_provider()
+        data = ctx.data_provider()
         return HTMLResponse(
             _render_web_html(
                 _CONFIG_WEB_PATH,
                 web_config=_haul_web_config(
                     data,
-                    auth=auth,
+                    auth=ctx.auth,
                     request=request,
-                    web_default_access_token=web_default_access_token,
+                    web_default_access_token=ctx.web_default_access_token,
                 ),
             ),
             headers={"Cache-Control": "no-store"},
         )
 
     async def travel_web(request):
-        data = data_provider()
+        data = ctx.data_provider()
         return HTMLResponse(
             _render_web_html(
                 _TRAVEL_WEB_PATH,
                 web_config=_haul_web_config(
                     data,
-                    auth=auth,
+                    auth=ctx.auth,
                     request=request,
-                    web_default_access_token=web_default_access_token,
+                    web_default_access_token=ctx.web_default_access_token,
                 ),
             ),
             headers={"Cache-Control": "no-store"},
         )
 
     async def fc_management_web(request):
-        data = data_provider()
+        data = ctx.data_provider()
         return HTMLResponse(
             _render_web_html(
                 _FC_MANAGEMENT_WEB_PATH,
                 web_config=_haul_web_config(
                     data,
-                    auth=auth,
+                    auth=ctx.auth,
                     request=request,
-                    web_default_access_token=web_default_access_token,
+                    web_default_access_token=ctx.web_default_access_token,
                 ),
             ),
             headers={"Cache-Control": "no-store"},
         )
 
     async def missions_web(request):
-        data = data_provider()
+        data = ctx.data_provider()
         return HTMLResponse(
             _render_web_html(
                 _MISSIONS_WEB_PATH,
                 web_config=_haul_web_config(
                     data,
-                    auth=auth,
+                    auth=ctx.auth,
                     request=request,
-                    web_default_access_token=web_default_access_token,
+                    web_default_access_token=ctx.web_default_access_token,
                 ),
             ),
             headers={"Cache-Control": "no-store"},
@@ -687,8 +679,10 @@ def build_observer_server_app(
                     },
                     status_code=400,
                 )
-            _publish_spansh_route_ready(broker, comparison)
-            route_id = _cache_comparison_spansh_route(broker, comparison, range_ly=0.0)
+            _publish_spansh_route_ready(ctx.broker, comparison)
+            route_id = _cache_comparison_spansh_route(
+                ctx.broker, comparison, range_ly=0.0
+            )
             payload = comparison_to_payload(comparison)
             payload["route_id"] = route_id
             return JSONResponse(payload)
@@ -712,8 +706,8 @@ def build_observer_server_app(
         try:
             payload = await asyncio.to_thread(
                 build_and_cache_live_comparison,
-                broker=broker,
-                journal_dir=journal_dir,
+                broker=ctx.broker,
+                journal_dir=ctx.journal_dir,
                 source_system=source_system,
                 destination_system=destination_system,
                 range_ly=range_ly,
@@ -727,8 +721,8 @@ def build_observer_server_app(
     async def route_compare_config(_params: Mapping[str, str]) -> JSONResponse:
         return JSONResponse(
             {
-                "navroute_wait_seconds": route_compare_navroute_wait_seconds,
-                "compare_retry_attempts": route_compare_compare_retry_attempts,
+                "navroute_wait_seconds": ctx.route_compare_navroute_wait_seconds,
+                "compare_retry_attempts": ctx.route_compare_compare_retry_attempts,
             }
         )
 
@@ -743,9 +737,11 @@ def build_observer_server_app(
 
     def read_history() -> tuple[list[dict[str, Any]], int]:
         """Hub: every node's runs, tagged with their node. Standalone: this server's own file."""
-        if hub_side is not None:
-            return hub_side.history.rows()
-        return load_runs(haul_runs_file) if haul_runs_file is not None else ([], 0)
+        if ctx.hub_side is not None:
+            return ctx.hub_side.history.rows()
+        return (
+            load_runs(ctx.haul_runs_file) if ctx.haul_runs_file is not None else ([], 0)
+        )
 
     def answer_haul_stats(body: Any) -> LinkReply:
         """Haul history for a window, node and ship, from the history this server owns; peers ask it too."""
@@ -777,7 +773,7 @@ def build_observer_server_app(
                 "node": node,
                 "ship": ship if ship is not None else ALL,
                 "runs": asdict(runs),
-                **history_options(rows, own_node if hub_side is not None else None),
+                **history_options(rows, own_node if ctx.hub_side is not None else None),
             },
         )
 
@@ -785,8 +781,8 @@ def build_observer_server_app(
         """The trade ledger from this machine's own journals, or None without one."""
         since, until, _ = parse_window(window, datetime.now(SystemLocalTimezone()))
         ledger = (
-            journal_trade_ledger(journal_dir, since, until)
-            if journal_dir is not None
+            journal_trade_ledger(ctx.journal_dir, since, until)
+            if ctx.journal_dir is not None
             else None
         )
         return asdict(ledger) if ledger is not None and ledger.available else None
@@ -837,7 +833,7 @@ def build_observer_server_app(
             )
 
     async def haul_stats_endpoint(request: Request) -> JSONResponse:
-        auth_failure = require_http_auth(request)
+        auth_failure = ctx.require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
         params = request.query_params
@@ -852,23 +848,23 @@ def build_observer_server_app(
             parse_ship_filter(body["ship"])
         except ValueError as exc:
             return JSONResponse({"detail": str(exc)}, status_code=400)
-        if peer_link is not None:
+        if ctx.peer_link is not None:
             # A peer owns no history to show: the hub has every node's runs, this one's included.
             try:
                 reply = await asyncio.to_thread(
-                    peer_link.request,
+                    ctx.peer_link.request,
                     REQUEST_HAUL_STATS,
                     body,
-                    timeout_s=peer_link.request_timeout_s,
+                    timeout_s=ctx.peer_link.request_timeout_s,
                 )
             except HubUnreachable as exc:
-                label = peer_link.hub_label
+                label = ctx.peer_link.hub_label
                 return JSONResponse(
                     {"detail": hub_unreachable_detail(label, exc), "hub": label},
                     status_code=502,
                 )
             reply = LinkReply(
-                reply.status, with_hub_source(reply.body, peer_link.hub_label)
+                reply.status, with_hub_source(reply.body, ctx.peer_link.hub_label)
             )
         else:
             reply = await asyncio.to_thread(answer_haul_stats, body)
@@ -876,7 +872,7 @@ def build_observer_server_app(
             return link_reply_response(reply)
         try:
             # `node` is the history filter; `view_node` is the node the page looks at (its ledger).
-            viewed = viewed_node({"node": params.get("view_node", "")})
+            viewed = ctx.viewed_node({"node": params.get("view_node", "")})
             return JSONResponse(
                 await asyncio.to_thread(
                     with_journal, reply.body, body["window"], node, viewed
@@ -889,37 +885,18 @@ def build_observer_server_app(
 
     def read_recent_markets() -> tuple[MarketSnapshot, ...]:
         return (
-            load_recent_markets(recent_markets_file)
-            if recent_markets_file is not None
+            load_recent_markets(ctx.recent_markets_file)
+            if ctx.recent_markets_file is not None
             else ()
-        )
-
-    def viewed_ship(params: Mapping[str, str]) -> Any:
-        """The ship a page prices trips or fits trip time for: on a hub the picked node's, as it last
-        reported it (so an offline node keeps its last ship), else this server's own."""
-        node_id = viewed_node(params)
-        reported = (
-            hub_side.registry.last_ship(node_id)
-            if hub_side is not None and node_id is not None
-            else None
-        )
-        if reported is None:
-            return getattr(data_provider(), "ship", None)
-        return SimpleNamespace(
-            ship_id=reported.get("id"),
-            ship_type=reported.get("type"),
-            ship_name=reported.get("name"),
-            cargo_capacity=reported.get("cargo_capacity"),
-            laden_jump_range_ly=reported.get("laden_jump_range_ly"),
         )
 
     async def recent_markets(request: Request) -> JSONResponse:
         """The Markets page list: on a hub every node's markets, which peers push up (never relayed)."""
-        auth_failure = require_http_auth(request)
+        auth_failure = ctx.require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
         snapshots = await asyncio.to_thread(read_recent_markets)
-        ship = viewed_ship(request.query_params)
+        ship = ctx.viewed_ship(request.query_params)
         return JSONResponse(
             {
                 "cargo_capacity": _cargo_capacity(ship),
@@ -933,11 +910,11 @@ def build_observer_server_app(
 
     async def market_compare(request: Request) -> JSONResponse:
         """Best deal between two listed markets, for the Markets page's ship (`viewed_ship`)."""
-        auth_failure = require_http_auth(request)
+        auth_failure = ctx.require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
         params = request.query_params
-        ship = viewed_ship(params)
+        ship = ctx.viewed_ship(params)
         try:
             market_x_id = int(params.get("x", ""))
             market_y_id = int(params.get("y", ""))
@@ -1024,37 +1001,37 @@ def build_observer_server_app(
     ) -> tuple[dict[int, StoredPrices], str | None]:
         """EDDN prices for these markets from this server's store, or from the hub on a peer, and a hint
         when they cannot be known (the comparison then uses our own visits alone)."""
-        if peer_link is not None:
+        if ctx.peer_link is not None:
             try:
-                reply = peer_link.request(
+                reply = ctx.peer_link.request(
                     REQUEST_MARKET_PRICES,
                     {"market_ids": market_ids},
-                    timeout_s=peer_link.request_timeout_s,
+                    timeout_s=ctx.peer_link.request_timeout_s,
                 )
                 return _stored_prices_from_payload(reply.body["markets"], names), None
             except (HubUnreachable, KeyError, TypeError, ValueError) as exc:
-                return {}, hub_unreachable_detail(peer_link.hub_label, exc)
-        if market_database_file is None:
+                return {}, hub_unreachable_detail(ctx.peer_link.hub_label, exc)
+        if ctx.market_database_file is None:
             return {}, "EDDN prices come from the hub."
-        return read_stored_prices(market_database_file, market_ids, names), None
+        return read_stored_prices(ctx.market_database_file, market_ids, names), None
 
     def read_station_facts(
         stations: list[dict[str, Any]],
     ) -> tuple[list[StationFacts], str | None]:
         """Station facts here, or from the hub on a peer, and a hint when they cannot be known."""
-        if peer_link is not None:
+        if ctx.peer_link is not None:
             try:
-                reply = peer_link.request(
+                reply = ctx.peer_link.request(
                     REQUEST_STATION_FACTS,
                     {"stations": stations},
-                    timeout_s=peer_link.request_timeout_s,
+                    timeout_s=ctx.peer_link.request_timeout_s,
                 )
                 return [
                     StationFacts(**{**entry, "coords": _coords(entry.get("coords"))})
                     for entry in reply.body["stations"]
                 ], None
             except (HubUnreachable, KeyError, TypeError) as exc:
-                hint = hub_unreachable_detail(peer_link.hub_label, exc)
+                hint = hub_unreachable_detail(ctx.peer_link.hub_label, exc)
                 return [
                     gather_facts(
                         int(s["market_id"]), str(s["station"]), str(s["system"]), []
@@ -1063,7 +1040,9 @@ def build_observer_server_app(
                 ], hint
         # A peer without a hub address yet (discovery comes later) owns no station facts.
         hint = (
-            "Station facts come from the hub." if market_database_file is None else None
+            "Station facts come from the hub."
+            if ctx.market_database_file is None
+            else None
         )
         return station_facts(stations), hint
 
@@ -1071,7 +1050,7 @@ def build_observer_server_app(
         """EDCR's own trip time and profit per hour for `/haul`'s Inara routes, for the viewed ship
         (`viewed_ship`), beside Inara's figures. Body: {"routes": [{from_station, from_system, to_station,
         to_system, from_station_distance, to_station_distance, profit_per_trip, profit_per_hour}, ...]}."""
-        auth_failure = require_http_auth(request)
+        auth_failure = ctx.require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
         try:
@@ -1096,7 +1075,7 @@ def build_observer_server_app(
                 },
                 status_code=400,
             )
-        ship = viewed_ship(request.query_params)
+        ship = ctx.viewed_ship(request.query_params)
         ship_laden = getattr(ship, "laden_jump_range_ly", None)
         try:
             search_defaults = await asyncio.to_thread(load_haul_search_config)
@@ -1187,8 +1166,8 @@ def build_observer_server_app(
             "stations": {"x": asdict(facts[0]), "y": asdict(facts[1])},
             "hint": hint,
         }
-        if peer_link is not None:
-            trip["hub"] = peer_link.hub_label
+        if ctx.peer_link is not None:
+            trip["hub"] = ctx.peer_link.hub_label
         return {"trip": trip}
 
     def read_measured(
@@ -1205,7 +1184,7 @@ def build_observer_server_app(
         ship_id = getattr(ship, "ship_id", None)
         measured = None
         hint = None
-        if peer_link is not None:
+        if ctx.peer_link is not None:
             body = {
                 "stations": [
                     {"station": m.station, "system": m.system}
@@ -1215,14 +1194,14 @@ def build_observer_server_app(
                 "window": window,
             }
             try:
-                reply = peer_link.request(
-                    REQUEST_MEASURED, body, timeout_s=peer_link.request_timeout_s
+                reply = ctx.peer_link.request(
+                    REQUEST_MEASURED, body, timeout_s=ctx.peer_link.request_timeout_s
                 )
                 measured = reply.body["measured"] if reply.status == 200 else None
                 if reply.status != 200:
-                    hint = f"Hub {peer_link.hub_label}: {reply.body.get('detail')}"
+                    hint = f"Hub {ctx.peer_link.hub_label}: {reply.body.get('detail')}"
             except (HubUnreachable, KeyError, TypeError, AttributeError) as exc:
-                hint = hub_unreachable_detail(peer_link.hub_label, exc)
+                hint = hub_unreachable_detail(ctx.peer_link.hub_label, exc)
         else:
             try:
                 rows, _ = read_history()
@@ -1250,12 +1229,12 @@ def build_observer_server_app(
         """The trip time model for the ship and its `/api/time-model` payload (`view`: another fit to show);
         a peer asks its hub, which keeps the journal events and the settings, and falls back to its own
         configured model."""
-        if peer_link is not None:
+        if ctx.peer_link is not None:
             try:
-                reply = peer_link.request(
+                reply = ctx.peer_link.request(
                     REQUEST_TIME_MODEL,
                     {"ship_id": ship_id, "view": view},
-                    timeout_s=peer_link.request_timeout_s,
+                    timeout_s=ctx.peer_link.request_timeout_s,
                 )
                 model = (
                     model_from_payload(reply.body.get("active"))
@@ -1263,14 +1242,11 @@ def build_observer_server_app(
                     else None
                 )
                 if model is not None:
-                    return model, {**reply.body, "hub": peer_link.hub_label}
+                    return model, {**reply.body, "hub": ctx.peer_link.hub_label}
             except (HubUnreachable, AttributeError):
                 pass
-        return time_models.active(ship_id).model, time_models.payload(ship_id, view)
-
-    def own_ship_id() -> int | None:
-        return _ship_id_value(
-            getattr(getattr(data_provider(), "ship", None), "ship_id", None)
+        return ctx.time_models.active(ship_id).model, ctx.time_models.payload(
+            ship_id, view
         )
 
     def answer_time_model(body: Any) -> LinkReply:
@@ -1284,7 +1260,7 @@ def build_observer_server_app(
         except ValueError as exc:
             return LinkReply(400, {"detail": str(exc)})
         return LinkReply(
-            200, time_models.payload(_ship_id_value(body.get("ship_id")), view)
+            200, ctx.time_models.payload(_ship_id_value(body.get("ship_id")), view)
         )
 
     async def time_model_endpoint(params: Mapping[str, str]) -> JSONResponse:
@@ -1294,17 +1270,17 @@ def build_observer_server_app(
             view = parse_fit_ship(params["fit"]) if params.get("fit") else None
         except ValueError as exc:
             return JSONResponse({"detail": str(exc)}, status_code=400)
-        ship_id = _ship_id_value(getattr(viewed_ship(params), "ship_id", None))
+        ship_id = _ship_id_value(getattr(ctx.viewed_ship(params), "ship_id", None))
         payload = await asyncio.to_thread(lambda: read_time_model(ship_id, view)[1])
         return JSONResponse(payload)
 
     def station_facts(stations: list[dict[str, Any]]) -> list[StationFacts]:
         """Facts from this server's store, then Ardent for what it lacks; a peer's requests land here too."""
         store = None
-        if market_database_file is not None and market_database_file.exists():
+        if ctx.market_database_file is not None and ctx.market_database_file.exists():
             try:
                 store = sqlite3.connect(
-                    f"file:{market_database_file}?mode=ro", uri=True
+                    f"file:{ctx.market_database_file}?mode=ro", uri=True
                 )
             except sqlite3.Error:
                 store = None
@@ -1312,9 +1288,9 @@ def build_observer_server_app(
             sources: list[tuple[str, FactLookup]] = []
             if store is not None:
                 sources.append(("store", store_lookup(store)))
-            if ardent_lookup is not None:
+            if ctx.ardent_lookup is not None:
                 # Asked only for what the store lacks; a failed lookup just leaves "-".
-                sources.append(("ardent", ardent_lookup))
+                sources.append(("ardent", ctx.ardent_lookup))
             return [
                 gather_facts(
                     int(s["market_id"]), str(s["station"]), str(s["system"]), sources
@@ -1357,7 +1333,7 @@ def build_observer_server_app(
             for item in market_items(snapshot)
         }
         try:
-            stored = read_stored_prices(market_database_file, market_ids, names)
+            stored = read_stored_prices(ctx.market_database_file, market_ids, names)
         except sqlite3.Error as exc:
             return LinkReply(503, {"detail": f"Cannot read the market database: {exc}"})
         return LinkReply(
@@ -1383,13 +1359,15 @@ def build_observer_server_app(
                 400, {"detail": 'body must be {"callsigns": [callsign, ...]}'}
             )
         if (
-            market_database_file is None
-            or not market_database_file.exists()
+            ctx.market_database_file is None
+            or not ctx.market_database_file.exists()
             or not callsigns
         ):
             return LinkReply(200, {"names": {}})
         try:
-            store = sqlite3.connect(f"file:{market_database_file}?mode=ro", uri=True)
+            store = sqlite3.connect(
+                f"file:{ctx.market_database_file}?mode=ro", uri=True
+            )
         except sqlite3.Error as exc:
             return LinkReply(503, {"detail": f"Cannot read the market database: {exc}"})
         try:
@@ -1406,12 +1384,12 @@ def build_observer_server_app(
 
     async def carrier_names_endpoint(request: Request) -> JSONResponse:
         """`?callsign=Q8N-BVT&callsign=...` -> {"names": {callsign: name}}; only callsigns with a known name."""
-        auth_failure = require_http_auth(request)
+        auth_failure = ctx.require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
         body = {"callsigns": request.query_params.getlist("callsign")[:200]}
-        if peer_link is not None:
-            return await ask_hub(REQUEST_CARRIER_NAMES, body)
+        if ctx.peer_link is not None:
+            return await ctx.ask_hub(REQUEST_CARRIER_NAMES, body)
         return link_reply_response(await asyncio.to_thread(answer_carrier_names, body))
 
     def answer_station_types(body: Any) -> LinkReply:
@@ -1427,14 +1405,14 @@ def build_observer_server_app(
                 400, {"detail": 'body must be {"stations": [{system, station}, ...]}'}
             )
         if (
-            market_database_file is None
-            or not market_database_file.exists()
+            ctx.market_database_file is None
+            or not ctx.market_database_file.exists()
             or not entries
         ):
             return LinkReply(200, {"stations": []})
         try:
             with closing(
-                sqlite3.connect(f"file:{market_database_file}?mode=ro", uri=True)
+                sqlite3.connect(f"file:{ctx.market_database_file}?mode=ro", uri=True)
             ) as store:
                 stations = []
                 for entry in entries[:200]:
@@ -1458,7 +1436,7 @@ def build_observer_server_app(
             return LinkReply(503, {"detail": f"Cannot read the market database: {exc}"})
 
     async def station_types_endpoint(request: Request) -> JSONResponse:
-        auth_failure = require_http_auth(request)
+        auth_failure = ctx.require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
         systems = request.query_params.getlist("system")
@@ -1474,16 +1452,16 @@ def build_observer_server_app(
                 for system, station in zip(systems[:200], stations[:200])
             ]
         }
-        if peer_link is not None:
-            return await ask_hub(REQUEST_STATION_TYPES, body)
+        if ctx.peer_link is not None:
+            return await ctx.ask_hub(REQUEST_STATION_TYPES, body)
         return link_reply_response(await asyncio.to_thread(answer_station_types, body))
 
     def answer_fleet_carriers(body: Any) -> LinkReply:
         """Where our fleet carriers are, from every node's journal events; a peer's requests land here too."""
-        if journal_events_file is None or not journal_events_file.exists():
+        if ctx.journal_events_file is None or not ctx.journal_events_file.exists():
             return LinkReply(200, {"carriers": []})
         try:
-            db = sqlite3.connect(f"file:{journal_events_file}?mode=ro", uri=True)
+            db = sqlite3.connect(f"file:{ctx.journal_events_file}?mode=ro", uri=True)
         except sqlite3.Error as exc:
             return LinkReply(503, {"detail": f"Cannot read the journal events: {exc}"})
         try:
@@ -1502,11 +1480,11 @@ def build_observer_server_app(
 
     async def fleet_carriers_endpoint(request: Request) -> JSONResponse:
         """{"carriers": [...]}: the hub answers from its own store whichever node a page picked."""
-        auth_failure = require_http_auth(request)
+        auth_failure = ctx.require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
-        if peer_link is not None:
-            return await ask_hub(REQUEST_FLEET_CARRIERS, {})
+        if ctx.peer_link is not None:
+            return await ctx.ask_hub(REQUEST_FLEET_CARRIERS, {})
         return link_reply_response(await asyncio.to_thread(answer_fleet_carriers, {}))
 
     def answer_transport_missions(body: Any) -> LinkReply:
@@ -1518,10 +1496,10 @@ def build_observer_server_app(
             not isinstance(node_id, str) or not node_id.strip()
         ):
             return LinkReply(400, {"detail": "node_id must be a nonempty string"})
-        if journal_events_file is None or not journal_events_file.exists():
+        if ctx.journal_events_file is None or not ctx.journal_events_file.exists():
             return LinkReply(200, {"missions": []})
         try:
-            db = sqlite3.connect(f"file:{journal_events_file}?mode=ro", uri=True)
+            db = sqlite3.connect(f"file:{ctx.journal_events_file}?mode=ro", uri=True)
         except sqlite3.Error as exc:
             return LinkReply(503, {"detail": f"Cannot read the journal events: {exc}"})
         try:
@@ -1532,13 +1510,13 @@ def build_observer_server_app(
             db.close()
 
     async def transport_missions_endpoint(request: Request) -> JSONResponse:
-        auth_failure = require_http_auth(request)
+        auth_failure = ctx.require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
         node_id = own_node.node_id if own_node is not None else None
-        if peer_link is not None:
-            return await ask_hub(REQUEST_TRANSPORT_MISSIONS, {"node_id": node_id})
-        if hub_side is not None:
+        if ctx.peer_link is not None:
+            return await ctx.ask_hub(REQUEST_TRANSPORT_MISSIONS, {"node_id": node_id})
+        if ctx.hub_side is not None:
             node_id = (request.query_params.get("node") or "").strip() or node_id
         return link_reply_response(
             await asyncio.to_thread(answer_transport_missions, {"node_id": node_id})
@@ -1563,18 +1541,21 @@ def build_observer_server_app(
                 400,
                 {"detail": "body must contain targets with label and nonempty system"},
             )
-        if journal_events_file is None or not journal_events_file.exists():
+        if ctx.journal_events_file is None or not ctx.journal_events_file.exists():
             return LinkReply(200, {"carriers": []})
         journal_db = None
         market_db = None
         try:
             journal_db = sqlite3.connect(
-                f"file:{journal_events_file}?mode=ro", uri=True
+                f"file:{ctx.journal_events_file}?mode=ro", uri=True
             )
             carriers = read_carrier_positions(journal_db)
-            if market_database_file is not None and market_database_file.exists():
+            if (
+                ctx.market_database_file is not None
+                and ctx.market_database_file.exists()
+            ):
                 market_db = sqlite3.connect(
-                    f"file:{market_database_file}?mode=ro", uri=True
+                    f"file:{ctx.market_database_file}?mode=ro", uri=True
                 )
             names = [carrier.system for carrier in carriers if carrier.system]
             names.extend(target["system"] for target in targets)
@@ -1620,7 +1601,7 @@ def build_observer_server_app(
                 journal_db.close()
 
     async def carrier_targets_endpoint(request: Request) -> JSONResponse:
-        auth_failure = require_http_auth(request)
+        auth_failure = ctx.require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
         body = {
@@ -1630,8 +1611,8 @@ def build_observer_server_app(
                 if (system := request.query_params.get(label, "").strip())
             ]
         }
-        if peer_link is not None:
-            return await ask_hub(REQUEST_CARRIER_TARGETS, body)
+        if ctx.peer_link is not None:
+            return await ctx.ask_hub(REQUEST_CARRIER_TARGETS, body)
         return link_reply_response(
             await asyncio.to_thread(answer_carrier_targets, body)
         )
@@ -1679,40 +1660,40 @@ def build_observer_server_app(
         )
 
     def answer_eddn_status(_body: Any) -> LinkReply:
-        status = eddn_status() if eddn_status is not None else {"enabled": False}
+        status = (
+            ctx.eddn_status() if ctx.eddn_status is not None else {"enabled": False}
+        )
         return LinkReply(
             200,
             {
                 **status,
-                "database_io": peer_link is None
-                and export_market_db is not None
-                and import_market_db is not None,
+                "database_io": ctx.peer_link is None
+                and ctx.export_market_db is not None
+                and ctx.import_market_db is not None,
             },
         )
 
     async def eddn_status_endpoint(request: Request) -> JSONResponse:
-        auth_failure = require_http_auth(request)
+        auth_failure = ctx.require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
-        if peer_link is not None:
-            response = await ask_hub(REQUEST_EDDN_STATUS, {})
+        if ctx.peer_link is not None:
+            response = await ctx.ask_hub(REQUEST_EDDN_STATUS, {})
             payload = json.loads(response.body)
             return JSONResponse(
                 {**payload, "database_io": False}, status_code=response.status_code
             )
         return link_reply_response(await asyncio.to_thread(answer_eddn_status, {}))
 
-    database_io_lock = asyncio.Lock()
-
     def database_io_failure(request: Request, available: bool) -> JSONResponse | None:
-        failure = require_http_auth(request)
+        failure = ctx.require_http_auth(request)
         if failure is not None:
             return failure
-        if peer_link is not None:
+        if ctx.peer_link is not None:
             return JSONResponse(
                 {
                     "detail": "The market database lives on the hub; import/export on "
-                    + peer_link.hub_label
+                    + ctx.peer_link.hub_label
                 },
                 status_code=409,
             )
@@ -1720,7 +1701,7 @@ def build_observer_server_app(
             return JSONResponse(
                 {"detail": "This server has no market store"}, status_code=503
             )
-        if database_io_lock.locked():
+        if ctx.database_io_lock.locked():
             return JSONResponse(
                 {"detail": "An import or export is already running"}, status_code=409
             )
@@ -1745,17 +1726,19 @@ def build_observer_server_app(
                 try:
                     await asyncio.to_thread(shutil.rmtree, Path(self.path).parent)
                 finally:
-                    database_io_lock.release()
+                    ctx.database_io_lock.release()
 
     async def eddn_export_endpoint(request: Request) -> Response:
-        failure = database_io_failure(request, export_market_db is not None)
+        failure = database_io_failure(request, ctx.export_market_db is not None)
         if failure is not None:
             return failure
         services = request.query_params.get("services", "1")
         if services not in ("0", "1"):
             return JSONResponse({"detail": "services must be 1 or 0"}, status_code=400)
-        await database_io_lock.acquire()
-        task = asyncio.create_task(asyncio.to_thread(export_market_db, services == "1"))
+        await ctx.database_io_lock.acquire()
+        task = asyncio.create_task(
+            asyncio.to_thread(ctx.export_market_db, services == "1")
+        )
         try:
             path = await asyncio.shield(task)
             return ExportResponse(
@@ -1766,23 +1749,23 @@ def build_observer_server_app(
                 path = await task
                 await asyncio.to_thread(shutil.rmtree, path.parent)
             finally:
-                database_io_lock.release()
+                ctx.database_io_lock.release()
             raise
         except Exception as exc:
-            database_io_lock.release()
+            ctx.database_io_lock.release()
             return JSONResponse(
                 {"detail": f"Cannot export market database: {exc}"}, status_code=500
             )
 
     async def eddn_import_endpoint(request: Request) -> JSONResponse:
-        failure = database_io_failure(request, import_market_db is not None)
+        failure = database_io_failure(request, ctx.import_market_db is not None)
         if failure is not None:
             return failure
-        async with database_io_lock:
+        async with ctx.database_io_lock:
             length = request.headers.get("content-length")
             if length is not None:
                 try:
-                    oversized = int(length) > database_upload_limit
+                    oversized = int(length) > ctx.database_upload_limit
                 except ValueError:
                     return JSONResponse(
                         {"detail": "Invalid Content-Length"}, status_code=400
@@ -1799,7 +1782,7 @@ def build_observer_server_app(
                         size = 0
                         async for chunk in request.stream():
                             size += len(chunk)
-                            if size > database_upload_limit:
+                            if size > ctx.database_upload_limit:
                                 return JSONResponse(
                                     {
                                         "detail": "Upload exceeds the compressed size limit"
@@ -1807,7 +1790,7 @@ def build_observer_server_app(
                                     status_code=413,
                                 )
                             await database_work(output.write, chunk)
-                    result = await database_work(import_market_db, path)
+                    result = await database_work(ctx.import_market_db, path)
                     return JSONResponse(
                         {
                             "imported": asdict(result.counts),
@@ -1842,15 +1825,15 @@ def build_observer_server_app(
     eddn_enable_lock = asyncio.Lock()
 
     async def enable_eddn_endpoint(request: Request) -> JSONResponse:
-        auth_failure = require_http_auth(request)
+        auth_failure = ctx.require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
-        if peer_link is not None:
+        if ctx.peer_link is not None:
             return JSONResponse(
                 {"detail": "EDDN listens on the hub; enable it on the hub"},
                 status_code=409,
             )
-        if config_file is None:
+        if ctx.config_file is None:
             return JSONResponse(
                 {"detail": "This server has no config file to save to"}, status_code=503
             )
@@ -1859,8 +1842,8 @@ def build_observer_server_app(
             if status.body.get("enabled"):
                 return link_reply_response(status)
             try:
-                await asyncio.to_thread(save_eddn_enabled, config_file)
-                await asyncio.to_thread(start_eddn)
+                await asyncio.to_thread(save_eddn_enabled, ctx.config_file)
+                await asyncio.to_thread(ctx.start_eddn)
             except (OSError, ConfigError, RuntimeError) as exc:
                 return JSONResponse(
                     {"detail": f"Cannot enable EDDN: {exc}"}, status_code=500
@@ -1868,39 +1851,39 @@ def build_observer_server_app(
             return link_reply_response(await asyncio.to_thread(answer_eddn_status, {}))
 
     async def hub_status_endpoint(request: Request) -> JSONResponse:
-        auth_failure = require_http_auth(request)
+        auth_failure = ctx.require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
         # `muted`: the hub voices this node's callouts, so its own pages say why they are quiet.
-        if peer_link is not None:
+        if ctx.peer_link is not None:
             return JSONResponse(
                 {
-                    **await asyncio.to_thread(peer_link.status),
-                    "muted": broker.callouts_muted,
+                    **await asyncio.to_thread(ctx.peer_link.status),
+                    "muted": ctx.broker.callouts_muted,
                 }
             )
-        if hub_side is not None:
-            local = hub_side.registry.local
+        if ctx.hub_side is not None:
+            local = ctx.hub_side.registry.local
             return JSONResponse(
                 {
                     "configured": True,
                     "role": "hub",
                     "node_id": local.node_id,
                     "node_name": local.name,
-                    "peers_connected": hub_side.registry.connected_peers(),
-                    "muted": broker.callouts_muted,
+                    "peers_connected": ctx.hub_side.registry.connected_peers(),
+                    "muted": ctx.broker.callouts_muted,
                 }
             )
         return JSONResponse({"configured": False, "role": "standalone"})
 
     async def nodes_endpoint(request: Request) -> JSONResponse:
-        auth_failure = require_http_auth(request)
+        auth_failure = ctx.require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
-        if hub_side is None:
+        if ctx.hub_side is None:
             return JSONResponse({"detail": "Only a hub lists nodes"}, status_code=404)
-        nodes = hub_side.registry.nodes()
-        local_state = await asyncio.to_thread(lambda: node_state(data_provider()))
+        nodes = ctx.hub_side.registry.nodes()
+        local_state = await asyncio.to_thread(lambda: node_state(ctx.data_provider()))
         return JSONResponse(
             {
                 "nodes": [
@@ -1912,17 +1895,17 @@ def build_observer_server_app(
 
     async def recommend_night_endpoint(request: Request) -> JSONResponse:
         """Night mode for Better routes callouts on this server; POST {"enabled": bool} switches it."""
-        auth_failure = require_http_auth(request)
+        auth_failure = ctx.require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
-        if night_mode is None:
+        if ctx.night_mode is None:
             return JSONResponse(
                 {"detail": "Night mode is not available"}, status_code=404
             )
         if request.method == "GET":
-            return JSONResponse(night_mode.settings())
+            return JSONResponse(ctx.night_mode.settings())
         try:
-            return JSONResponse(night_mode.update(await request.json()))
+            return JSONResponse(ctx.night_mode.update(await request.json()))
         except ValueError as exc:
             return JSONResponse(
                 {"detail": str(exc) or "body must be JSON"}, status_code=400
@@ -1930,15 +1913,15 @@ def build_observer_server_app(
 
     async def hub_voice_endpoint(request: Request) -> JSONResponse:
         """Which node the hub voices and whether its speakers are on (plan 0015 step 7); POST changes them."""
-        auth_failure = require_http_auth(request)
+        auth_failure = ctx.require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
-        if hub_side is None:
+        if ctx.hub_side is None:
             return JSONResponse({"detail": "Only a hub voices nodes"}, status_code=404)
         if request.method == "GET":
-            return JSONResponse(hub_side.voice.settings())
+            return JSONResponse(ctx.hub_side.voice.settings())
         try:
-            return JSONResponse(hub_side.voice.update(await request.json()))
+            return JSONResponse(ctx.hub_side.voice.update(await request.json()))
         except ValueError as exc:
             return JSONResponse(
                 {"detail": str(exc) or "body must be JSON"}, status_code=400
@@ -1946,16 +1929,16 @@ def build_observer_server_app(
 
     async def hub_voice_listen(websocket: WebSocket) -> None:
         """A hub page listening: the voice settings, then every voiced callout (text, WAV or null)."""
-        if not auth.is_websocket_authorized(websocket):
+        if not ctx.auth.is_websocket_authorized(websocket):
             await websocket.close(code=4401, reason="authentication required")
             return
-        if hub_side is None:
+        if ctx.hub_side is None:
             await websocket.close(code=4404, reason="not a hub")
             return
         await websocket.accept()
         loop = asyncio.get_running_loop()
         queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
-        remove = hub_side.voice.add_listener(
+        remove = ctx.hub_side.voice.add_listener(
             lambda message: loop.call_soon_threadsafe(queue.put_nowait, message)
         )
 
@@ -1985,7 +1968,7 @@ def build_observer_server_app(
             remove()
 
     def route_ship_inputs() -> dict[str, Any]:
-        data = data_provider()
+        data = ctx.data_provider()
         try:
             search_defaults = load_haul_search_config()
         except (OSError, HaulSearchConfigError):
@@ -2014,12 +1997,12 @@ def build_observer_server_app(
         """Routes from this server's market store."""
         if not isinstance(params, dict):
             return LinkReply(400, {"detail": "route params must be an object"})
-        if market_database_file is None:
+        if ctx.market_database_file is None:
             return LinkReply(
                 404,
                 {"detail": "This peer has no market database; the hub serves routes"},
             )
-        if not market_database_file.exists():
+        if not ctx.market_database_file.exists():
             return LinkReply(404, {"detail": "The market database has no data yet"})
         try:
             query = parse_route_query(
@@ -2032,10 +2015,10 @@ def build_observer_server_app(
             for snapshot in read_recent_markets()
             for item in market_items(snapshot)
         }
-        active = time_models.active(ship_id)
+        active = ctx.time_models.active(ship_id)
         try:
             payload = run_route_query(
-                market_database_file,
+                ctx.market_database_file,
                 query,
                 time_model=active.model,
                 display_names=names,
@@ -2045,10 +2028,12 @@ def build_observer_server_app(
             return LinkReply(404, {"detail": str(exc)})
         except sqlite3.Error as exc:
             return LinkReply(503, {"detail": f"Cannot read the market database: {exc}"})
-        return LinkReply(200, {**payload, "time_model": time_models.payload(ship_id)})
+        return LinkReply(
+            200, {**payload, "time_model": ctx.time_models.payload(ship_id)}
+        )
 
     async def eddn_routes(query: Mapping[str, str]) -> JSONResponse:
-        ship = viewed_ship(query)
+        ship = ctx.viewed_ship(query)
         params = with_ship_laden_range(query, ship)
         source = (
             "entered"
@@ -2069,23 +2054,23 @@ def build_observer_server_app(
         return response
 
     async def resolved_eddn_routes(params: dict[str, str]) -> JSONResponse:
-        if peer_link is not None:
+        if ctx.peer_link is not None:
             # The hub answers for this ship and this server's search settings, not its own.
             ship_inputs = await asyncio.to_thread(route_ship_inputs)
             body = {
                 **resolve_route_params(params, **ship_inputs),
-                "ship_id": own_ship_id(),
+                "ship_id": ctx.own_ship_id(),
             }
-            return await ask_hub(REQUEST_EDDN_ROUTES, body)
+            return await ctx.ask_hub(REQUEST_EDDN_ROUTES, body)
         ship_inputs = await asyncio.to_thread(route_ship_inputs)
-        ship_id = own_ship_id()
-        node_id = viewed_node(params)
+        ship_id = ctx.own_ship_id()
+        node_id = ctx.viewed_node(params)
         if node_id is not None:
-            assert hub_side is not None
+            assert ctx.hub_side is not None
             node = next(
                 (
                     item
-                    for item in hub_side.registry.nodes()
+                    for item in ctx.hub_side.registry.nodes()
                     if item["node_id"] == node_id
                 ),
                 None,
@@ -2135,7 +2120,7 @@ def build_observer_server_app(
         )
 
     async def eddn_routes_endpoint(request: Request) -> JSONResponse:
-        auth_failure = require_http_auth(request)
+        auth_failure = ctx.require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
         return await eddn_routes(request.query_params)
@@ -2154,7 +2139,7 @@ def build_observer_server_app(
             )
         except ValueError as exc:
             return LinkReply(400, {"detail": str(exc)})
-        if market_database_file is None or not market_database_file.exists():
+        if ctx.market_database_file is None or not ctx.market_database_file.exists():
             return LinkReply(404, {"detail": "The market database has no data yet"})
         names = {
             item.commodity: item.name
@@ -2166,17 +2151,20 @@ def build_observer_server_app(
         spansh, count, errors = [], None, []
         try:
             reference = hub_system_coordinates(
-                market_database_file, query.reference_system
+                ctx.market_database_file, query.reference_system
             )
             if query.reference_system and reference is None and query.use_spansh:
                 try:
                     reference = lookup_system_coordinates(
-                        query.reference_system, spansh_post
+                        query.reference_system, ctx.spansh_post
                     )
                 except Exception as exc:
                     errors.append(str(exc) or type(exc).__name__)
             hub, hidden, hidden_markets = query_hub_store(
-                market_database_file, query, now=now, reference_coordinates=reference
+                ctx.market_database_file,
+                query,
+                now=now,
+                reference_coordinates=reference,
             )
         except UnknownSystemError:
             return LinkReply(404, {"detail": "Unknown system"})
@@ -2185,7 +2173,7 @@ def build_observer_server_app(
         if query.use_spansh:
             try:
                 spansh, count, skipped = search_cheapest(
-                    query, name, spansh_post, now=now
+                    query, name, ctx.spansh_post, now=now
                 )
                 if skipped:
                     errors.append(f"{skipped} Spansh rows skipped")
@@ -2196,21 +2184,21 @@ def build_observer_server_app(
         return LinkReply(200, cheapest_payload(result, query, name, now=now))
 
     async def cheapest_markets_endpoint(request: Request) -> JSONResponse:
-        auth_failure = require_http_auth(request)
+        auth_failure = ctx.require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
         params = dict(request.query_params)
         inputs = await asyncio.to_thread(route_ship_inputs)
         ship_type = (
-            getattr(getattr(data_provider(), "ship", None), "ship_type", "") or ""
+            getattr(getattr(ctx.data_provider(), "ship", None), "ship_type", "") or ""
         )
-        node_id = viewed_node(params)
+        node_id = ctx.viewed_node(params)
         if node_id is not None:
-            assert hub_side is not None
+            assert ctx.hub_side is not None
             node = next(
                 (
                     item
-                    for item in hub_side.registry.nodes()
+                    for item in ctx.hub_side.registry.nodes()
                     if item["node_id"] == node_id
                 ),
                 None,
@@ -2272,8 +2260,8 @@ def build_observer_server_app(
             "carriers": str(int(query.include_carriers)),
             "spansh": str(int(query.use_spansh)),
         }
-        if peer_link is not None:
-            return await ask_hub(REQUEST_CHEAPEST_MARKETS, body)
+        if ctx.peer_link is not None:
+            return await ctx.ask_hub(REQUEST_CHEAPEST_MARKETS, body)
         return link_reply_response(
             await asyncio.to_thread(answer_cheapest_markets, body)
         )
@@ -2290,17 +2278,17 @@ def build_observer_server_app(
             query = parse_service_query(body, current_system="", ship_pad="L")
         except ValueError as exc:
             return LinkReply(400, {"detail": str(exc)})
-        if market_database_file is None or not market_database_file.exists():
+        if ctx.market_database_file is None or not ctx.market_database_file.exists():
             return LinkReply(404, {"detail": "The market database has no data yet"})
         error = ""
         try:
             origin = hub_system_coordinates(
-                market_database_file, query.reference_system
+                ctx.market_database_file, query.reference_system
             )
             if origin is None and query.use_spansh:
                 try:
                     origin = lookup_system_coordinates(
-                        query.reference_system, spansh_post
+                        query.reference_system, ctx.spansh_post
                     )
                 except Exception as exc:
                     error = f"Cannot resolve system coordinates: {exc}"
@@ -2308,10 +2296,10 @@ def build_observer_server_app(
                 return LinkReply(404, {"detail": "Unknown system"})
             if origin is None and not error:
                 error = "No coordinates found for reference system"
-            hub, hidden = query_hub_services(market_database_file, query, origin)
+            hub, hidden = query_hub_services(ctx.market_database_file, query, origin)
             with closing(
                 sqlite3.connect(
-                    market_database_file.resolve().as_uri() + "?mode=ro", uri=True
+                    ctx.market_database_file.resolve().as_uri() + "?mode=ro", uri=True
                 )
             ) as store:
                 hub_known = store.execute(
@@ -2324,7 +2312,7 @@ def build_observer_server_app(
         asked = query.use_spansh and label is not None
         if asked:
             try:
-                spansh, count = search_service(query, label, spansh_post)
+                spansh, count = search_service(query, label, ctx.spansh_post)
             except Exception as exc:
                 error = "; ".join(filter(None, (error, str(exc) or type(exc).__name__)))
         elif query.use_spansh:
@@ -2356,21 +2344,21 @@ def build_observer_server_app(
         )
 
     async def nearest_services_endpoint(request: Request) -> JSONResponse:
-        auth_failure = require_http_auth(request)
+        auth_failure = ctx.require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
         params = dict(request.query_params)
         inputs = await asyncio.to_thread(route_ship_inputs)
         ship_type = (
-            getattr(getattr(data_provider(), "ship", None), "ship_type", "") or ""
+            getattr(getattr(ctx.data_provider(), "ship", None), "ship_type", "") or ""
         )
-        node_id = viewed_node(params)
+        node_id = ctx.viewed_node(params)
         if node_id is not None:
-            assert hub_side is not None
+            assert ctx.hub_side is not None
             node = next(
                 (
                     item
-                    for item in hub_side.registry.nodes()
+                    for item in ctx.hub_side.registry.nodes()
                     if item["node_id"] == node_id
                 ),
                 None,
@@ -2425,42 +2413,14 @@ def build_observer_server_app(
             "carriers": str(int(query.include_carriers)),
             "spansh": str(int(query.use_spansh)),
         }
-        if peer_link is not None:
-            return await ask_hub(REQUEST_NEAREST_SERVICES, body)
+        if ctx.peer_link is not None:
+            return await ctx.ask_hub(REQUEST_NEAREST_SERVICES, body)
         return link_reply_response(
             await asyncio.to_thread(answer_nearest_services, body)
         )
 
     def link_reply_response(reply: LinkReply) -> JSONResponse:
         return JSONResponse(reply.body, status_code=reply.status)
-
-    async def ask_hub(kind: str, body: Any) -> JSONResponse:
-        assert peer_link is not None
-        try:
-            reply = await asyncio.to_thread(
-                peer_link.request,
-                kind,
-                body,
-                timeout_s=(
-                    peer_link.search_timeout_s
-                    if kind
-                    in {
-                        REQUEST_EDDN_ROUTES,
-                        REQUEST_CHEAPEST_MARKETS,
-                        REQUEST_NEAREST_SERVICES,
-                    }
-                    else peer_link.request_timeout_s
-                ),
-            )
-        except HubUnreachable as exc:
-            label = peer_link.hub_label
-            return JSONResponse(
-                {"detail": hub_unreachable_detail(label, exc), "hub": label},
-                status_code=502,
-            )
-        return JSONResponse(
-            with_hub_source(reply.body, peer_link.hub_label), status_code=reply.status
-        )
 
     def answer_haul_search(body: Any) -> LinkReply:
         """A peer's Inara search; it runs here and leaves this server's `haul_search.toml` alone."""
@@ -2473,7 +2433,7 @@ def build_observer_server_app(
                 },
             )
         try:
-            search = _haul_search_from_payload(body, data=data_provider())
+            search = _haul_search_from_payload(body, data=ctx.data_provider())
             result = _run_haul_search(search, peer_link=None)
         except _HaulSearchError as exc:
             status_code = 400 if exc.error_code == "invalid_search" else 502
@@ -2502,10 +2462,12 @@ def build_observer_server_app(
 
     async def peer_link_endpoint(websocket: WebSocket) -> None:
         """A peer's link (plan 0015): hub only, hub token required."""
-        if hub_side is None:
+        if ctx.hub_side is None:
             await websocket.close(code=4404, reason="not a hub")
             return
-        if not SharedAccessTokenAuth(hub_side.token).is_websocket_authorized(websocket):
+        if not SharedAccessTokenAuth(ctx.hub_side.token).is_websocket_authorized(
+            websocket
+        ):
             await websocket.close(code=4401, reason="hub token required")
             return
         await websocket.accept()
@@ -2524,12 +2486,12 @@ def build_observer_server_app(
             future.add_done_callback(lambda done: done.cancelled() or done.exception())
 
         session = HubLinkSession(
-            registry=hub_side.registry,
-            store_item=hub_side.store_item,
+            registry=ctx.hub_side.registry,
+            store_item=ctx.hub_side.store_item,
             handlers=link_handlers,
-            relay=hub_side.relay,
-            callout=hub_side.voice.callout,
-            linked=hub_side.voice.node_linked,
+            relay=ctx.hub_side.relay,
+            callout=ctx.hub_side.voice.callout,
+            linked=ctx.hub_side.voice.node_linked,
             send=send_soon,
             log=logging.getLogger("edcr.hub").info,
         )
@@ -2579,7 +2541,7 @@ def build_observer_server_app(
         try:
             _, route_id, payload = await asyncio.to_thread(
                 fetch_and_cache_spansh_route,
-                broker=broker,
+                broker=ctx.broker,
                 source_system=source_system,
                 destination_system=destination_system,
                 range_ly=range_ly,
@@ -2602,7 +2564,7 @@ def build_observer_server_app(
             return JSONResponse(
                 {"detail": "skip_delay must be true or false"}, status_code=400
             )
-        if command_handler is None:
+        if ctx.command_handler is None:
             return JSONResponse(
                 {"detail": "command execution is not available on this server"},
                 status_code=503,
@@ -2610,13 +2572,15 @@ def build_observer_server_app(
         raw_input = raw_input.strip()
         try:
             # Same synchronous call as the websocket command.submit_input path.
-            accepted = command_handler.submit_input(raw_input, skip_delay=skip_delay)
+            accepted = ctx.command_handler.submit_input(
+                raw_input, skip_delay=skip_delay
+            )
         except Exception as exc:
             logger.exception("submit_input dispatch failed")
             return JSONResponse(
                 {"detail": str(exc) or "command execution failed"}, status_code=500
             )
-        routine = data_provider().routine
+        routine = ctx.data_provider().routine
         payload = {
             "accepted": accepted,
             "raw_input": raw_input,
@@ -2637,12 +2601,12 @@ def build_observer_server_app(
             return JSONResponse(
                 {"detail": "mode must be now or after_run"}, status_code=400
             )
-        if command_handler is None:
+        if ctx.command_handler is None:
             return JSONResponse(
                 {"detail": "command execution is not available on this server"},
                 status_code=503,
             )
-        data = data_provider()
+        data = ctx.data_provider()
         routine = data.routine
         tracking = data.haul_session.tracking and data.haul_session.active
         if not routine.routine_active and not tracking:
@@ -2655,8 +2619,8 @@ def build_observer_server_app(
                 },
                 status_code=409,
             )
-        command_handler.cancel_active_routine(stop_mode=mode)
-        after = data_provider().routine
+        ctx.command_handler.cancel_active_routine(stop_mode=mode)
+        after = ctx.data_provider().routine
         return JSONResponse(
             {
                 "accepted": True,
@@ -2670,22 +2634,22 @@ def build_observer_server_app(
         )
 
     async def session(websocket: WebSocket) -> None:
-        if not auth.is_websocket_authorized(websocket):
+        if not ctx.auth.is_websocket_authorized(websocket):
             await websocket.close(code=4401, reason="authentication required")
             return
         client_name = websocket.query_params.get("client_name", "observer-client")
-        node_id = viewed_node(websocket.query_params)
+        node_id = ctx.viewed_node(websocket.query_params)
         if node_id is not None:
             await relayed_session(websocket, node_id, client_name)
             return
         await websocket.accept()
-        observer = broker.register_observer(client_name)
+        observer = ctx.broker.register_observer(client_name)
         try:
             for message in session_start_messages(
                 observer.session_id,
-                data_provider,
-                broker,
-                client_role=broker.current_session_role(observer.session_id),
+                ctx.data_provider,
+                ctx.broker,
+                client_role=ctx.broker.current_session_role(observer.session_id),
             ):
                 await websocket.send_json(message)
             sender = asyncio.create_task(_send_session_messages(websocket, observer))
@@ -2693,13 +2657,13 @@ def build_observer_server_app(
                 _receive_session_messages(
                     websocket,
                     observer=observer,
-                    command_handler=command_handler,
-                    broker=broker,
-                    data_provider=data_provider,
-                    journal_dir=journal_dir,
-                    peer_link=peer_link,
-                    route_compare_navroute_wait_seconds=route_compare_navroute_wait_seconds,
-                    route_compare_compare_retry_attempts=route_compare_compare_retry_attempts,
+                    command_handler=ctx.command_handler,
+                    broker=ctx.broker,
+                    data_provider=ctx.data_provider,
+                    journal_dir=ctx.journal_dir,
+                    peer_link=ctx.peer_link,
+                    route_compare_navroute_wait_seconds=ctx.route_compare_navroute_wait_seconds,
+                    route_compare_compare_retry_attempts=ctx.route_compare_compare_retry_attempts,
                 )
             )
             done, pending = await asyncio.wait(
@@ -2713,42 +2677,33 @@ def build_observer_server_app(
         except WebSocketDisconnect:
             pass
         finally:
-            broker.unregister(observer.session_id)
+            ctx.broker.unregister(observer.session_id)
 
     # Plan 0015 step 5: a hub page looks at one node with `?node=<node_id>`; the hub's own game needs none.
     relay = hub_side.relay if hub_side is not None else None
 
-    def viewed_node(params: Mapping[str, str]) -> str | None:
-        """The peer a hub page looks at, or None for this server's own game (always on a peer or standalone)."""
-        node_id = (params.get("node") or "").strip()
-        if (
-            hub_side is None
-            or not node_id
-            or node_id == hub_side.registry.local.node_id
-        ):
-            return None
-        return node_id
-
     async def input_timing_read(params: Mapping[str, str]) -> JSONResponse:
-        if config_file is None:
+        if ctx.config_file is None:
             return JSONResponse(
                 {"detail": "This node has no config file"}, status_code=503
             )
         try:
-            return JSONResponse(await asyncio.to_thread(timing_payload, config_file))
+            return JSONResponse(
+                await asyncio.to_thread(timing_payload, ctx.config_file)
+            )
         except (OSError, ValueError, TypeError, AttributeError) as exc:
             return JSONResponse(
                 {"detail": f"Cannot read input timing: {exc}"}, status_code=500
             )
 
     async def input_timing_save(body: Any) -> JSONResponse:
-        if config_file is None:
+        if ctx.config_file is None:
             return JSONResponse(
                 {"detail": "This node has no config file to save to"}, status_code=503
             )
         try:
             return JSONResponse(
-                await asyncio.to_thread(save_input_timing, config_file, body)
+                await asyncio.to_thread(save_input_timing, ctx.config_file, body)
             )
         except ValueError as exc:
             return JSONResponse({"detail": str(exc)}, status_code=400)
@@ -2782,7 +2737,7 @@ def build_observer_server_app(
         act = node_actions[path]
 
         async def endpoint(request: Request) -> JSONResponse:
-            auth_failure = require_http_auth(request)
+            auth_failure = ctx.require_http_auth(request)
             if auth_failure is not None:
                 return auth_failure
             body = empty_body
@@ -2793,7 +2748,7 @@ def build_observer_server_app(
                     return JSONResponse(
                         {"detail": "body must be JSON"}, status_code=400
                     )
-            node_id = viewed_node(request.query_params)
+            node_id = ctx.viewed_node(request.query_params)
             if node_id is None:
                 return await act(body)
             assert relay is not None
@@ -2812,11 +2767,10 @@ def build_observer_server_app(
         return endpoint
 
     # Hub pages' work on this peer runs on one loop, as a local page's runs on the server's.
-    node_loop = NodeLoop()
 
     def answer_node_action(path: str, body: Any) -> LinkReply:
         """A hub page's command or stop on this peer, as if posted here (called off the loop)."""
-        response = node_loop.run(node_actions[path](body))
+        response = ctx.node_loop.run(node_actions[path](body))
         return LinkReply(response.status_code, json.loads(bytes(response.body)))
 
     def answer_node_command(
@@ -2830,25 +2784,25 @@ def build_observer_server_app(
                 "unsupported_message_type",
                 "Hub pages do not claim the operator role on a node.",
             )
-        return node_loop.run(
+        return ctx.node_loop.run(
             _handle_session_message_async(
                 message,
                 session_id=channel_id,
                 client_role="active_operator",
-                command_handler=command_handler,
-                broker=broker,
-                data_provider=data_provider,
-                journal_dir=journal_dir,
-                peer_link=peer_link,
-                route_compare_navroute_wait_seconds=route_compare_navroute_wait_seconds,
-                route_compare_compare_retry_attempts=route_compare_compare_retry_attempts,
+                command_handler=ctx.command_handler,
+                broker=ctx.broker,
+                data_provider=ctx.data_provider,
+                journal_dir=ctx.journal_dir,
+                peer_link=ctx.peer_link,
+                route_compare_navroute_wait_seconds=ctx.route_compare_navroute_wait_seconds,
+                route_compare_compare_retry_attempts=ctx.route_compare_compare_retry_attempts,
             )
         )
 
     async def time_model_route(request: Request) -> JSONResponse:
         """GET: both trip time sets for the viewed node's ship. POST: save the configured set and which set
         is used, into `config.toml`, live. Only the server that keeps the journal events saves them."""
-        auth_failure = require_http_auth(request)
+        auth_failure = ctx.require_http_auth(request)
         if auth_failure is not None:
             return auth_failure
         if request.method == "GET":
@@ -2857,24 +2811,27 @@ def build_observer_server_app(
                 return response
             # Whether this server's page may save; a peer's answer from its hub says "hub".
             return JSONResponse(
-                {**json.loads(bytes(response.body)), "editable": peer_link is None}
+                {**json.loads(bytes(response.body)), "editable": ctx.peer_link is None}
             )
-        if peer_link is not None:
+        if ctx.peer_link is not None:
             return JSONResponse(
                 {
-                    "detail": f"The trip time settings live on the hub {peer_link.hub_label}; "
+                    "detail": f"The trip time settings live on the hub {ctx.peer_link.hub_label}; "
                     "change them on its /config page"
                 },
                 status_code=409,
             )
-        if config_file is None:
+        if ctx.config_file is None:
             return JSONResponse(
                 {"detail": "This server has no config file to save to"}, status_code=503
             )
         try:
             body = await request.json()
             model, source, fit_ship = _time_model_update(
-                body, time_models.configured, time_models.source, time_models.fit_ship
+                body,
+                ctx.time_models.configured,
+                ctx.time_models.source,
+                ctx.time_models.fit_ship,
             )
         except ValueError as exc:
             return JSONResponse(
@@ -2882,16 +2839,16 @@ def build_observer_server_app(
             )
         try:
             await asyncio.to_thread(
-                save_time_model, config_file, model, source, fit_ship
+                save_time_model, ctx.config_file, model, source, fit_ship
             )
         except (OSError, ConfigError) as exc:
             return JSONResponse(
-                {"detail": f"Cannot save {config_file}: {exc}"}, status_code=500
+                {"detail": f"Cannot save {ctx.config_file}: {exc}"}, status_code=500
             )
-        time_models.set_configured(model, source, fit_ship)
+        ctx.time_models.set_configured(model, source, fit_ship)
         return JSONResponse(
             {
-                **await asyncio.to_thread(time_models.payload, own_ship_id()),
+                **await asyncio.to_thread(ctx.time_models.payload, ctx.own_ship_id()),
                 "editable": True,
             }
         )
@@ -2900,10 +2857,10 @@ def build_observer_server_app(
         read = node_reads[path]
 
         async def endpoint(request: Request) -> JSONResponse:
-            auth_failure = require_http_auth(request)
+            auth_failure = ctx.require_http_auth(request)
             if auth_failure is not None:
                 return auth_failure
-            node_id = viewed_node(request.query_params)
+            node_id = ctx.viewed_node(request.query_params)
             if node_id is None:
                 return await read(request.query_params)
             assert relay is not None
@@ -2926,14 +2883,14 @@ def build_observer_server_app(
 
     def answer_node_read(path: str, params: dict[str, str]) -> LinkReply:
         """A hub page's read on this peer, called off the loop (it may ask the hub in turn)."""
-        response = node_loop.run(node_reads[path](params))
+        response = ctx.node_loop.run(node_reads[path](params))
         return LinkReply(response.status_code, json.loads(bytes(response.body)))
 
     def open_node_session(session_id: str) -> list[dict[str, Any]]:
         """The first messages of a hub page's channel on this peer, as a local page gets them."""
         # Hub pages drive the node (plan 0015), so they get the operator controls a local operator page gets.
         return session_start_messages(
-            session_id, data_provider, broker, client_role="active_operator"
+            session_id, ctx.data_provider, ctx.broker, client_role="active_operator"
         )
 
     async def relayed_session(
@@ -2950,8 +2907,8 @@ def build_observer_server_app(
         queue: asyncio.Queue[dict[str, Any] | str] = asyncio.Queue()
         send_lock = asyncio.Lock()
         owned = (
-            peer_recommendations
-            if peer_recommendations is not None and peer_recommendations.owns
+            ctx.peer_recommendations
+            if ctx.peer_recommendations is not None and ctx.peer_recommendations.owns
             else None
         )
         latest_hydrate = None
