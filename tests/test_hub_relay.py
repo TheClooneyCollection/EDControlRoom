@@ -597,7 +597,7 @@ class RelayTests(unittest.TestCase):
         }
         with (
             patch(
-                "edcr.control_room.server.app.load_haul_search_config",
+                "edcr.control_room.server.eddn_api.load_haul_search_config",
                 return_value=defaults,
             ),
             TestClient(self.hub_app) as hub,
@@ -658,7 +658,7 @@ class RelayTests(unittest.TestCase):
         params = {**PAGE, "node": "peer-node", "view": "global", "max_age_hours": "any"}
         with (
             patch(
-                "edcr.control_room.server.app.load_haul_search_config",
+                "edcr.control_room.server.eddn_api.load_haul_search_config",
                 return_value=defaults,
             ),
             TestClient(self.hub_app) as hub,

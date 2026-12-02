@@ -1067,10 +1067,12 @@ class LinkedServerTests(unittest.TestCase):
         params = {"access_token": TOKEN}
         with (
             patch(
-                "edcr.control_room.server.app.load_haul_search_config",
+                "edcr.control_room.server.eddn_api.load_haul_search_config",
                 return_value=saved,
             ),
-            patch("edcr.control_room.server.app.parse_route_query", side_effect=spy),
+            patch(
+                "edcr.control_room.server.eddn_api.parse_route_query", side_effect=spy
+            ),
             TestClient(peer) as client,
         ):
             routes = client.get(
@@ -1142,7 +1144,8 @@ class LinkedServerTests(unittest.TestCase):
         params = {"access_token": TOKEN}
         with (
             patch(
-                "edcr.control_room.server.app.load_haul_search_config", return_value={}
+                "edcr.control_room.server.eddn_api.load_haul_search_config",
+                return_value={},
             ),
             TestClient(self.peer_app(data_provider=flying)) as client,
         ):
@@ -1684,7 +1687,7 @@ class LinkedServerTests(unittest.TestCase):
         self,
     ) -> None:
         with patch(
-            "edcr.control_room.server.app.load_haul_search_config",
+            "edcr.control_room.server.eddn_api.load_haul_search_config",
             return_value={"min_supply": "9999"},
         ):
             reply = self.hub_app.state.link_handlers["eddn_routes"](

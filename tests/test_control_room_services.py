@@ -86,7 +86,7 @@ class ServicesEndpointTests(unittest.TestCase):
             data, ship=replace(data.ship, system="Sol", ship_type="python")
         )
         defaults = patch(
-            "edcr.control_room.server.app.load_haul_search_config",
+            "edcr.control_room.server.eddn_api.load_haul_search_config",
             return_value={"min_landing_pad": "large"},
         )
         defaults.start()

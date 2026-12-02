@@ -858,7 +858,7 @@ class EddnRoutesApiTests(unittest.TestCase):
             )
             with (
                 patch(
-                    "edcr.control_room.server.app.load_haul_search_config",
+                    "edcr.control_room.server.eddn_api.load_haul_search_config",
                     return_value={},
                 ),
                 TestClient(app) as client,

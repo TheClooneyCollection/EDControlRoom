@@ -8,6 +8,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
+from edcr.hub.protocol import LinkReply
+
 if TYPE_CHECKING:
     from edcr.market_snapshot import FileImport
 
@@ -112,6 +114,7 @@ class ServerContext:
     route_compare_compare_retry_attempts: int
     node_loop: NodeLoop
     database_io_lock: asyncio.Lock
+    eddn_enable_lock: asyncio.Lock
 
     @property
     def own_node(self):
@@ -202,3 +205,7 @@ class ServerContext:
 
 def _ship_id_value(value: Any) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def link_reply_response(reply: LinkReply) -> JSONResponse:
+    return JSONResponse(reply.body, status_code=reply.status)

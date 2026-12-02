@@ -18,7 +18,7 @@ from edcr import fleet_carrier
 from edcr.control_room.haul_tracking import parse_credit_amount
 from edcr.control_room.server import app as _app
 from edcr.control_room.server import haul_search
-from edcr.control_room.server.context import ServerContext
+from edcr.control_room.server.context import ServerContext, link_reply_response
 from edcr.eddn.route_query import (
     laden_jump_range,
 )
@@ -220,7 +220,7 @@ async def haul_stats_endpoint(ctx: ServerContext, request: Request) -> JSONRespo
     else:
         reply = await asyncio.to_thread(partial(answer_haul_stats, ctx), body)
     if reply.status != 200 or not isinstance(reply.body, dict):
-        return partial(_app._link_reply_response, ctx)(reply)
+        return link_reply_response(reply)
     try:
         # `node` is the history filter; `view_node` is the node the page looks at (its ledger).
         viewed = ctx.viewed_node({"node": params.get("view_node", "")})
@@ -701,7 +701,7 @@ async def carrier_names_endpoint(ctx: ServerContext, request: Request) -> JSONRe
     body = {"callsigns": request.query_params.getlist("callsign")[:200]}
     if ctx.peer_link is not None:
         return await ctx.ask_hub(REQUEST_CARRIER_NAMES, body)
-    return partial(_app._link_reply_response, ctx)(
+    return link_reply_response(
         await asyncio.to_thread(partial(answer_carrier_names, ctx), body)
     )
 
@@ -769,7 +769,7 @@ async def station_types_endpoint(ctx: ServerContext, request: Request) -> JSONRe
     }
     if ctx.peer_link is not None:
         return await ctx.ask_hub(REQUEST_STATION_TYPES, body)
-    return partial(_app._link_reply_response, ctx)(
+    return link_reply_response(
         await asyncio.to_thread(partial(answer_station_types, ctx), body)
     )
 
@@ -800,7 +800,7 @@ async def fleet_carriers_endpoint(ctx: ServerContext, request: Request) -> JSONR
         return auth_failure
     if ctx.peer_link is not None:
         return await ctx.ask_hub(REQUEST_FLEET_CARRIERS, {})
-    return partial(_app._link_reply_response, ctx)(
+    return link_reply_response(
         await asyncio.to_thread(partial(answer_fleet_carriers, ctx), {})
     )
 
@@ -896,7 +896,7 @@ async def carrier_targets_endpoint(
     }
     if ctx.peer_link is not None:
         return await ctx.ask_hub(REQUEST_CARRIER_TARGETS, body)
-    return partial(_app._link_reply_response, ctx)(
+    return link_reply_response(
         await asyncio.to_thread(partial(answer_carrier_targets, ctx), body)
     )
 
