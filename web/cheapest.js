@@ -1,3 +1,5 @@
+import { escapeHtml } from "./lib/dom.js";
+
 const WEB_CONFIG = window.EDCR_WEB_CONFIG || {};
 const TOKEN_STORAGE_KEY = "edcr.haul.accessToken";
 const AUTH_QUERY_PARAMETER_NAME = WEB_CONFIG.authQueryParameterName || "access_token";
@@ -12,11 +14,6 @@ const FIELDS = ["system", "radius_ly", "min_supply", "pad", "max_age_hours"];
 const field = (id) => document.getElementById(id);
 const setText = (id, value) => { field(id).textContent = value; };
 
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  }[char]));
-}
 
 function numberLabel(value) {
   return value == null ? "?" : Number(value).toLocaleString(undefined, { maximumFractionDigits: 1 });

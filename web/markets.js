@@ -1,3 +1,5 @@
+import { escapeHtml } from "./lib/dom.js";
+
 const WEB_CONFIG = window.EDCR_WEB_CONFIG || {};
 const TOKEN_STORAGE_KEY = "edcr.haul.accessToken";
 const AUTH_QUERY_PARAMETER_NAME = WEB_CONFIG.authQueryParameterName || "access_token";
@@ -34,15 +36,6 @@ const COMMODITY_COLUMNS = [
   { key: "mean_price", label: "Mean" }
 ];
 
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    "\"": "&quot;",
-    "'": "&#39;"
-  }[char]));
-}
 
 function setText(id, value) {
   const element = document.getElementById(id);

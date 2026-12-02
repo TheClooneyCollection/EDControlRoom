@@ -186,7 +186,7 @@ let failure = false;
 let valid = true;
 const input = {dataset: {timing: 'hold.minimum_action_seconds'}, value: '0.123456', reportValidity() {return valid;}};
 const retryInput = {dataset: {timing: 'undock.launch_retry_attempts'}, value: '0', reportValidity() {return true;}};
-const context = vm.createContext({URL, URLSearchParams,
+Object.assign(globalThis, {URL, URLSearchParams,
   document: {getElementById: get, querySelectorAll: selector => selector === '[data-timing]' ? [input, retryInput] : []},
   window: {location: {search: '', origin: 'http://fixture'}, localStorage: {getItem() {return '';}, setItem() {}, removeItem() {}},
     EDCRNode: {addTo(params) {params.set('node', 'peer');}}},
@@ -198,7 +198,7 @@ const context = vm.createContext({URL, URLSearchParams,
       configured: {'hold.minimum_action_seconds': 0.123456, 'undock.launch_retry_attempts': 3}, min_seconds: 0.001, max_seconds: 10}};
   }
 });
-vm.runInContext(fs.readFileSync('web/config.js', 'utf8'), context);
+await import(pathToFileURL('web/config.js'));
 const settle = () => new Promise(resolve => setImmediate(resolve));
 (async () => {
   await settle();
@@ -222,9 +222,10 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
   assert.equal(get('input-timing-status').textContent, 'Node is offline');
   assert.equal(input.value, '0.123456');
   assert.equal(get('input-timing-save').disabled, false);
-  await vm.runInContext('loadInputTiming()', context);
+  await import(pathToFileURL('web/config.js') + '?reload');
+  await settle();
   assert.equal(get('input-timing-save').disabled, true);
   assert.equal(get('input-timing-rows').innerHTML, '');
 })().catch(error => { console.error(error); process.exit(1); });
 """
-BROWSER_RUN = NodeFlow(BROWSER_FLOW)
+BROWSER_RUN = NodeFlow(BROWSER_FLOW, module=True)
