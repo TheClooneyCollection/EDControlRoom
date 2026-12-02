@@ -315,8 +315,8 @@ class RelayTests(unittest.TestCase):
             )
 
     def test_recommendation_link_frame_updates_node_hydrate_and_speaks_once(self):
-        from edcr.control_room.server.app import _server_hydrate_data
         from edcr.control_room.server.commands import trade_route_from_payload
+        from edcr.control_room.server.session_ws import _server_hydrate_data
         from edcr.route_recommend import RouteRecommendSettings
         from edcr.route_recommend_node import (
             RecommendationAnnouncer,

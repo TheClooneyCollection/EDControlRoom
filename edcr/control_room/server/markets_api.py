@@ -16,7 +16,6 @@ from starlette.routing import BaseRoute, Route
 
 from edcr import fleet_carrier
 from edcr.control_room.haul_tracking import parse_credit_amount
-from edcr.control_room.server import app as _app
 from edcr.control_room.server import haul_search
 from edcr.control_room.server import time_model as time_model_api
 from edcr.control_room.server.context import ServerContext, link_reply_response
@@ -78,6 +77,10 @@ from edcr.trade_trip import (
 logger = logging.getLogger("edcr.control_room.server.app")
 
 
+MEASURED_WINDOWS = ("48h", "7d", "30d", "all")
+MEASURED_WINDOW_DEFAULT = "7d"
+
+
 def read_history(ctx: ServerContext) -> tuple[list[dict[str, Any]], int]:
     """Hub: every node's runs, tagged with their node. Standalone: this server's own file."""
     if ctx.hub_side is not None:
@@ -97,7 +100,7 @@ def answer_haul_stats(ctx: ServerContext, body: Any) -> LinkReply:
     except ValueError as exc:
         return LinkReply(400, {"detail": str(exc)})
     try:
-        rows, skipped = partial(read_history, ctx)()
+        rows, skipped = read_history(ctx)
     except (OSError, ValueError) as exc:
         return LinkReply(503, {"detail": f"Cannot read haul statistics: {exc}"})
     runs = summarize(
@@ -161,7 +164,7 @@ def with_journal(
     ours = node == ALL or (ctx.own_node is not None and node == ctx.own_node.node_id)
     return {
         **payload,
-        "journal": partial(own_journal, ctx)(window) if ours else None,
+        "journal": own_journal(ctx, window) if ours else None,
         "journal_node": ctx.own_node.name if ctx.own_node is not None else None,
     }
 
@@ -300,16 +303,16 @@ async def market_compare(ctx: ServerContext, request: Request) -> JSONResponse:
             {"detail": "laden_jump_range_ly must be a positive number"},
             status_code=400,
         )
-    window = params.get("window") or _app.MEASURED_WINDOW_DEFAULT
-    if window not in _app.MEASURED_WINDOWS:
+    window = params.get("window") or MEASURED_WINDOW_DEFAULT
+    if window not in MEASURED_WINDOWS:
         return JSONResponse(
-            {"detail": f"window must be one of {', '.join(_app.MEASURED_WINDOWS)}"},
+            {"detail": f"window must be one of {', '.join(MEASURED_WINDOWS)}"},
             status_code=400,
         )
     since, until, _ = parse_window(window, datetime.now(SystemLocalTimezone()))
 
     def compare() -> dict[str, Any] | None:
-        snapshots = partial(read_recent_markets, ctx)()
+        snapshots = read_recent_markets(ctx)
         by_id = {snapshot.market_id: snapshot for snapshot in snapshots}
         market_x = by_id.get(market_x_id)
         market_y = by_id.get(market_y_id)
@@ -321,9 +324,7 @@ async def market_compare(ctx: ServerContext, request: Request) -> JSONResponse:
             for snapshot in snapshots
             for item in market_items(snapshot)
         }
-        stored, hint = partial(read_market_prices, ctx)(
-            [market_x_id, market_y_id], names
-        )
+        stored, hint = read_market_prices(ctx, [market_x_id, market_y_id], names)
         priced_x = pick_prices(market_x, stored.get(market_x_id))
         priced_y = pick_prices(market_y, stored.get(market_y_id))
         comparison = compare_markets(priced_x.items, priced_y.items, cargo_capacity)
@@ -334,11 +335,9 @@ async def market_compare(ctx: ServerContext, request: Request) -> JSONResponse:
                 "y": _priced_market_payload(priced_y),
                 "hint": hint,
             },
-            **partial(read_trip, ctx)(
-                market_x, market_y, laden, getattr(ship, "ship_id", None)
-            ),
-            **partial(read_measured, ctx)(
-                market_x, market_y, ship, current_laden, window, since, until
+            **read_trip(ctx, market_x, market_y, laden, getattr(ship, "ship_id", None)),
+            **read_measured(
+                ctx, market_x, market_y, ship, current_laden, window, since, until
             ),
         }
 
@@ -400,7 +399,7 @@ def read_station_facts(
     hint = (
         "Station facts come from the hub." if ctx.market_database_file is None else None
     )
-    return partial(station_facts, ctx)(stations), hint
+    return station_facts(ctx, stations), hint
 
 
 async def haul_trips(ctx: ServerContext, request: Request) -> JSONResponse:
@@ -454,12 +453,8 @@ async def haul_trips(ctx: ServerContext, request: Request) -> JSONResponse:
             for route in routes
             for end in ("from", "to")
         ]
-        facts, hint = (
-            partial(read_station_facts, ctx)(stations) if stations else ([], None)
-        )
-        time_model, time_model_payload = partial(time_model_api._read_time_model, ctx)(
-            ship_id
-        )
+        facts, hint = read_station_facts(ctx, stations) if stations else ([], None)
+        time_model, time_model_payload = time_model_api._read_time_model(ctx, ship_id)
         trips = []
         for i, route in enumerate(routes):
             x, y = (
@@ -516,10 +511,8 @@ def read_trip(
         {"market_id": m.market_id, "station": m.station, "system": m.system}
         for m in (market_x, market_y)
     ]
-    facts, hint = partial(read_station_facts, ctx)(stations)
-    time_model, time_model_payload = partial(time_model_api._read_time_model, ctx)(
-        ship_id
-    )
+    facts, hint = read_station_facts(ctx, stations)
+    time_model, time_model_payload = time_model_api._read_time_model(ctx, ship_id)
     estimate = estimate_trip(
         facts[0], facts[1], laden_jump_range_ly=laden, time_model=time_model
     )
@@ -568,7 +561,7 @@ def read_measured(
             hint = hub_unreachable_detail(ctx.peer_link.hub_label, exc)
     else:
         try:
-            rows, _ = partial(read_history, ctx)()
+            rows, _ = read_history(ctx)
             found = measured_route(
                 rows, market_x, market_y, ship_id=ship_id, since=since, until=until
             )
@@ -632,7 +625,7 @@ def answer_station_facts(ctx: ServerContext, body: Any) -> LinkReply:
         )
     return LinkReply(
         200,
-        {"stations": [asdict(facts) for facts in partial(station_facts, ctx)(entries)]},
+        {"stations": [asdict(facts) for facts in station_facts(ctx, entries)]},
     )
 
 
@@ -647,7 +640,7 @@ def answer_market_prices(ctx: ServerContext, body: Any) -> LinkReply:
         )
     names = {
         item.commodity: item.name
-        for snapshot in partial(read_recent_markets, ctx)()
+        for snapshot in read_recent_markets(ctx)
         for item in market_items(snapshot)
     }
     try:
@@ -930,17 +923,17 @@ def answer_measured(ctx: ServerContext, body: Any) -> LinkReply:
     if (
         ship_id is not None
         and (not isinstance(ship_id, int) or isinstance(ship_id, bool))
-    ) or window not in _app.MEASURED_WINDOWS:
+    ) or window not in MEASURED_WINDOWS:
         return LinkReply(
             400,
             {
-                "detail": f"ship_id must be a number or null, window one of {', '.join(_app.MEASURED_WINDOWS)}"
+                "detail": f"ship_id must be a number or null, window one of {', '.join(MEASURED_WINDOWS)}"
             },
         )
     since, until, _ = parse_window(window, datetime.now(SystemLocalTimezone()))
     x, y = (StationName(entry["station"], entry["system"]) for entry in stations)
     try:
-        rows, _ = partial(read_history, ctx)()
+        rows, _ = read_history(ctx)
     except (OSError, ValueError) as exc:
         return LinkReply(503, {"detail": f"Cannot read haul history: {exc}"})
     found = measured_route(rows, x, y, ship_id=ship_id, since=since, until=until)

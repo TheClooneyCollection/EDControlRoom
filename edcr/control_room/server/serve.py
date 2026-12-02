@@ -25,7 +25,7 @@ from edcr.config import with_hub_role
 from edcr.control_room import error_text
 from edcr.control_room.app import _ALL_ROUTINE_ACTIONS, DefaultVersionSource
 from edcr.control_room.protocol.data_messages import hydrate_message
-from edcr.control_room.server.app import _server_hydrate_data, build_observer_server_app
+from edcr.control_room.server.app import build_observer_server_app
 from edcr.control_room.server.auth import SharedAccessTokenAuth
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.control_room.server.host import HeadlessControlRoomHost
@@ -40,6 +40,7 @@ from edcr.control_room.server.recommendations import (
     query_recommendations,
     recommendation_inputs,
 )
+from edcr.control_room.server.session_ws import _server_hydrate_data
 from edcr.control_room.server.sink import (
     DataHydrateFanoutSink,
     FanoutControlRoomEventSink,

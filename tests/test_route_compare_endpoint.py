@@ -457,7 +457,7 @@ class DispatchRouteAllInOneTests(unittest.TestCase):
         )
 
     def test_retries_compare_on_retryable_error_then_succeeds(self) -> None:
-        from edcr.control_room.server.app import RouteCompareError
+        from edcr.control_room.server.route_compare import RouteCompareError
 
         broker = InMemoryObserverSessionBroker()
         handler = _FakeCommandHandler()
@@ -518,7 +518,7 @@ class DispatchRouteAllInOneTests(unittest.TestCase):
         )
 
     def test_returns_error_when_all_compare_attempts_fail(self) -> None:
-        from edcr.control_room.server.app import RouteCompareError
+        from edcr.control_room.server.route_compare import RouteCompareError
 
         broker = InMemoryObserverSessionBroker()
         handler = _FakeCommandHandler()

@@ -17,7 +17,6 @@ from edcr.control_room.protocol import (
     build_remote_observer_capabilities_payload,
     hydrate_message,
 )
-from edcr.control_room.server import app as _app
 from edcr.control_room.server import (
     session_ws,
 )
@@ -291,7 +290,7 @@ async def run_command(ctx: ServerContext, body: Any) -> JSONResponse:
         # Same synchronous call as the websocket command.submit_input path.
         accepted = ctx.command_handler.submit_input(raw_input, skip_delay=skip_delay)
     except Exception as exc:
-        _app.logger.exception("submit_input dispatch failed")
+        logger.exception("submit_input dispatch failed")
         return JSONResponse(
             {"detail": str(exc) or "command execution failed"}, status_code=500
         )
@@ -479,4 +478,20 @@ def register(ctx: ServerContext) -> list[BaseRoute]:
         ),
         WebSocketRoute(PEER_LINK_PATH, partial(peer_link_endpoint, ctx)),
         WebSocketRoute("/api/hub-voice/listen", partial(hub_voice_listen, ctx)),
+        Route("/api/input-timing", node_read_endpoint(ctx, "/api/input-timing")),
+        Route(
+            "/api/input-timing",
+            node_action_endpoint(ctx, "/api/input-timing", empty_body=None),
+            methods=["POST"],
+        ),
+        Route(
+            "/api/command",
+            node_action_endpoint(ctx, "/api/command", empty_body=None),
+            methods=["POST"],
+        ),
+        Route(
+            "/api/stop",
+            node_action_endpoint(ctx, "/api/stop", empty_body={}),
+            methods=["POST"],
+        ),
     ]

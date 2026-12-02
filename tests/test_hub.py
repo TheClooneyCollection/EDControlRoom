@@ -24,12 +24,10 @@ from starlette.websockets import WebSocketDisconnect
 
 from edcr.config import ConfigError, load_config, with_hub_role
 from edcr.control_room.models import ShipState
-from edcr.control_room.server.app import (
-    _handle_session_message_async,
-    build_observer_server_app,
-)
+from edcr.control_room.server.app import build_observer_server_app
 from edcr.control_room.server.auth import SharedAccessTokenAuth
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
+from edcr.control_room.server.session_ws import _handle_session_message_async
 from edcr.eddn.messages import CarrierName, CarrierSighting, StationInfo, SystemPosition
 from edcr.eddn.route_query import parse_route_query, resolve_route_params
 from edcr.eddn.routes import TimeModel

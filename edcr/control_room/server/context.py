@@ -8,27 +8,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
-from edcr.hub.protocol import LinkReply
-
-if TYPE_CHECKING:
-    from edcr.market_snapshot import FileImport
-
-
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from edcr.control_room.protocol import (
-    SUPPORTED_COMMAND_MESSAGE_TYPES as SUPPORTED_COMMAND_MESSAGE_TYPES,
-)
-from edcr.control_room.protocol import (
-    SUPPORTED_EVENT_MESSAGE_TYPES as SUPPORTED_EVENT_MESSAGE_TYPES,
-)
-from edcr.control_room.protocol import (
-    SUPPORTED_MESSAGE_TYPES as SUPPORTED_MESSAGE_TYPES,
-)
-from edcr.control_room.protocol import (
-    SUPPORTED_RESPONSE_MESSAGE_TYPES as SUPPORTED_RESPONSE_MESSAGE_TYPES,
-)
 from edcr.control_room.server.auth import ObserverServerAuth
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.control_room.server.commands import (
@@ -36,12 +18,13 @@ from edcr.control_room.server.commands import (
 )
 from edcr.control_room.server.peer_recommendations import PeerRecommendations
 from edcr.hub.nodes import HubSide, RequestHandler
-from edcr.hub.peer import PeerLink, hub_unreachable_detail, with_hub_source
+from edcr.hub.peer import NodeHello, PeerLink, hub_unreachable_detail, with_hub_source
 from edcr.hub.protocol import (
     REQUEST_CHEAPEST_MARKETS,
     REQUEST_EDDN_ROUTES,
     REQUEST_NEAREST_SERVICES,
     HubUnreachable,
+    LinkReply,
 )
 from edcr.route_recommend_night import NightMode
 from edcr.spansh_stations import (
@@ -53,6 +36,9 @@ from edcr.trade_trip import (
 from edcr.trip_time_fit import (
     TripTimeModels,
 )
+
+if TYPE_CHECKING:
+    from edcr.market_snapshot import FileImport
 
 
 class NodeLoop:
@@ -112,22 +98,13 @@ class ServerContext:
     spansh_post: PostJson
     route_compare_navroute_wait_seconds: float
     route_compare_compare_retry_attempts: int
+    own_node: NodeHello | None
     node_loop: NodeLoop
     database_io_lock: asyncio.Lock
     eddn_enable_lock: asyncio.Lock
     node_reads: dict[str, Callable[[Mapping[str, str]], Awaitable[JSONResponse]]]
     node_actions: dict[str, Callable[[Any], Awaitable[JSONResponse]]]
     link_handlers: dict[str, RequestHandler]
-
-    @property
-    def own_node(self):
-        return (
-            self.hub_side.registry.local
-            if self.hub_side is not None
-            else self.peer_link.hello
-            if self.peer_link is not None
-            else None
-        )
 
     def unauthorized_response(self) -> JSONResponse:
         return JSONResponse(

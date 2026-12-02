@@ -14,18 +14,6 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, Response
 from starlette.routing import BaseRoute, Route
 
-from edcr.control_room.protocol import (
-    SUPPORTED_COMMAND_MESSAGE_TYPES as SUPPORTED_COMMAND_MESSAGE_TYPES,
-)
-from edcr.control_room.protocol import (
-    SUPPORTED_EVENT_MESSAGE_TYPES as SUPPORTED_EVENT_MESSAGE_TYPES,
-)
-from edcr.control_room.protocol import (
-    SUPPORTED_MESSAGE_TYPES as SUPPORTED_MESSAGE_TYPES,
-)
-from edcr.control_room.protocol import (
-    SUPPORTED_RESPONSE_MESSAGE_TYPES as SUPPORTED_RESPONSE_MESSAGE_TYPES,
-)
 from edcr.control_room.server.auth import ObserverServerAuth
 
 MESSAGE_SCHEMA_URL_PATH = "/schema/control_room_message.json"

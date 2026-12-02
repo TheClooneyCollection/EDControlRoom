@@ -2,282 +2,36 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import sqlite3
 import time
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from starlette.applications import Starlette
+from starlette.middleware.cors import CORSMiddleware
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+
 from edcr.control_room.server import (
     eddn_api,
     haul_search,
     hub_api,
     markets_api,
+    missions_api,
+    pages,
     session_ws,
     time_model,
 )
 from edcr.control_room.server import route_compare as route_compare_api
-from edcr.control_room.server.context import (
-    NodeLoop,
-    ServerContext,
-    link_reply_response,
-)
-from edcr.control_room.server.haul_search import _coords as _coords
-from edcr.control_room.server.haul_search import (
-    _haul_search_error_response as _haul_search_error_response,
-)
-from edcr.control_room.server.haul_search import (
-    _haul_search_from_payload as _haul_search_from_payload,
-)
-from edcr.control_room.server.haul_search import (
-    _haul_search_query_params as _haul_search_query_params,
-)
-from edcr.control_room.server.haul_search import (
-    _haul_search_response as _haul_search_response,
-)
-from edcr.control_room.server.haul_search import (
-    _haul_search_success_response as _haul_search_success_response,
-)
-from edcr.control_room.server.haul_search import _HaulSearch as _HaulSearch
-from edcr.control_room.server.haul_search import _HaulSearchError as _HaulSearchError
-from edcr.control_room.server.haul_search import (
-    _inara_access_check_detail as _inara_access_check_detail,
-)
-from edcr.control_room.server.haul_search import _numberish_string as _numberish_string
-from edcr.control_room.server.haul_search import _payload_string as _payload_string
-from edcr.control_room.server.haul_search import (
-    _route_matches_destination as _route_matches_destination,
-)
-from edcr.control_room.server.haul_search import _run_haul_search as _run_haul_search
-from edcr.control_room.server.haul_search import (
-    _run_hub_haul_search as _run_hub_haul_search,
-)
-from edcr.control_room.server.haul_search import (
-    _save_haul_search_defaults as _save_haul_search_defaults,
-)
-from edcr.control_room.server.haul_search import (
-    _trade_route_to_payload as _trade_route_to_payload,
-)
-from edcr.control_room.server.markets_api import HAUL_TRIPS_LIMIT as HAUL_TRIPS_LIMIT
-from edcr.control_room.server.markets_api import _cargo_capacity as _cargo_capacity
-from edcr.control_room.server.markets_api import (
-    _market_snapshot_payload as _market_snapshot_payload,
-)
-from edcr.control_room.server.markets_api import (
-    _priced_market_payload as _priced_market_payload,
-)
-from edcr.control_room.server.markets_api import (
-    _ship_cargo_capacity as _ship_cargo_capacity,
-)
-from edcr.control_room.server.markets_api import _ship_id_value as _ship_id_value
-from edcr.control_room.server.markets_api import (
-    _stored_prices_from_payload as _stored_prices_from_payload,
-)
-from edcr.control_room.server.route_compare import (
-    RouteCompareError as RouteCompareError,
-)
-from edcr.control_room.server.route_compare import (
-    _cache_comparison_spansh_route as _cache_comparison_spansh_route,
-)
-from edcr.control_room.server.route_compare import (
-    _publish_spansh_route_ready as _publish_spansh_route_ready,
-)
-from edcr.control_room.server.route_compare import (
-    _spansh_route_error as _spansh_route_error,
-)
-from edcr.control_room.server.route_compare import (
-    build_and_cache_live_comparison as build_and_cache_live_comparison,
-)
-from edcr.control_room.server.route_compare import (
-    fetch_and_cache_spansh_route as fetch_and_cache_spansh_route,
-)
-from edcr.control_room.server.session_ws import NODE_RETRY_S as NODE_RETRY_S
-from edcr.control_room.server.session_ws import (
-    _active_spansh_route_payload as _active_spansh_route_payload,
-)
-from edcr.control_room.server.session_ws import (
-    _command_execution_failed_error as _command_execution_failed_error,
-)
-from edcr.control_room.server.session_ws import (
-    _handle_dispatch_route_all_in_one_async as _handle_dispatch_route_all_in_one_async,
-)
-from edcr.control_room.server.session_ws import (
-    _handle_search_haul_routes_message_async as _handle_search_haul_routes_message_async,
-)
-from edcr.control_room.server.session_ws import (
-    _handle_session_message as _handle_session_message,
-)
-from edcr.control_room.server.session_ws import (
-    _handle_session_message_async as _handle_session_message_async,
-)
-from edcr.control_room.server.session_ws import (
-    _persist_route_state as _persist_route_state,
-)
-from edcr.control_room.server.session_ws import (
-    _publish_route_hydrate as _publish_route_hydrate,
-)
-from edcr.control_room.server.session_ws import (
-    _receive_session_messages as _receive_session_messages,
-)
-from edcr.control_room.server.session_ws import _response_error as _response_error
-from edcr.control_room.server.session_ws import (
-    _send_session_messages as _send_session_messages,
-)
-from edcr.control_room.server.session_ws import (
-    _server_hydrate_data as _server_hydrate_data,
-)
-from edcr.control_room.server.session_ws import (
-    _transport_unavailable_error as _transport_unavailable_error,
-)
-from edcr.control_room.server.session_ws import (
-    node_offline_message as node_offline_message,
-)
-from edcr.control_room.server.session_ws import (
-    session_start_messages as session_start_messages,
-)
-from edcr.control_room.server.time_model import _read_time_model as _read_time_model
-from edcr.control_room.server.time_model import _time_model_update as _time_model_update
-
-if TYPE_CHECKING:
-    from edcr.market_snapshot import FileImport
-
-logger = logging.getLogger(__name__)
-
-from starlette.applications import Starlette
-from starlette.middleware.cors import CORSMiddleware
-from starlette.requests import Request
-from starlette.responses import JSONResponse
-from starlette.routing import Route
-
-from edcr.control_room.protocol import (
-    SUPPORTED_COMMAND_MESSAGE_TYPES as SUPPORTED_COMMAND_MESSAGE_TYPES,
-)
-from edcr.control_room.protocol import (
-    SUPPORTED_EVENT_MESSAGE_TYPES as SUPPORTED_EVENT_MESSAGE_TYPES,
-)
-from edcr.control_room.protocol import (
-    SUPPORTED_MESSAGE_TYPES as SUPPORTED_MESSAGE_TYPES,
-)
-from edcr.control_room.protocol import (
-    SUPPORTED_RESPONSE_MESSAGE_TYPES as SUPPORTED_RESPONSE_MESSAGE_TYPES,
-)
-from edcr.control_room.server import pages
 from edcr.control_room.server.auth import ObserverServerAuth
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.control_room.server.commands import (
     ObserverSessionCommandHandler,
 )
-from edcr.control_room.server.pages import (
-    _BROWSER_PROBE_PATH as _BROWSER_PROBE_PATH,
-)
-from edcr.control_room.server.pages import (
-    _CHEAPEST_WEB_PATH as _CHEAPEST_WEB_PATH,
-)
-from edcr.control_room.server.pages import (
-    _CONFIG_WEB_PATH as _CONFIG_WEB_PATH,
-)
-from edcr.control_room.server.pages import (
-    _CONTROLS_WEB_PATH as _CONTROLS_WEB_PATH,
-)
-from edcr.control_room.server.pages import (
-    _FC_MANAGEMENT_WEB_PATH as _FC_MANAGEMENT_WEB_PATH,
-)
-from edcr.control_room.server.pages import (
-    _HAUL_WEB_ASSET_DIR as _HAUL_WEB_ASSET_DIR,
-)
-from edcr.control_room.server.pages import (
-    _HAUL_WEB_CONFIG_SENTINEL as _HAUL_WEB_CONFIG_SENTINEL,
-)
-from edcr.control_room.server.pages import (
-    _HAUL_WEB_PATH as _HAUL_WEB_PATH,
-)
-from edcr.control_room.server.pages import (
-    _MARKETS_WEB_PATH as _MARKETS_WEB_PATH,
-)
-from edcr.control_room.server.pages import (
-    _MESSAGE_SCHEMA_PATH as _MESSAGE_SCHEMA_PATH,
-)
-from edcr.control_room.server.pages import (
-    _MISSIONS_WEB_PATH as _MISSIONS_WEB_PATH,
-)
-from edcr.control_room.server.pages import (
-    _MULTI_HAUL_WEB_PATH as _MULTI_HAUL_WEB_PATH,
-)
-from edcr.control_room.server.pages import (
-    _ROUTES_WEB_PATH as _ROUTES_WEB_PATH,
-)
-from edcr.control_room.server.pages import (
-    _SERVICES_WEB_PATH as _SERVICES_WEB_PATH,
-)
-from edcr.control_room.server.pages import (
-    _TRAVEL_WEB_PATH as _TRAVEL_WEB_PATH,
-)
-from edcr.control_room.server.pages import (
-    BROWSER_PROBE_URL_PATH as BROWSER_PROBE_URL_PATH,
-)
-from edcr.control_room.server.pages import (
-    CHEAPEST_WEB_URL_PATH as CHEAPEST_WEB_URL_PATH,
-)
-from edcr.control_room.server.pages import (
-    CONFIG_WEB_URL_PATH as CONFIG_WEB_URL_PATH,
-)
-from edcr.control_room.server.pages import (
-    CONTROL_ROOM_BROWSER_PROBE_HTML as CONTROL_ROOM_BROWSER_PROBE_HTML,
-)
-from edcr.control_room.server.pages import (
-    CONTROL_ROOM_MESSAGE_SCHEMA as CONTROL_ROOM_MESSAGE_SCHEMA,
-)
-from edcr.control_room.server.pages import (
-    CONTROLS_WEB_URL_PATH as CONTROLS_WEB_URL_PATH,
-)
-from edcr.control_room.server.pages import (
-    FC_MANAGEMENT_WEB_URL_PATH as FC_MANAGEMENT_WEB_URL_PATH,
-)
-from edcr.control_room.server.pages import (
-    HAUL_WEB_ASSET_URL_PATH as HAUL_WEB_ASSET_URL_PATH,
-)
-from edcr.control_room.server.pages import (
-    HAUL_WEB_ENTRY_URL_PATH as HAUL_WEB_ENTRY_URL_PATH,
-)
-from edcr.control_room.server.pages import (
-    HAUL_WEB_URL_PATH as HAUL_WEB_URL_PATH,
-)
-from edcr.control_room.server.pages import (
-    MARKETS_WEB_URL_PATH as MARKETS_WEB_URL_PATH,
-)
-from edcr.control_room.server.pages import (
-    MESSAGE_SCHEMA_URL_PATH as MESSAGE_SCHEMA_URL_PATH,
-)
-from edcr.control_room.server.pages import (
-    MISSIONS_WEB_URL_PATH as MISSIONS_WEB_URL_PATH,
-)
-from edcr.control_room.server.pages import (
-    MULTI_HAUL_WEB_URL_PATH as MULTI_HAUL_WEB_URL_PATH,
-)
-from edcr.control_room.server.pages import (
-    ROUTES_WEB_URL_PATH as ROUTES_WEB_URL_PATH,
-)
-from edcr.control_room.server.pages import (
-    SERVICES_WEB_URL_PATH as SERVICES_WEB_URL_PATH,
-)
-from edcr.control_room.server.pages import (
-    TRAVEL_WEB_URL_PATH as TRAVEL_WEB_URL_PATH,
-)
-from edcr.control_room.server.pages import (
-    _haul_web_config as _haul_web_config,
-)
-from edcr.control_room.server.pages import (
-    _render_controls_web_html as _render_controls_web_html,
-)
-from edcr.control_room.server.pages import (
-    _render_haul_web_html as _render_haul_web_html,
-)
-from edcr.control_room.server.pages import (
-    _render_multi_haul_web_html as _render_multi_haul_web_html,
-)
-from edcr.control_room.server.pages import (
-    _render_web_html as _render_web_html,
+from edcr.control_room.server.context import (
+    NodeLoop,
+    ServerContext,
 )
 from edcr.control_room.server.peer_recommendations import PeerRecommendations
 from edcr.eddn.routes import TimeModel
@@ -299,7 +53,6 @@ from edcr.hub.protocol import (
     REQUEST_STATION_TYPES,
     REQUEST_TIME_MODEL,
     REQUEST_TRANSPORT_MISSIONS,
-    LinkReply,
 )
 from edcr.hub.relay import (
     NODE_ACTIONS,
@@ -313,9 +66,65 @@ from edcr.spansh_stations import (
 from edcr.trade_trip import (
     FactLookup,
 )
-from edcr.transport_missions import read_transport_missions
 from edcr.trip_time_fit import (
     TripTimeModels,
+)
+
+if TYPE_CHECKING:
+    from edcr.market_snapshot import FileImport
+
+logger = logging.getLogger(__name__)
+
+_ROUTE_ORDER = (
+    "/health",
+    "/capabilities",
+    "/hydrate",
+    "/schema/control_room_message.json",
+    "/browser-probe",
+    "/",
+    "/haul",
+    "/multi-haul",
+    "/controls",
+    "/markets",
+    "/cheapest",
+    "/services",
+    "/routes",
+    "/travel",
+    "/fleet-carrier",
+    "/missions",
+    "/config",
+    "/api/route-compare",
+    "/api/route-compare/config",
+    "/api/spansh-route",
+    "/api/haul-stats",
+    "/api/recent-markets",
+    "/api/market-compare",
+    "/api/haul-trips",
+    "/api/eddn-status",
+    "/api/eddn-export",
+    "/api/eddn-import",
+    "/api/eddn",
+    "/api/carrier-names",
+    "/api/station-types",
+    "/api/fleet-carriers",
+    "/api/transport-missions",
+    "/api/fleet-carrier-targets",
+    "/api/eddn-routes",
+    "/api/cheapest-markets",
+    "/api/nearest-services",
+    "/api/input-timing",
+    "/api/time-model",
+    "/api/hub-status",
+    "/api/nodes",
+    "/api/hub-voice",
+    "/api/recommend-night",
+    "/api/command",
+    "/api/stop",
+    "/assets/",
+    "/favicon.ico",
+    "/session",
+    "/api/peer-link",
+    "/api/hub-voice/listen",
 )
 
 
@@ -390,6 +199,13 @@ def build_observer_server_app(
         spansh_post=spansh_post,
         route_compare_navroute_wait_seconds=route_compare_navroute_wait_seconds,
         route_compare_compare_retry_attempts=route_compare_compare_retry_attempts,
+        own_node=(
+            hub_side.registry.local
+            if hub_side is not None
+            else peer_link.hello
+            if peer_link is not None
+            else None
+        ),
         node_loop=NodeLoop(),
         database_io_lock=asyncio.Lock(),
         eddn_enable_lock=asyncio.Lock(),
@@ -398,201 +214,78 @@ def build_observer_server_app(
         link_handlers={},
     )
 
-    answer_time_model = partial(time_model.answer_time_model, ctx)
-
-    run_command = partial(hub_api.run_command, ctx)
-    stop_routine = partial(hub_api.stop_routine, ctx)
-    input_timing_read = partial(hub_api.input_timing_read, ctx)
-    input_timing_save = partial(hub_api.input_timing_save, ctx)
-    node_action_endpoint = partial(hub_api.node_action_endpoint, ctx)
-    answer_node_action = partial(hub_api.answer_node_action, ctx)
-    node_read_endpoint = partial(hub_api.node_read_endpoint, ctx)
-    answer_node_read = partial(hub_api.answer_node_read, ctx)
-
-    answer_eddn_status = partial(eddn_api.answer_eddn_status, ctx)
-    answer_peer_eddn_routes = partial(eddn_api.answer_peer_eddn_routes, ctx)
-    answer_cheapest_markets = partial(eddn_api.answer_cheapest_markets, ctx)
-    answer_nearest_services = partial(eddn_api.answer_nearest_services, ctx)
-
-    answer_haul_stats = partial(markets_api.answer_haul_stats, ctx)
-    journal_ledger = partial(markets_api.journal_ledger, ctx)
-    answer_station_facts = partial(markets_api.answer_station_facts, ctx)
-    answer_market_prices = partial(markets_api.answer_market_prices, ctx)
-    answer_carrier_names = partial(markets_api.answer_carrier_names, ctx)
-    answer_station_types = partial(markets_api.answer_station_types, ctx)
-    answer_fleet_carriers = partial(markets_api.answer_fleet_carriers, ctx)
-    answer_carrier_targets = partial(markets_api.answer_carrier_targets, ctx)
-    answer_measured = partial(markets_api.answer_measured, ctx)
-
-    route_compare = partial(route_compare_api.route_compare, ctx)
-    route_compare_config = partial(route_compare_api.route_compare_config, ctx)
-    spansh_route = partial(route_compare_api.spansh_route, ctx)
-
-    answer_haul_search = partial(haul_search.answer_haul_search, ctx)
-
-    answer_node_command = partial(session_ws.answer_node_command, ctx)
-    open_node_session = partial(session_ws.open_node_session, ctx)
-
-    # This server's own node: the hub's local node, or the peer itself; a standalone server has none.
-    own_node = (
-        hub_side.registry.local
-        if hub_side is not None
-        else peer_link.hello
-        if peer_link is not None
-        else None
-    )
-
-    def answer_transport_missions(body: Any) -> LinkReply:
-        """Courier mission history from the stored journal events."""
-        if not isinstance(body, dict):
-            return LinkReply(400, {"detail": "body must be an object"})
-        node_id = body.get("node_id")
-        if node_id is not None and (
-            not isinstance(node_id, str) or not node_id.strip()
-        ):
-            return LinkReply(400, {"detail": "node_id must be a nonempty string"})
-        if ctx.journal_events_file is None or not ctx.journal_events_file.exists():
-            return LinkReply(200, {"missions": []})
-        try:
-            db = sqlite3.connect(f"file:{ctx.journal_events_file}?mode=ro", uri=True)
-        except sqlite3.Error as exc:
-            return LinkReply(503, {"detail": f"Cannot read the journal events: {exc}"})
-        try:
-            return LinkReply(200, {"missions": read_transport_missions(db, node_id)})
-        except sqlite3.Error as exc:
-            return LinkReply(503, {"detail": f"Cannot read the journal events: {exc}"})
-        finally:
-            db.close()
-
-    async def transport_missions_endpoint(request: Request) -> JSONResponse:
-        auth_failure = ctx.require_http_auth(request)
-        if auth_failure is not None:
-            return auth_failure
-        node_id = own_node.node_id if own_node is not None else None
-        if ctx.peer_link is not None:
-            return await ctx.ask_hub(REQUEST_TRANSPORT_MISSIONS, {"node_id": node_id})
-        if ctx.hub_side is not None:
-            node_id = (request.query_params.get("node") or "").strip() or node_id
-        return link_reply_response(
-            await asyncio.to_thread(answer_transport_missions, {"node_id": node_id})
-        )
-
     ctx.link_handlers.update(
         {
-            REQUEST_HAUL_SEARCH: answer_haul_search,
-            REQUEST_EDDN_ROUTES: answer_peer_eddn_routes,
-            REQUEST_CHEAPEST_MARKETS: answer_cheapest_markets,
-            REQUEST_NEAREST_SERVICES: answer_nearest_services,
-            REQUEST_TIME_MODEL: answer_time_model,
-            REQUEST_EDDN_STATUS: answer_eddn_status,
-            REQUEST_STATION_FACTS: answer_station_facts,
-            REQUEST_HAUL_STATS: answer_haul_stats,
-            REQUEST_MEASURED: answer_measured,
-            REQUEST_CARRIER_NAMES: answer_carrier_names,
-            REQUEST_STATION_TYPES: answer_station_types,
-            REQUEST_FLEET_CARRIERS: answer_fleet_carriers,
-            REQUEST_TRANSPORT_MISSIONS: answer_transport_missions,
-            REQUEST_CARRIER_TARGETS: answer_carrier_targets,
-            REQUEST_MARKET_PRICES: answer_market_prices,
+            REQUEST_HAUL_SEARCH: partial(haul_search.answer_haul_search, ctx),
+            REQUEST_EDDN_ROUTES: partial(eddn_api.answer_peer_eddn_routes, ctx),
+            REQUEST_CHEAPEST_MARKETS: partial(eddn_api.answer_cheapest_markets, ctx),
+            REQUEST_NEAREST_SERVICES: partial(eddn_api.answer_nearest_services, ctx),
+            REQUEST_TIME_MODEL: partial(time_model.answer_time_model, ctx),
+            REQUEST_EDDN_STATUS: partial(eddn_api.answer_eddn_status, ctx),
+            REQUEST_STATION_FACTS: partial(markets_api.answer_station_facts, ctx),
+            REQUEST_HAUL_STATS: partial(markets_api.answer_haul_stats, ctx),
+            REQUEST_MEASURED: partial(markets_api.answer_measured, ctx),
+            REQUEST_CARRIER_NAMES: partial(markets_api.answer_carrier_names, ctx),
+            REQUEST_STATION_TYPES: partial(markets_api.answer_station_types, ctx),
+            REQUEST_FLEET_CARRIERS: partial(markets_api.answer_fleet_carriers, ctx),
+            REQUEST_TRANSPORT_MISSIONS: partial(
+                missions_api.answer_transport_missions, ctx
+            ),
+            REQUEST_CARRIER_TARGETS: partial(markets_api.answer_carrier_targets, ctx),
+            REQUEST_MARKET_PRICES: partial(markets_api.answer_market_prices, ctx),
         }
     )
-
-    # Plan 0015 step 5: a hub page looks at one node with `?node=<node_id>`; the hub's own game needs none.
 
     # Page reads that answer for the node a page looks at; a hub relays them to a peer, and the peer
     # answers them here too. Hub-owned data (history, EDDN status, hub status) is not among them.
     ctx.node_reads.update(
         {
-            "/api/route-compare": route_compare,
-            "/api/route-compare/config": route_compare_config,
-            "/api/spansh-route": spansh_route,
-            "/api/journal-ledger": journal_ledger,
-            "/api/input-timing": input_timing_read,
+            "/api/route-compare": partial(route_compare_api.route_compare, ctx),
+            "/api/route-compare/config": partial(
+                route_compare_api.route_compare_config, ctx
+            ),
+            "/api/spansh-route": partial(route_compare_api.spansh_route, ctx),
+            "/api/journal-ledger": partial(markets_api.journal_ledger, ctx),
+            "/api/input-timing": partial(hub_api.input_timing_read, ctx),
         }
     )
     assert ctx.node_reads.keys() == NODE_READS
     # Page actions that run on the node a page drives (plan 0015 step 6); the body is JSON.
     ctx.node_actions.update(
         {
-            "/api/command": run_command,
-            "/api/stop": stop_routine,
-            "/api/input-timing": input_timing_save,
+            "/api/command": partial(hub_api.run_command, ctx),
+            "/api/stop": partial(hub_api.stop_routine, ctx),
+            "/api/input-timing": partial(hub_api.input_timing_save, ctx),
         }
     )
     assert ctx.node_actions.keys() == NODE_ACTIONS
 
-    # Hub pages' work on this peer runs on one loop, as a local page's runs on the server's.
-
-    page_routes = pages.register(ctx)
-    session_ws_routes = session_ws.register(ctx)
-    haul_search.register(ctx)
-    route_compare_api.register(ctx)
-    markets_api_routes = markets_api.register(ctx)
-    eddn_api_routes = eddn_api.register(ctx)
-    hub_api_routes = hub_api.register(ctx)
-    time_model_routes = time_model.register(ctx)
-    app = Starlette(
-        routes=[
-            hub_api_routes[0],
-            hub_api_routes[1],
-            hub_api_routes[2],
-            *page_routes[:-2],
-            Route("/api/route-compare", node_read_endpoint("/api/route-compare")),
-            Route(
-                "/api/route-compare/config",
-                node_read_endpoint("/api/route-compare/config"),
-            ),
-            Route("/api/spansh-route", node_read_endpoint("/api/spansh-route")),
-            markets_api_routes[0],
-            markets_api_routes[1],
-            markets_api_routes[2],
-            markets_api_routes[3],
-            eddn_api_routes[0],
-            eddn_api_routes[1],
-            eddn_api_routes[2],
-            eddn_api_routes[3],
-            markets_api_routes[4],
-            markets_api_routes[5],
-            markets_api_routes[6],
-            Route("/api/transport-missions", transport_missions_endpoint),
-            markets_api_routes[7],
-            eddn_api_routes[4],
-            eddn_api_routes[5],
-            eddn_api_routes[6],
-            Route("/api/input-timing", node_read_endpoint("/api/input-timing")),
-            Route(
-                "/api/input-timing",
-                node_action_endpoint("/api/input-timing", empty_body=None),
-                methods=["POST"],
-            ),
-            time_model_routes[0],
-            hub_api_routes[3],
-            hub_api_routes[4],
-            hub_api_routes[5],
-            hub_api_routes[6],
-            Route(
-                "/api/command",
-                node_action_endpoint("/api/command", empty_body=None),
-                methods=["POST"],
-            ),
-            Route(
-                "/api/stop",
-                node_action_endpoint("/api/stop", empty_body={}),
-                methods=["POST"],
-            ),
-            *page_routes[-2:],
-            session_ws_routes[0],
-            hub_api_routes[7],
-            hub_api_routes[8],
+    # Registration is grouped by area; preserve the existing public route order.
+    routes = [
+        *pages.register(ctx),
+        *session_ws.register(ctx),
+        *haul_search.register(ctx),
+        *route_compare_api.register(ctx),
+        *markets_api.register(ctx),
+        *eddn_api.register(ctx),
+        *hub_api.register(ctx),
+        *time_model.register(ctx),
+        *missions_api.register(ctx),
+    ]
+    order = {path: index for index, path in enumerate(_ROUTE_ORDER)}
+    routes.sort(
+        key=lambda route: order[
+            "/assets/" if route.path.startswith("/assets/") else route.path
         ]
     )
+    app = Starlette(routes=routes)
     # The hub's answers to peer requests, so tests drive a link session without a socket.
     app.state.link_handlers = ctx.link_handlers
     # A peer answers hub pages' channels and reads with these (`edcr.hub.relay.PeerRelay`).
-    app.state.answer_node_read = answer_node_read
-    app.state.answer_node_command = answer_node_command
-    app.state.answer_node_action = answer_node_action
-    app.state.open_node_session = open_node_session
+    app.state.answer_node_read = partial(hub_api.answer_node_read, ctx)
+    app.state.answer_node_command = partial(session_ws.answer_node_command, ctx)
+    app.state.answer_node_action = partial(hub_api.answer_node_action, ctx)
+    app.state.open_node_session = partial(session_ws.open_node_session, ctx)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -610,11 +303,3 @@ def build_observer_server_app(
 
     app.add_exception_handler(Exception, _log_unhandled_exception)
     return app
-
-
-# Seconds between a hub page's tries to reach a node that is offline.
-
-
-# Best deal's measured profit per hour window choices (haul_history.parse_window labels).
-MEASURED_WINDOWS = ("48h", "7d", "30d", "all")
-MEASURED_WINDOW_DEFAULT = "7d"

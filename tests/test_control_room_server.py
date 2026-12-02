@@ -36,29 +36,31 @@ from edcr.control_room.dependencies import (
     SessionReadModel,
 )
 from edcr.control_room.models import HaulStats, MarketData, ShipState
-from edcr.control_room.protocol import ActivityLogEntry
+from edcr.control_room.protocol import (
+    SUPPORTED_COMMAND_MESSAGE_TYPES,
+    SUPPORTED_EVENT_MESSAGE_TYPES,
+    SUPPORTED_MESSAGE_TYPES,
+    SUPPORTED_RESPONSE_MESSAGE_TYPES,
+    ActivityLogEntry,
+)
 from edcr.control_room.protocol.events import AnnouncementEvent
 from edcr.control_room.protocol.sink import ControlRoomEventSink
 from edcr.control_room.server import app as server_app
 from edcr.control_room.server import pages as server_pages
-from edcr.control_room.server.app import (
+from edcr.control_room.server.app import build_observer_server_app
+from edcr.control_room.server.auth import SharedAccessTokenAuth
+from edcr.control_room.server.broker import InMemoryObserverSessionBroker
+from edcr.control_room.server.commands import ObserverSessionCommandHandler
+from edcr.control_room.server.host import HeadlessControlRoomHost
+from edcr.control_room.server.pages import (
     BROWSER_PROBE_URL_PATH,
     CONTROL_ROOM_MESSAGE_SCHEMA,
     HAUL_WEB_ENTRY_URL_PATH,
     HAUL_WEB_URL_PATH,
     MESSAGE_SCHEMA_URL_PATH,
-    SUPPORTED_COMMAND_MESSAGE_TYPES,
-    SUPPORTED_EVENT_MESSAGE_TYPES,
-    SUPPORTED_MESSAGE_TYPES,
-    SUPPORTED_RESPONSE_MESSAGE_TYPES,
-    _handle_session_message,
     _render_haul_web_html,
-    build_observer_server_app,
 )
-from edcr.control_room.server.auth import SharedAccessTokenAuth
-from edcr.control_room.server.broker import InMemoryObserverSessionBroker
-from edcr.control_room.server.commands import ObserverSessionCommandHandler
-from edcr.control_room.server.host import HeadlessControlRoomHost
+from edcr.control_room.server.session_ws import _handle_session_message
 from edcr.control_room.server.sink import DataHydrateFanoutSink, ServerActivityLogSink
 from edcr.control_room.server.state import ControlRoomServerState
 from edcr.inara.trade_routes import TradeRoute, TradeRouteSearchResult

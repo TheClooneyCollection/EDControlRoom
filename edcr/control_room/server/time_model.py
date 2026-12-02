@@ -74,7 +74,7 @@ async def time_model_route(ctx: ServerContext, request: Request) -> JSONResponse
     if auth_failure is not None:
         return auth_failure
     if request.method == "GET":
-        response = await partial(time_model_endpoint, ctx)(request.query_params)
+        response = await time_model_endpoint(ctx, request.query_params)
         if response.status_code != 200:
             return response
         # Whether this server's page may save; a peer's answer from its hub says "hub".

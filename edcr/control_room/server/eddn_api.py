@@ -156,9 +156,7 @@ class ExportResponse(FileResponse):
 
 
 async def eddn_export_endpoint(ctx: ServerContext, request: Request) -> Response:
-    failure = partial(database_io_failure, ctx)(
-        request, ctx.export_market_db is not None
-    )
+    failure = database_io_failure(ctx, request, ctx.export_market_db is not None)
     if failure is not None:
         return failure
     services = request.query_params.get("services", "1")
@@ -168,8 +166,8 @@ async def eddn_export_endpoint(ctx: ServerContext, request: Request) -> Response
     task = asyncio.create_task(asyncio.to_thread(ctx.export_market_db, services == "1"))
     try:
         path = await asyncio.shield(task)
-        return partial(ExportResponse, ctx)(
-            path, media_type="application/gzip", filename=path.name
+        return ExportResponse(
+            ctx, path, media_type="application/gzip", filename=path.name
         )
     except asyncio.CancelledError:
         try:
@@ -186,9 +184,7 @@ async def eddn_export_endpoint(ctx: ServerContext, request: Request) -> Response
 
 
 async def eddn_import_endpoint(ctx: ServerContext, request: Request) -> JSONResponse:
-    failure = partial(database_io_failure, ctx)(
-        request, ctx.import_market_db is not None
-    )
+    failure = database_io_failure(ctx, request, ctx.import_market_db is not None)
     if failure is not None:
         return failure
     async with ctx.database_io_lock:
@@ -217,8 +213,8 @@ async def eddn_import_endpoint(ctx: ServerContext, request: Request) -> JSONResp
                                 {"detail": "Upload exceeds the compressed size limit"},
                                 status_code=413,
                             )
-                        await partial(database_work, ctx)(output.write, chunk)
-                result = await partial(database_work, ctx)(ctx.import_market_db, path)
+                        await database_work(ctx, output.write, chunk)
+                result = await database_work(ctx, ctx.import_market_db, path)
                 return JSONResponse(
                     {
                         "imported": asdict(result.counts),
@@ -298,7 +294,8 @@ def answer_peer_eddn_routes(ctx: ServerContext, body: Any) -> LinkReply:
     if not isinstance(body, dict):
         return LinkReply(400, {"detail": "route params must be an object"})
     params = dict(body)
-    return partial(answer_eddn_routes, ctx)(
+    return answer_eddn_routes(
+        ctx,
         params,
         markets_api._ship_id_value(params.pop("ship_id", None)),
         {"search_defaults": {}, "current_system": "", "cargo_capacity": 0},
@@ -326,7 +323,7 @@ def answer_eddn_routes(
         return LinkReply(400, {"detail": str(exc)})
     names = {
         item.commodity: item.name
-        for snapshot in partial(markets_api.read_recent_markets, ctx)()
+        for snapshot in markets_api.read_recent_markets(ctx)
         for item in market_items(snapshot)
     }
     active = ctx.time_models.active(ship_id)
@@ -355,7 +352,7 @@ async def eddn_routes(ctx: ServerContext, query: Mapping[str, str]) -> JSONRespo
         if (params.get("laden_jump_range_ly") or "").strip()
         else "configured"
     )
-    response = await partial(resolved_eddn_routes, ctx)(params)
+    response = await resolved_eddn_routes(ctx, params)
     if response.status_code == 200:
         payload = json.loads(response.body)
         payload["range_source"] = {
@@ -442,7 +439,7 @@ async def eddn_routes_endpoint(ctx: ServerContext, request: Request) -> JSONResp
     auth_failure = ctx.require_http_auth(request)
     if auth_failure is not None:
         return auth_failure
-    return await partial(eddn_routes, ctx)(request.query_params)
+    return await eddn_routes(ctx, request.query_params)
 
 
 def answer_cheapest_markets(ctx: ServerContext, body: Any) -> LinkReply:
@@ -461,7 +458,7 @@ def answer_cheapest_markets(ctx: ServerContext, body: Any) -> LinkReply:
         return LinkReply(404, {"detail": "The market database has no data yet"})
     names = {
         item.commodity: item.name
-        for snapshot in partial(markets_api.read_recent_markets, ctx)()
+        for snapshot in markets_api.read_recent_markets(ctx)
         for item in market_items(snapshot)
     }
     name = names.get(query.commodity, query.commodity.title())

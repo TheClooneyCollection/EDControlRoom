@@ -8,12 +8,12 @@ from typing import Any
 
 import httpx
 from starlette.responses import JSONResponse
-from starlette.routing import BaseRoute
+from starlette.routing import BaseRoute, Route
 
 from edcr.control_room.protocol import (
     build_announcement_event,
 )
-from edcr.control_room.server import app as _app
+from edcr.control_room.server import hub_api
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.control_room.server.context import ServerContext
 from edcr.routing.comparison import RouteComparison
@@ -173,12 +173,10 @@ def fetch_and_cache_spansh_route(
             supercharge_multiplier=supercharge_multiplier,
         )
     except httpx.HTTPStatusError as exc:
-        _app.logger.exception(
-            "spansh route fetch failed; response=%s", exc.response.text
-        )
+        logger.exception("spansh route fetch failed; response=%s", exc.response.text)
         raise _spansh_route_error(exc) from exc
     except Exception as exc:
-        _app.logger.exception("spansh route fetch failed")
+        logger.exception("spansh route fetch failed")
         raise RouteCompareError(
             status_code=502,
             detail=f"spansh route fetch failed: {exc}",
@@ -228,12 +226,12 @@ def build_and_cache_live_comparison(
             retryable=True,
         ) from exc
     except httpx.HTTPStatusError as exc:
-        _app.logger.exception(
+        logger.exception(
             "Spansh route comparison failed; response=%s", exc.response.text
         )
         raise _spansh_route_error(exc) from exc
     except Exception as exc:
-        _app.logger.exception("route comparison failed")
+        logger.exception("route comparison failed")
         raise RouteCompareError(
             status_code=502,
             detail=f"route comparison failed: {exc}",
@@ -287,4 +285,15 @@ def _publish_spansh_route_ready(
 
 
 def register(ctx: ServerContext) -> list[BaseRoute]:
-    return []
+    return [
+        Route(
+            "/api/route-compare", hub_api.node_read_endpoint(ctx, "/api/route-compare")
+        ),
+        Route(
+            "/api/route-compare/config",
+            hub_api.node_read_endpoint(ctx, "/api/route-compare/config"),
+        ),
+        Route(
+            "/api/spansh-route", hub_api.node_read_endpoint(ctx, "/api/spansh-route")
+        ),
+    ]

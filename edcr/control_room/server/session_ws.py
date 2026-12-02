@@ -4,7 +4,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 from functools import partial
 from pathlib import Path
@@ -21,7 +21,6 @@ from edcr.control_room.protocol.data_messages import (
     control_room_data_message,
 )
 from edcr.control_room.routine_stop import normalize_routine_stop_mode
-from edcr.control_room.server import app as _app
 from edcr.control_room.server import haul_search, route_compare
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.control_room.server.commands import (
@@ -53,7 +52,7 @@ async def session(ctx: ServerContext, websocket: WebSocket) -> None:
     client_name = websocket.query_params.get("client_name", "observer-client")
     node_id = ctx.viewed_node(websocket.query_params)
     if node_id is not None:
-        await partial(relayed_session, ctx)(websocket, node_id, client_name)
+        await relayed_session(ctx, websocket, node_id, client_name)
         return
     await websocket.accept()
     observer = ctx.broker.register_observer(client_name)
@@ -128,6 +127,16 @@ def open_node_session(ctx: ServerContext, session_id: str) -> list[dict[str, Any
     )
 
 
+@dataclass
+class RelayedSessionState:
+    """Mutable state shared by one channel pump and its command receiver."""
+
+    channel_id: str | None
+    latest_hydrate: dict[str, Any] | None
+    client_role: str
+    pending: dict[str, asyncio.TimerHandle]
+
+
 async def relayed_session(
     ctx: ServerContext, websocket: WebSocket, node_id: str, client_name: str
 ) -> None:
@@ -146,10 +155,8 @@ async def relayed_session(
         if ctx.peer_recommendations is not None and ctx.peer_recommendations.owns
         else None
     )
-    latest_hydrate = None
-    client_role = "observer"
+    state = RelayedSessionState(None, None, "observer", {})
     # Commands sent to the node and not answered yet: message id -> their timeout.
-    pending: dict[str, asyncio.TimerHandle] = {}
 
     async def send(message: dict[str, Any]) -> None:
         async with send_lock:
@@ -175,17 +182,14 @@ async def relayed_session(
         )
 
     def expire(message_id: str, timeout_s: float) -> None:
-        if pending.pop(message_id, None) is not None:
+        if state.pending.pop(message_id, None) is not None:
             queue.put_nowait(unreachable(message_id, f"no answer in {timeout_s:g} s"))
 
-    channel_id: str | None = None
-
     async def pump() -> None:
-        nonlocal channel_id, latest_hydrate, client_role
         told_offline = False
         while True:
             try:
-                channel_id = ctx.hub_side.relay.open_channel(
+                state.channel_id = ctx.hub_side.relay.open_channel(
                     node_id, client_name, deliver, end
                 )
             except NodeOffline as exc:
@@ -200,11 +204,11 @@ async def relayed_session(
             while True:
                 item = await queue.get()
                 if isinstance(item, str):
-                    channel_id = None
-                    for message_id, timer in list(pending.items()):
+                    state.channel_id = None
+                    for message_id, timer in list(state.pending.items()):
                         timer.cancel()
                         await send(unreachable(message_id, item))
-                    pending.clear()
+                    state.pending.clear()
                     await send(
                         node_offline_message(ctx.hub_side.relay.name(node_id), item)
                     )
@@ -212,23 +216,25 @@ async def relayed_session(
                     break
                 answered = item.get("correlation_message_id")
                 timer = (
-                    pending.pop(answered, None) if isinstance(answered, str) else None
+                    state.pending.pop(answered, None)
+                    if isinstance(answered, str)
+                    else None
                 )
                 if timer is not None:
                     timer.cancel()
                 if item.get("_recommendation_update"):
-                    if latest_hydrate is None:
+                    if state.latest_hydrate is None:
                         continue
                     item = control_room_data_message(
-                        CONTROL_ROOM_HYDRATE, latest_hydrate["payload"]
+                        CONTROL_ROOM_HYDRATE, state.latest_hydrate["payload"]
                     )
                 elif item.get("message_type") == "control_room.hydrate" and owned:
-                    latest_hydrate = item
+                    state.latest_hydrate = item
                     owned.selection(
                         node_id, item["payload"].get("selected_trade_route")
                     )
                 elif item.get("message_type") == "event.connection_ready":
-                    client_role = item["payload"].get("client_role", "observer")
+                    state.client_role = item["payload"].get("client_role", "observer")
                 if owned and item.get("message_type") == "control_room.hydrate":
                     item = {
                         **item,
@@ -249,7 +255,7 @@ async def relayed_session(
                 continue
             message_id = message.get("message_id")
             message_id = str(message_id) if message_id is not None else None
-            if channel_id is None:
+            if state.channel_id is None:
                 if message_id is not None:
                     await send(unreachable(message_id, "not linked to the hub"))
                 continue
@@ -259,7 +265,7 @@ async def relayed_session(
             ):
                 payload = message.get("payload")
                 key = payload.get("key") if isinstance(payload, dict) else None
-                if client_role != "active_operator":
+                if state.client_role != "active_operator":
                     await send(
                         relay_error(
                             message_id,
@@ -288,14 +294,18 @@ async def relayed_session(
                 timeout_s = ctx.hub_side.relay.command_timeout_s(
                     str(message["message_type"])
                 )
-                pending[message_id] = loop.call_later(
+                state.pending[message_id] = loop.call_later(
                     timeout_s, expire, message_id, timeout_s
                 )
             try:
-                await asyncio.to_thread(ctx.hub_side.relay.command, channel_id, message)
+                await asyncio.to_thread(
+                    ctx.hub_side.relay.command, state.channel_id, message
+                )
             except NodeOffline as exc:
                 timer = (
-                    pending.pop(message_id, None) if message_id is not None else None
+                    state.pending.pop(message_id, None)
+                    if message_id is not None
+                    else None
                 )
                 if timer is not None:
                     timer.cancel()
@@ -315,12 +325,12 @@ async def relayed_session(
     finally:
         for task in tasks:
             task.cancel()
-        for timer in pending.values():
+        for timer in state.pending.values():
             timer.cancel()
         if remove_recommend_listener is not None:
             remove_recommend_listener()
-        if channel_id is not None:
-            ctx.hub_side.relay.close_channel(channel_id)
+        if state.channel_id is not None:
+            ctx.hub_side.relay.close_channel(state.channel_id)
 
 
 NODE_RETRY_S = 2.0
@@ -557,7 +567,7 @@ async def _handle_dispatch_route_all_in_one_async(
             raw_command=raw_command,
         )
     except Exception as exc:
-        _app.logger.exception("route all-in-one: dispatch_destination failed")
+        logger.exception("route all-in-one: dispatch_destination failed")
         return _command_execution_failed_error(exc, correlation_message_id)
     phases.append(
         {
@@ -801,7 +811,7 @@ def _handle_session_message(
             )
             command_handler.submit_input(raw_input, skip_delay=skip_delay)
         except Exception as exc:
-            _app.logger.exception("submit_input dispatch failed")
+            logger.exception("submit_input dispatch failed")
             return protocol_message(
                 "response.error",
                 {
@@ -863,7 +873,7 @@ def _handle_session_message(
                 raw_command=raw_command,
             )
         except Exception as exc:
-            _app.logger.exception("dispatch_destination failed")
+            logger.exception("dispatch_destination failed")
             return _command_execution_failed_error(exc, correlation_message_id)
         return protocol_message(
             "response.success",
@@ -923,7 +933,7 @@ def _handle_session_message(
                 raw_command=raw_command,
             )
         except Exception as exc:
-            _app.logger.exception("dispatch_travel failed")
+            logger.exception("dispatch_travel failed")
             return _command_execution_failed_error(exc, correlation_message_id)
         return protocol_message(
             "response.success",
@@ -991,7 +1001,7 @@ def _handle_session_message(
                 raw_command=raw_command,
             )
         except Exception as exc:
-            _app.logger.exception("dispatch_spansh_route failed")
+            logger.exception("dispatch_spansh_route failed")
             return _command_execution_failed_error(exc, correlation_message_id)
         broker.server_state.set_active_spansh_route(route_id_value.strip())
         _publish_route_hydrate(broker=broker, data_provider=data_provider)
@@ -1048,7 +1058,7 @@ def _handle_session_message(
                 raw_command=raw_command,
             )
         except Exception as exc:
-            _app.logger.exception("dispatch_haul_loop failed")
+            logger.exception("dispatch_haul_loop failed")
             return _command_execution_failed_error(exc, correlation_message_id)
         if trade_route is not None:
             broker.server_state.set_selected_trade_route(trade_route)
@@ -1147,7 +1157,7 @@ def _handle_session_message(
         try:
             command_handler.cancel_active_routine(stop_mode=stop_mode)
         except Exception as exc:
-            _app.logger.exception("cancel_active_routine failed")
+            logger.exception("cancel_active_routine failed")
             return protocol_message(
                 "response.error",
                 {

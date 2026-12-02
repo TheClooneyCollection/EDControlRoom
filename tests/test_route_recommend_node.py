@@ -3,9 +3,12 @@ from types import SimpleNamespace
 
 from edcr.config import TTSConfig
 from edcr.control_room.app import ControlRoomApp
-from edcr.control_room.server.app import _handle_session_message, _server_hydrate_data
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.control_room.server.commands import trade_route_from_payload
+from edcr.control_room.server.session_ws import (
+    _handle_session_message,
+    _server_hydrate_data,
+)
 from edcr.control_room.server.state import ControlRoomServerState
 from edcr.route_recommend import RouteRecommendSettings
 from edcr.route_recommend_node import RecommendationAnnouncer, RecommendationReceiver

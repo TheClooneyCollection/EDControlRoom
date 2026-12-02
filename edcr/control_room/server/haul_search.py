@@ -8,7 +8,6 @@ from typing import Any
 
 from starlette.routing import BaseRoute
 
-from edcr.control_room.server import app as _app
 from edcr.control_room.server import session_ws
 from edcr.control_room.server.context import ServerContext
 from edcr.control_room.server.messages import protocol_message
@@ -107,12 +106,12 @@ def _run_haul_search(
             search.system_name, query_params=search.query_params
         )
     except InaraAccessCheck as exc:
-        _app.logger.warning("haul search stopped at Inara's access check")
+        logger.warning("haul search stopped at Inara's access check")
         raise _HaulSearchError(
             "inara_access_check", _inara_access_check_detail(search)
         ) from exc
     except Exception as exc:
-        _app.logger.exception("haul search failed")
+        logger.exception("haul search failed")
         raise _HaulSearchError(
             "haul_search_failed", str(exc) or "Failed to search haul routes."
         ) from exc
