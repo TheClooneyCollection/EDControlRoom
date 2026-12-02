@@ -2,7 +2,7 @@
 
 ## Status
 
-Decisions from the user 2026-12-02. Not built yet. Source: `docs/research/0012-codebase-health-pathways.md`.
+Decisions from the user 2026-12-02. Parts A-C and review follow-ups implemented on the M30 branch; integration and CI are pending. Source: `docs/research/0012-codebase-health-pathways.md`.
 
 ## Scope (user decision)
 
