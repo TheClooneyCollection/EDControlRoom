@@ -1144,7 +1144,8 @@ class ControlRoomServerTests(unittest.TestCase):
         self.assertIn('id="history-title"', response.text)
         self.assertIn('data-history-window="week"', response.text)
         self.assertIn('src="/assets/haul-ui.js"', response.text)
-        self.assertIn('href="/assets/haul-ui.css"', response.text)
+        self.assertIn('href="/assets/tokens.css"', response.text)
+        self.assertIn('href="/assets/components.css"', response.text)
         self.assertNotIn("window.prompt", response.text)
         self.assertIn('"defaultAccessToken": ""', response.text)
         self.assertIn('"authQueryParameterName": "access_token"', response.text)
@@ -2076,7 +2077,7 @@ class ControlRoomServerTests(unittest.TestCase):
             "params.max_route_ly",
         ):
             self.assertIn(hook, script.text)
-        # On phones haul-ui.css shows each row as a card labelled from data-label.
+        # On phones components.css shows each row as a card labelled from data-label.
         for label in ("Stations", "Out", "Back", "Per hour", "Haul"):
             self.assertIn(f'data-label="{label}"', script.text)
         self.assertIn("@media (max-width: 760px)", page.text)
@@ -2281,7 +2282,6 @@ class ControlRoomServerTests(unittest.TestCase):
         )
 
         with TestClient(app) as client:
-            css_response = client.get("/assets/haul-ui.css")
             components_response = client.get("/assets/components.css")
             tokens_response = client.get("/assets/tokens.css")
             js_response = client.get("/assets/haul-ui.js")
@@ -2289,10 +2289,6 @@ class ControlRoomServerTests(unittest.TestCase):
             speech_js_response = client.get("/assets/speech.js")
             missing_response = client.get("/assets/unknown.js")
 
-        self.assertEqual(css_response.status_code, 200)
-        self.assertEqual(css_response.headers["cache-control"], "no-store")
-        self.assertIn("./tokens.css", css_response.text)
-        self.assertIn("./components.css", css_response.text)
         for response in (components_response, tokens_response):
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.headers["cache-control"], "no-store")
