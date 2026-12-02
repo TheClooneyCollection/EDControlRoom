@@ -1,3 +1,5 @@
+import { escapeHtml } from "./lib/dom.js";
+
 const WEB_CONFIG = window.EDCR_WEB_CONFIG || {};
 const TOKEN_STORAGE_KEY = "edcr.haul.accessToken";
 const AUTH_QUERY_PARAMETER_NAME = WEB_CONFIG.authQueryParameterName || "access_token";
@@ -39,15 +41,6 @@ const NON_LARGE_PAD_SHIPS = new Set([
   "sidewinder", "type6", "type8", "typex", "viper", "viper_mkiv", "vulture"
 ]);
 
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    "\"": "&quot;",
-    "'": "&#39;"
-  }[char]));
-}
 
 function setText(id, value) {
   const element = document.getElementById(id);

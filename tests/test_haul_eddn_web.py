@@ -15,7 +15,6 @@ class HaulEddnWebTests(unittest.TestCase):
 WEB_FLOW = r"""
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const vm = require('node:vm');
 const html = fs.readFileSync('web/haul-v1.html', 'utf8');
 function element() {
   return {value: '', textContent: '', innerHTML: '', dataset: {}, options: [], handlers: {},
@@ -121,10 +120,11 @@ async function fetch(url, options) {
   return {ok: !failure, status: 503, json: async () => failure ? {detail: failure} : reply};
 }
 window.EDCREddnStatus = {create: () => ({refresh: async () => {}})};
-vm.runInNewContext(fs.readFileSync('web/station-marker.js', 'utf8'), {window});
-vm.runInNewContext(fs.readFileSync('web/haul-ui.js', 'utf8'),
-  {window, document, URL, URLSearchParams, WebSocket: Socket, fetch,
+Object.defineProperty(globalThis, "navigator", {value: {}, configurable: true, writable: true});
+Object.assign(globalThis, {window, document, URL, URLSearchParams, WebSocket: Socket, fetch,
    navigator: {}, MutationObserver: Observer, Date: Clock, CustomEvent: function() {}, Option: function(text, value) { this.value = value; }, console});
+await import(pathToFileURL('web/station-marker.js'));
+await import(pathToFileURL('web/haul-ui.js'));
 const click = id => get(id).handlers.click({});
 const select = index => get('route-rows').handlers.click({target: {closest: () => ({dataset: {index}})}});
 const search = () => get('search-form').handlers.submit({preventDefault() {}});
@@ -381,4 +381,4 @@ const search = () => get('search-form').handlers.submit({preventDefault() {}});
 """
 
 
-WEB_RUN = NodeFlow(WEB_FLOW)
+WEB_RUN = NodeFlow(WEB_FLOW, module=True)

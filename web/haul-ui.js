@@ -1,3 +1,5 @@
+import { escapeHtml } from "./lib/dom.js";
+
 let routes = [];
     let selectedRouteIndex = 0;
     let selectedRouteOutsideResults = null;
@@ -290,15 +292,6 @@ let routes = [];
         || (index === -1 ? selectedRouteOutsideResults : null);
     }
 
-    function escapeHtml(value) {
-      return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        "\"": "&quot;",
-        "'": "&#39;"
-      }[char]));
-    }
 
     function setText(id, value) {
       const element = document.getElementById(id);
