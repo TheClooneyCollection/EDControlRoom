@@ -5,15 +5,6 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
-from edcr.config import (
-    AppConfig,
-    ControlRoomConfig,
-    ControlsConfig,
-    MarketBuyHoldSegmentConfig,
-    PathsConfig,
-    RuntimeConfig,
-    TTSConfig,
-)
 from edcr.control_room.app import ControlRoomApp
 from edcr.control_room.backend import ControlRoomBackend, LocalControlRoomBackend
 from edcr.control_room.dependencies import LocalControlRoomDataSource
@@ -29,114 +20,30 @@ from edcr.control_room.protocol.events import (
 from edcr.control_room.protocol.sink import ControlRoomEventSink
 from edcr.control_room_state import CommandHistoryEntry
 from edcr.inara.trade_routes import TradeRoute
-from edcr.runtime import ResolvedPath, RuntimeContext
-from edcr.timing import TimingChannelConfig, TimingConfig, TimingSampler
+from edcr.runtime import RuntimeContext
 from edcr.tts import AnnouncementId
+from tests.builders import (
+    CachedThemeVariables as _CachedThemeVariables,
+)
+from tests.builders import (
+    FakeVersionSource as _FakeVersionSource,
+)
+from tests.builders import (
+    make_runtime_context,
+)
 from tests.fakes import write_text_plain
-from tests.test_control_room import _CachedThemeVariables, _FakeVersionSource
-
-
-def _make_timing_config() -> TimingConfig:
-    channel = TimingChannelConfig(
-        sigma=0.0, min_factor=1.0, max_factor=1.0, min_seconds=0.0
-    )
-    return TimingConfig(
-        enabled=False,
-        distribution="log_normal",
-        delay=channel,
-        hold=channel,
-        typing=channel,
-    )
-
-
-def _make_config(journal_dir: Path) -> AppConfig:
-    return AppConfig(
-        paths=PathsConfig(journal_dir=journal_dir, bindings_file=None),
-        controls=ControlsConfig(
-            hardpoints_retract_timeout_seconds=5.0,
-            start_hotkey="home",
-            stop_hotkey="end",
-            scanner_mode="off",
-            minimum_action_hold_seconds=0.1,
-            continuous_action_hold_seconds=0.2,
-            step_delay_seconds=0.3,
-            galaxy_map_settle_seconds=2.0,
-            dock_supercruise_exit_settle_seconds=3.0,
-            haul_dock_timeout_seconds=600.0,
-            undock_launch_retry_attempts=3,
-            undock_timeout_seconds=30.0,
-            undock_no_track_timeout_seconds=600.0,
-            mass_lock_boost_delay_seconds=5.0,
-            market_nav_delay_seconds=0.1,
-            market_trade_max_attempts=3,
-            market_buy_top_up_max_attempts=3,
-            market_buy_max_hold_seconds=10.0,
-            market_buy_hold_segments=(
-                MarketBuyHoldSegmentConfig(start=0, function="flat", hold_seconds=1.0),
-                MarketBuyHoldSegmentConfig(
-                    start=100, function="linear", seconds_per_ton=0.01
-                ),
-                MarketBuyHoldSegmentConfig(
-                    start=301, function="log", base_seconds=-4.25, multiplier=1.1829
-                ),
-            ),
-            market_sell_quantity_restore_taps=5,
-            market_sell_quantity_restore_tap_delay_seconds=0.05,
-            market_critical_level_multiplier=10.0,
-            haul_post_sell_settle_seconds=2.0,
-            haul_two_way_auto_hyperspace_engage=True,
-            haul_two_way_open_nav_panel_after_hyperspace_arrival=True,
-            haul_two_way_nav_panel_open_delay_seconds=3.0,
-        ),
-        runtime=RuntimeConfig(platform="macos", debug=False),
-        timing=_make_timing_config(),
-        control_room=ControlRoomConfig(
-            state_file=journal_dir / ".control_room_state.json",
-            haul_runs_file=journal_dir / ".control_room_haul_runs.jsonl",
-            recent_markets_file=journal_dir / ".control_room_recent_markets.json",
-            history_limit=20,
-            activity_log_max_lines=2000,
-            command_delay_seconds=0.0,
-            status_refresh_seconds=2.0,
-        ),
-        tts=TTSConfig(
-            enabled=False,
-            title="captain",
-            disabled_messages=(),
-            phrases={"arrival": "Arrived in {system_name}"},
-        ),
-    )
 
 
 def _make_context(journal_dir: Path) -> RuntimeContext:
-    resolved = ResolvedPath(
-        configured={
-            "path": str(journal_dir),
-            "status": "ok",
-            "reason": "test journal dir",
-        },
-        auto_detected={
-            "path": str(journal_dir),
-            "status": "ok",
-            "reason": "test journal dir",
-        },
-        effective={
-            "path": str(journal_dir),
-            "status": "ok",
-            "source": "configured",
-            "reason": "test journal dir",
-        },
-    )
-    return RuntimeContext(
-        config=_make_config(journal_dir),
-        game_paths=None,
-        journal=resolved,
-        bindings=resolved,
-        input_controller=None,
-        timing_sampler=TimingSampler(_make_timing_config()),
-        binding_lookup=None,
-        config_path=journal_dir / "config.toml",
-        used_example_config_fallback=False,
+    ctx = make_runtime_context(journal_dir)
+    return replace(
+        ctx,
+        config=replace(
+            ctx.config,
+            tts=replace(
+                ctx.config.tts, phrases={"arrival": "Arrived in {system_name}"}
+            ),
+        ),
     )
 
 

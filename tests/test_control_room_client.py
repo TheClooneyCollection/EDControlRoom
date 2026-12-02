@@ -53,22 +53,17 @@ from edcr.control_room.protocol import (
 from edcr.control_room_state import CommandHistoryEntry
 from edcr.inara.trade_routes import TradeRoute, TradeRouteSearchResult
 from edcr.runtime import ResolvedPath, RuntimeContext
-from edcr.timing import TimingChannelConfig, TimingConfig, TimingSampler
+from edcr.timing import TimingSampler
+from tests.builders import (
+    CachedThemeVariables as _CachedThemeVariables,
+)
+from tests.builders import (
+    FakeVersionSource as _FakeVersionSource,
+)
+from tests.builders import (
+    make_timing_config as _make_timing_config,
+)
 from tests.fakes import write_text_plain
-from tests.test_control_room import _CachedThemeVariables, _FakeVersionSource
-
-
-def _make_timing_config() -> TimingConfig:
-    channel = TimingChannelConfig(
-        sigma=0.0, min_factor=1.0, max_factor=1.0, min_seconds=0.0
-    )
-    return TimingConfig(
-        enabled=False,
-        distribution="log_normal",
-        delay=channel,
-        hold=channel,
-        typing=channel,
-    )
 
 
 class _WidgetStyles:
