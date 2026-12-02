@@ -18,6 +18,7 @@ from edcr import fleet_carrier
 from edcr.control_room.haul_tracking import parse_credit_amount
 from edcr.control_room.server import app as _app
 from edcr.control_room.server import haul_search
+from edcr.control_room.server import time_model as time_model_api
 from edcr.control_room.server.context import ServerContext, link_reply_response
 from edcr.eddn.route_query import (
     laden_jump_range,
@@ -456,7 +457,9 @@ async def haul_trips(ctx: ServerContext, request: Request) -> JSONResponse:
         facts, hint = (
             partial(read_station_facts, ctx)(stations) if stations else ([], None)
         )
-        time_model, time_model_payload = partial(_app._read_time_model, ctx)(ship_id)
+        time_model, time_model_payload = partial(time_model_api._read_time_model, ctx)(
+            ship_id
+        )
         trips = []
         for i, route in enumerate(routes):
             x, y = (
@@ -514,7 +517,9 @@ def read_trip(
         for m in (market_x, market_y)
     ]
     facts, hint = partial(read_station_facts, ctx)(stations)
-    time_model, time_model_payload = partial(_app._read_time_model, ctx)(ship_id)
+    time_model, time_model_payload = partial(time_model_api._read_time_model, ctx)(
+        ship_id
+    )
     estimate = estimate_trip(
         facts[0], facts[1], laden_jump_range_ly=laden, time_model=time_model
     )
