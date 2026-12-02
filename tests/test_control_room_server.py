@@ -75,7 +75,7 @@ from tests.test_control_room import _FakeVersionSource
 def setUpModule() -> None:
     from tests.fixtures.timezone import use_utc_timezone
 
-    use_utc_timezone("edcr.control_room.server.app")
+    use_utc_timezone("edcr.control_room.server.session_ws")
 
 
 def _make_timing_config() -> TimingConfig:

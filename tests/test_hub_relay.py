@@ -44,7 +44,7 @@ PAGE = {"access_token": TOKEN}
 def setUpModule() -> None:
     from tests.fixtures.timezone import use_utc_timezone
 
-    use_utc_timezone("edcr.control_room.server.app")
+    use_utc_timezone("edcr.control_room.server.session_ws")
 
 
 def peer_data(routine: str | None = None) -> object:
@@ -851,7 +851,7 @@ class RelayTests(unittest.TestCase):
     ) -> None:
         link = self.r.attach()
         with (
-            patch("edcr.control_room.server.app.NODE_RETRY_S", 0.001),
+            patch("edcr.control_room.server.session_ws.NODE_RETRY_S", 0.001),
             TestClient(self.hub_app) as hub,
         ):
             with hub.websocket_connect(
@@ -1020,7 +1020,7 @@ class RelayTests(unittest.TestCase):
         self.commands.during = lambda raw_input: self.r.drop(link)
         held: list[Any] = []
         with (
-            patch("edcr.control_room.server.app.NODE_RETRY_S", 60.0),
+            patch("edcr.control_room.server.session_ws.NODE_RETRY_S", 60.0),
             TestClient(self.hub_app) as hub,
         ):
             with hub.websocket_connect(

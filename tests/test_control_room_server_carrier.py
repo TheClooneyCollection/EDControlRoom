@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from edcr.control_room.server import app as server_app
+from edcr.control_room.server import pages as server_pages
 from edcr.hub.protocol import REQUEST_CARRIER_TARGETS, HubUnreachable, LinkReply
 from tests.shared_loop import TestClient
 from tests.test_control_room_server import _base_data_read_model
@@ -203,8 +204,8 @@ class CarrierServerTests(unittest.TestCase):
                 "/* carrier management */", encoding="utf-8"
             )
             with (
-                patch.object(server_app, "_FC_MANAGEMENT_WEB_PATH", html),
-                patch.object(server_app, "_HAUL_WEB_ASSET_DIR", root),
+                patch.object(server_pages, "_FC_MANAGEMENT_WEB_PATH", html),
+                patch.object(server_pages, "_HAUL_WEB_ASSET_DIR", root),
                 TestClient(server(data_provider=_base_data_read_model)) as client,
             ):
                 page = client.get("/fleet-carrier")

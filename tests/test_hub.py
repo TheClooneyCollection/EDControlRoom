@@ -104,7 +104,7 @@ class FakeClock:
 def setUpModule() -> None:
     from tests.fixtures.timezone import use_utc_timezone
 
-    use_utc_timezone("edcr.control_room.server.app")
+    use_utc_timezone("edcr.control_room.server.session_ws")
 
 
 def market(
