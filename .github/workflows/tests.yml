@@ -23,6 +23,8 @@ jobs:
         run: uv run ruff check .
       - name: Check formatting
         run: uv run ruff format --check .
+      - name: Typecheck leaf modules
+        run: uv run --group typecheck pyright
 
   iteration_archive:
     runs-on: ubuntu-latest
