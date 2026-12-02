@@ -40,6 +40,7 @@ from edcr.control_room.protocol import ActivityLogEntry
 from edcr.control_room.protocol.events import AnnouncementEvent
 from edcr.control_room.protocol.sink import ControlRoomEventSink
 from edcr.control_room.server import app as server_app
+from edcr.control_room.server import pages as server_pages
 from edcr.control_room.server.app import (
     BROWSER_PROBE_URL_PATH,
     CONTROL_ROOM_MESSAGE_SCHEMA,
@@ -2305,7 +2306,7 @@ class ControlRoomServerTests(unittest.TestCase):
             html_path = Path(tmpdir) / "haul-v1.html"
             html_path.write_text("first window.EDCR_WEB_CONFIG = {};", encoding="utf-8")
 
-            with patch.object(server_app, "_HAUL_WEB_PATH", html_path):
+            with patch.object(server_pages, "_HAUL_WEB_PATH", html_path):
                 first_html = _render_haul_web_html(web_default_access_token="edcr")
                 html_path.write_text(
                     "second window.EDCR_WEB_CONFIG = {};", encoding="utf-8"

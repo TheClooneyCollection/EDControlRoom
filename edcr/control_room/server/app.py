@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 from starlette.applications import Starlette
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
-from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
@@ -75,6 +75,7 @@ from edcr.control_room.protocol.data_messages import (
     control_room_data_message,
 )
 from edcr.control_room.routine_stop import normalize_routine_stop_mode
+from edcr.control_room.server import pages
 from edcr.control_room.server.auth import ObserverServerAuth, SharedAccessTokenAuth
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.control_room.server.commands import (
@@ -83,6 +84,117 @@ from edcr.control_room.server.commands import (
 )
 from edcr.control_room.server.input_timing import save_input_timing, timing_payload
 from edcr.control_room.server.messages import protocol_message
+from edcr.control_room.server.pages import (
+    _BROWSER_PROBE_PATH as _BROWSER_PROBE_PATH,
+)
+from edcr.control_room.server.pages import (
+    _CHEAPEST_WEB_PATH as _CHEAPEST_WEB_PATH,
+)
+from edcr.control_room.server.pages import (
+    _CONFIG_WEB_PATH as _CONFIG_WEB_PATH,
+)
+from edcr.control_room.server.pages import (
+    _CONTROLS_WEB_PATH as _CONTROLS_WEB_PATH,
+)
+from edcr.control_room.server.pages import (
+    _FC_MANAGEMENT_WEB_PATH as _FC_MANAGEMENT_WEB_PATH,
+)
+from edcr.control_room.server.pages import (
+    _HAUL_WEB_ASSET_DIR as _HAUL_WEB_ASSET_DIR,
+)
+from edcr.control_room.server.pages import (
+    _HAUL_WEB_CONFIG_SENTINEL as _HAUL_WEB_CONFIG_SENTINEL,
+)
+from edcr.control_room.server.pages import (
+    _HAUL_WEB_PATH as _HAUL_WEB_PATH,
+)
+from edcr.control_room.server.pages import (
+    _MARKETS_WEB_PATH as _MARKETS_WEB_PATH,
+)
+from edcr.control_room.server.pages import (
+    _MESSAGE_SCHEMA_PATH as _MESSAGE_SCHEMA_PATH,
+)
+from edcr.control_room.server.pages import (
+    _MISSIONS_WEB_PATH as _MISSIONS_WEB_PATH,
+)
+from edcr.control_room.server.pages import (
+    _MULTI_HAUL_WEB_PATH as _MULTI_HAUL_WEB_PATH,
+)
+from edcr.control_room.server.pages import (
+    _ROUTES_WEB_PATH as _ROUTES_WEB_PATH,
+)
+from edcr.control_room.server.pages import (
+    _SERVICES_WEB_PATH as _SERVICES_WEB_PATH,
+)
+from edcr.control_room.server.pages import (
+    _TRAVEL_WEB_PATH as _TRAVEL_WEB_PATH,
+)
+from edcr.control_room.server.pages import (
+    BROWSER_PROBE_URL_PATH as BROWSER_PROBE_URL_PATH,
+)
+from edcr.control_room.server.pages import (
+    CHEAPEST_WEB_URL_PATH as CHEAPEST_WEB_URL_PATH,
+)
+from edcr.control_room.server.pages import (
+    CONFIG_WEB_URL_PATH as CONFIG_WEB_URL_PATH,
+)
+from edcr.control_room.server.pages import (
+    CONTROL_ROOM_BROWSER_PROBE_HTML as CONTROL_ROOM_BROWSER_PROBE_HTML,
+)
+from edcr.control_room.server.pages import (
+    CONTROL_ROOM_MESSAGE_SCHEMA as CONTROL_ROOM_MESSAGE_SCHEMA,
+)
+from edcr.control_room.server.pages import (
+    CONTROLS_WEB_URL_PATH as CONTROLS_WEB_URL_PATH,
+)
+from edcr.control_room.server.pages import (
+    FC_MANAGEMENT_WEB_URL_PATH as FC_MANAGEMENT_WEB_URL_PATH,
+)
+from edcr.control_room.server.pages import (
+    HAUL_WEB_ASSET_URL_PATH as HAUL_WEB_ASSET_URL_PATH,
+)
+from edcr.control_room.server.pages import (
+    HAUL_WEB_ENTRY_URL_PATH as HAUL_WEB_ENTRY_URL_PATH,
+)
+from edcr.control_room.server.pages import (
+    HAUL_WEB_URL_PATH as HAUL_WEB_URL_PATH,
+)
+from edcr.control_room.server.pages import (
+    MARKETS_WEB_URL_PATH as MARKETS_WEB_URL_PATH,
+)
+from edcr.control_room.server.pages import (
+    MESSAGE_SCHEMA_URL_PATH as MESSAGE_SCHEMA_URL_PATH,
+)
+from edcr.control_room.server.pages import (
+    MISSIONS_WEB_URL_PATH as MISSIONS_WEB_URL_PATH,
+)
+from edcr.control_room.server.pages import (
+    MULTI_HAUL_WEB_URL_PATH as MULTI_HAUL_WEB_URL_PATH,
+)
+from edcr.control_room.server.pages import (
+    ROUTES_WEB_URL_PATH as ROUTES_WEB_URL_PATH,
+)
+from edcr.control_room.server.pages import (
+    SERVICES_WEB_URL_PATH as SERVICES_WEB_URL_PATH,
+)
+from edcr.control_room.server.pages import (
+    TRAVEL_WEB_URL_PATH as TRAVEL_WEB_URL_PATH,
+)
+from edcr.control_room.server.pages import (
+    _haul_web_config as _haul_web_config,
+)
+from edcr.control_room.server.pages import (
+    _render_controls_web_html as _render_controls_web_html,
+)
+from edcr.control_room.server.pages import (
+    _render_haul_web_html as _render_haul_web_html,
+)
+from edcr.control_room.server.pages import (
+    _render_multi_haul_web_html as _render_multi_haul_web_html,
+)
+from edcr.control_room.server.pages import (
+    _render_web_html as _render_web_html,
+)
 from edcr.control_room.server.peer_recommendations import PeerRecommendations
 from edcr.eddn.route_query import (
     RouteQueryError,
@@ -202,134 +314,7 @@ from edcr.trip_time_fit import (
 )
 from edcr.tts import AnnouncementId
 
-MESSAGE_SCHEMA_URL_PATH = "/schema/control_room_message.json"
-BROWSER_PROBE_URL_PATH = "/browser-probe"
-HAUL_WEB_ENTRY_URL_PATH = "/"
-HAUL_WEB_URL_PATH = "/haul"
-MULTI_HAUL_WEB_URL_PATH = "/multi-haul"
-CONTROLS_WEB_URL_PATH = "/controls"
-MARKETS_WEB_URL_PATH = "/markets"
-CHEAPEST_WEB_URL_PATH = "/cheapest"
-SERVICES_WEB_URL_PATH = "/services"
-ROUTES_WEB_URL_PATH = "/routes"
-TRAVEL_WEB_URL_PATH = "/travel"
-FC_MANAGEMENT_WEB_URL_PATH = "/fleet-carrier"
-MISSIONS_WEB_URL_PATH = "/missions"
-CONFIG_WEB_URL_PATH = "/config"
-HAUL_WEB_ASSET_URL_PATH = "/assets/{asset_name:str}"
-_MESSAGE_SCHEMA_PATH = (
-    Path(__file__).resolve().parents[3]
-    / "docs"
-    / "schemas"
-    / "control_room_message.schema.json"
-)
-_BROWSER_PROBE_PATH = (
-    Path(__file__).resolve().parents[3]
-    / "tools"
-    / "scratch"
-    / "control_room_remote_browser.html"
-)
-_HAUL_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "haul-v1.html"
-_MULTI_HAUL_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "multi-haul.html"
-_CONTROLS_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "controls.html"
-_SERVICES_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "services.html"
-_CHEAPEST_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "cheapest.html"
-_MARKETS_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "markets.html"
-_ROUTES_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "routes.html"
-_TRAVEL_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "travel.html"
-_FC_MANAGEMENT_WEB_PATH = (
-    Path(__file__).resolve().parents[3] / "web" / "fc-management.html"
-)
-_MISSIONS_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "missions.html"
-_CONFIG_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "config.html"
-_HAUL_WEB_ASSET_DIR = Path(__file__).resolve().parents[3] / "web"
-CONTROL_ROOM_MESSAGE_SCHEMA = json.loads(
-    _MESSAGE_SCHEMA_PATH.read_text(encoding="utf-8")
-)
-CONTROL_ROOM_BROWSER_PROBE_HTML = _BROWSER_PROBE_PATH.read_text(encoding="utf-8")
-_HAUL_WEB_CONFIG_SENTINEL = "window.EDCR_WEB_CONFIG = {};"
-# Inara lists 50 routes at most; `/haul` asks for all of one search at once.
 HAUL_TRIPS_LIMIT = 100
-
-
-def _render_haul_web_html(
-    *, web_config: dict[str, Any] | None = None, web_default_access_token: str = ""
-) -> str:
-    return _render_web_html(
-        _HAUL_WEB_PATH,
-        web_config=web_config,
-        web_default_access_token=web_default_access_token,
-    )
-
-
-def _render_multi_haul_web_html(
-    *,
-    web_config: dict[str, Any] | None = None,
-    web_default_access_token: str = "",
-) -> str:
-    return _render_web_html(
-        _MULTI_HAUL_WEB_PATH,
-        web_config=web_config,
-        web_default_access_token=web_default_access_token,
-    )
-
-
-def _render_controls_web_html(
-    *,
-    web_config: dict[str, Any] | None = None,
-    web_default_access_token: str = "",
-) -> str:
-    return _render_web_html(
-        _CONTROLS_WEB_PATH,
-        web_config=web_config,
-        web_default_access_token=web_default_access_token,
-    )
-
-
-def _render_web_html(
-    path: Path,
-    *,
-    web_config: dict[str, Any] | None = None,
-    web_default_access_token: str = "",
-) -> str:
-    resolved_config = dict(web_config or {})
-    if web_default_access_token and "defaultAccessToken" not in resolved_config:
-        resolved_config["defaultAccessToken"] = web_default_access_token
-    html = path.read_text(encoding="utf-8").replace(
-        _HAUL_WEB_CONFIG_SENTINEL,
-        f"window.EDCR_WEB_CONFIG = {json.dumps(resolved_config, sort_keys=True)};",
-    )
-    return html
-
-
-def _haul_web_config(
-    data: object,
-    *,
-    auth: ObserverServerAuth,
-    request: Request,
-    web_default_access_token: str,
-) -> dict[str, Any]:
-    auth_description = auth.describe()
-    server_status = getattr(data, "server_status", None)
-    session = getattr(data, "session", None)
-    return {
-        "authQueryParameterName": auth_description.query_parameter_name
-        or "access_token",
-        "clientName": "web-haul",
-        "defaultAccessToken": web_default_access_token,
-        "hostLabel": request.url.netloc,
-        "serverName": getattr(server_status, "server_name", "ED Control Room"),
-        "serverVersion": getattr(server_status, "server_version", ""),
-        "serverCommit": getattr(server_status, "server_commit", ""),
-        "runtimePlatform": getattr(server_status, "runtime_platform", ""),
-        "journalStatus": getattr(server_status, "journal_source_status", ""),
-        "bindingsStatus": getattr(server_status, "bindings_source_status", ""),
-        "inputTargetSummary": getattr(
-            server_status, "input_target_summary", "foreground window"
-        ),
-        "sessionRole": getattr(session, "client_role", "observer"),
-        "webDefaults": dict(getattr(server_status, "web_form_defaults", {}) or {}),
-    }
 
 
 def build_observer_server_app(
@@ -448,220 +433,6 @@ def build_observer_server_app(
             hydrate_message(
                 _server_hydrate_data(ctx.data_provider(), broker=ctx.broker)
             )
-        )
-
-    async def message_schema(request):
-        return JSONResponse(CONTROL_ROOM_MESSAGE_SCHEMA)
-
-    async def browser_probe(request):
-        return HTMLResponse(CONTROL_ROOM_BROWSER_PROBE_HTML)
-
-    async def haul_web(request):
-        data = ctx.data_provider()
-        return HTMLResponse(
-            _render_haul_web_html(
-                web_config=_haul_web_config(
-                    data,
-                    auth=ctx.auth,
-                    request=request,
-                    web_default_access_token=ctx.web_default_access_token,
-                )
-            ),
-            headers={"Cache-Control": "no-store"},
-        )
-
-    async def multi_haul_web(request):
-        data = ctx.data_provider()
-        return HTMLResponse(
-            _render_multi_haul_web_html(
-                web_config=_haul_web_config(
-                    data,
-                    auth=ctx.auth,
-                    request=request,
-                    web_default_access_token=ctx.web_default_access_token,
-                )
-            ),
-            headers={"Cache-Control": "no-store"},
-        )
-
-    async def controls_web(request):
-        data = ctx.data_provider()
-        return HTMLResponse(
-            _render_controls_web_html(
-                web_config=_haul_web_config(
-                    data,
-                    auth=ctx.auth,
-                    request=request,
-                    web_default_access_token=ctx.web_default_access_token,
-                )
-            ),
-            headers={"Cache-Control": "no-store"},
-        )
-
-    async def markets_web(request):
-        data = ctx.data_provider()
-        return HTMLResponse(
-            _render_web_html(
-                _MARKETS_WEB_PATH,
-                web_config=_haul_web_config(
-                    data,
-                    auth=ctx.auth,
-                    request=request,
-                    web_default_access_token=ctx.web_default_access_token,
-                ),
-            ),
-            headers={"Cache-Control": "no-store"},
-        )
-
-    async def cheapest_web(request):
-        data = ctx.data_provider()
-        return HTMLResponse(
-            _render_web_html(
-                _CHEAPEST_WEB_PATH,
-                web_config=_haul_web_config(
-                    data,
-                    auth=ctx.auth,
-                    request=request,
-                    web_default_access_token=ctx.web_default_access_token,
-                ),
-            ),
-            headers={"Cache-Control": "no-store"},
-        )
-
-    async def services_web(request):
-        data = ctx.data_provider()
-        return HTMLResponse(
-            _render_web_html(
-                _SERVICES_WEB_PATH,
-                web_config=_haul_web_config(
-                    data,
-                    auth=ctx.auth,
-                    request=request,
-                    web_default_access_token=ctx.web_default_access_token,
-                ),
-            ),
-            headers={"Cache-Control": "no-store"},
-        )
-
-    async def routes_web(request):
-        data = ctx.data_provider()
-        return HTMLResponse(
-            _render_web_html(
-                _ROUTES_WEB_PATH,
-                web_config=_haul_web_config(
-                    data,
-                    auth=ctx.auth,
-                    request=request,
-                    web_default_access_token=ctx.web_default_access_token,
-                ),
-            ),
-            headers={"Cache-Control": "no-store"},
-        )
-
-    async def config_web(request):
-        data = ctx.data_provider()
-        return HTMLResponse(
-            _render_web_html(
-                _CONFIG_WEB_PATH,
-                web_config=_haul_web_config(
-                    data,
-                    auth=ctx.auth,
-                    request=request,
-                    web_default_access_token=ctx.web_default_access_token,
-                ),
-            ),
-            headers={"Cache-Control": "no-store"},
-        )
-
-    async def travel_web(request):
-        data = ctx.data_provider()
-        return HTMLResponse(
-            _render_web_html(
-                _TRAVEL_WEB_PATH,
-                web_config=_haul_web_config(
-                    data,
-                    auth=ctx.auth,
-                    request=request,
-                    web_default_access_token=ctx.web_default_access_token,
-                ),
-            ),
-            headers={"Cache-Control": "no-store"},
-        )
-
-    async def fc_management_web(request):
-        data = ctx.data_provider()
-        return HTMLResponse(
-            _render_web_html(
-                _FC_MANAGEMENT_WEB_PATH,
-                web_config=_haul_web_config(
-                    data,
-                    auth=ctx.auth,
-                    request=request,
-                    web_default_access_token=ctx.web_default_access_token,
-                ),
-            ),
-            headers={"Cache-Control": "no-store"},
-        )
-
-    async def missions_web(request):
-        data = ctx.data_provider()
-        return HTMLResponse(
-            _render_web_html(
-                _MISSIONS_WEB_PATH,
-                web_config=_haul_web_config(
-                    data,
-                    auth=ctx.auth,
-                    request=request,
-                    web_default_access_token=ctx.web_default_access_token,
-                ),
-            ),
-            headers={"Cache-Control": "no-store"},
-        )
-
-    async def haul_web_asset(request):
-        asset_name = request.path_params["asset_name"]
-        allowed_assets = {
-            "haul-ui.css": "text/css; charset=utf-8",
-            "haul-ui.js": "text/javascript; charset=utf-8",
-            "multi-haul.js": "text/javascript; charset=utf-8",
-            "controls.js": "text/javascript; charset=utf-8",
-            "markets.js": "text/javascript; charset=utf-8",
-            "cheapest.js": "text/javascript; charset=utf-8",
-            "services.js": "text/javascript; charset=utf-8",
-            "routes.js": "text/javascript; charset=utf-8",
-            "travel.js": "text/javascript; charset=utf-8",
-            "config.js": "text/javascript; charset=utf-8",
-            "nav.js": "text/javascript; charset=utf-8",
-            "station-marker.js": "text/javascript; charset=utf-8",
-            "route-compare.js": "text/javascript; charset=utf-8",
-            "active-route.js": "text/javascript; charset=utf-8",
-            "fleet-carrier.js": "text/javascript; charset=utf-8",
-            "fc-management.js": "text/javascript; charset=utf-8",
-            "missions.js": "text/javascript; charset=utf-8",
-            "speech.js": "text/javascript; charset=utf-8",
-            "hub-status.js": "text/javascript; charset=utf-8",
-            "eddn-status.js": "text/javascript; charset=utf-8",
-            "hub-voice.js": "text/javascript; charset=utf-8",
-            "activity-dock.js": "text/javascript; charset=utf-8",
-            "favicon.png": "image/png",
-            "apple-touch-icon.png": "image/png",
-        }
-        media_type = allowed_assets.get(asset_name)
-        if media_type is None:
-            return JSONResponse({"detail": "not found"}, status_code=404)
-        asset_path = _HAUL_WEB_ASSET_DIR / asset_name
-        if not asset_path.is_file():
-            return JSONResponse({"detail": "not found"}, status_code=404)
-        return Response(
-            asset_path.read_bytes(),
-            media_type=media_type,
-            headers={"Cache-Control": "no-store"},
-        )
-
-    async def favicon(request):
-        # Browsers ask for /favicon.ico before (or without) reading the page's icon link.
-        return Response(
-            (_HAUL_WEB_ASSET_DIR / "favicon.png").read_bytes(), media_type="image/png"
         )
 
     async def route_compare(params: Mapping[str, str]) -> JSONResponse:
@@ -3086,25 +2857,13 @@ def build_observer_server_app(
             if channel_id is not None:
                 relay.close_channel(channel_id)
 
+    page_routes = pages.register(ctx)
     app = Starlette(
         routes=[
             Route("/health", health),
             Route("/capabilities", capabilities),
             Route("/hydrate", hydrate),
-            Route(MESSAGE_SCHEMA_URL_PATH, message_schema),
-            Route(BROWSER_PROBE_URL_PATH, browser_probe),
-            Route(HAUL_WEB_ENTRY_URL_PATH, haul_web),
-            Route(HAUL_WEB_URL_PATH, haul_web),
-            Route(MULTI_HAUL_WEB_URL_PATH, multi_haul_web),
-            Route(CONTROLS_WEB_URL_PATH, controls_web),
-            Route(MARKETS_WEB_URL_PATH, markets_web),
-            Route(CHEAPEST_WEB_URL_PATH, cheapest_web),
-            Route(SERVICES_WEB_URL_PATH, services_web),
-            Route(ROUTES_WEB_URL_PATH, routes_web),
-            Route(TRAVEL_WEB_URL_PATH, travel_web),
-            Route(FC_MANAGEMENT_WEB_URL_PATH, fc_management_web),
-            Route(MISSIONS_WEB_URL_PATH, missions_web),
-            Route(CONFIG_WEB_URL_PATH, config_web),
+            *page_routes[:-2],
             Route("/api/route-compare", node_read_endpoint("/api/route-compare")),
             Route(
                 "/api/route-compare/config",
@@ -3152,8 +2911,7 @@ def build_observer_server_app(
                 node_action_endpoint("/api/stop", empty_body={}),
                 methods=["POST"],
             ),
-            Route(HAUL_WEB_ASSET_URL_PATH, haul_web_asset),
-            Route("/favicon.ico", favicon),
+            *page_routes[-2:],
             WebSocketRoute("/session", session),
             WebSocketRoute(PEER_LINK_PATH, peer_link_endpoint),
             WebSocketRoute("/api/hub-voice/listen", hub_voice_listen),

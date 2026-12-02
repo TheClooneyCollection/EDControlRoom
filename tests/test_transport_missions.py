@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from edcr.control_room.server import app as server_app
+from edcr.control_room.server import pages as server_pages
 from edcr.hub.protocol import REQUEST_TRANSPORT_MISSIONS, LinkReply
 from edcr.journal_store import JournalLine, JournalStore
 from edcr.transport_missions import read_transport_missions
@@ -366,8 +366,8 @@ class TransportMissionTests(unittest.TestCase):
                 "window.setInterval(refresh, 30000);", encoding="utf-8"
             )
             with (
-                patch.object(server_app, "_MISSIONS_WEB_PATH", html),
-                patch.object(server_app, "_HAUL_WEB_ASSET_DIR", Path(tmp)),
+                patch.object(server_pages, "_MISSIONS_WEB_PATH", html),
+                patch.object(server_pages, "_HAUL_WEB_ASSET_DIR", Path(tmp)),
                 TestClient(
                     server(peer_link=peer, data_provider=_base_data_read_model)
                 ) as client,
