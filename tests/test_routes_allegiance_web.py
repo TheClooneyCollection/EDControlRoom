@@ -15,7 +15,6 @@ class RoutesAllegianceWebTests(unittest.TestCase):
 FLOW = r"""
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const vm = require('node:vm');
 const html = fs.readFileSync('web/routes.html', 'utf8');
 function element() {
   return {value: '', checked: false, disabled: false, innerHTML: '', textContent: '', dataset: {}, handlers: {},
@@ -44,9 +43,10 @@ let payload = {query: {view: 'global', jumps: 4, max_route_ly: 68.8, laden_jump_
 const window = {location: new URL('http://test/routes'), EDCR_WEB_CONFIG: {},
   localStorage: {getItem: () => null}, addEventListener() {}, setInterval() {}, clearInterval() {},
   EDCREddnStatus: {create: () => ({refresh: async () => {}})}, EDCRNode: {addTo() {}}};
-vm.runInNewContext(fs.readFileSync('web/station-marker.js', 'utf8'), {window});
-vm.runInNewContext(fs.readFileSync('web/routes.js', 'utf8'), {window, document, URL, URLSearchParams,
+Object.assign(globalThis, {window, document, URL, URLSearchParams,
   performance: {now: () => 0}, fetch: async url => {requests.push(url); return {ok: true, json: async () => payload};}});
+await import(pathToFileURL('web/station-marker.js'));
+await import(pathToFileURL('web/routes.js'));
 (async () => {
   await new Promise(setImmediate);
   assert.equal(requests.at(-1).searchParams.get('allegiances'), '');
@@ -120,4 +120,4 @@ vm.runInNewContext(fs.readFileSync('web/routes.js', 'utf8'), {window, document, 
 """
 
 
-FLOW_RUN = NodeFlow(FLOW)
+FLOW_RUN = NodeFlow(FLOW, module=True)
