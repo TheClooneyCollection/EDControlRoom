@@ -179,7 +179,16 @@ class HeadlessControlRoomHost(ControlRoomApp):
         self._load_market_json()
         self._start_watcher_loop()
 
+    def _finalize_shutdown(self) -> None:
+        self.close()
+
     def close(self) -> None:
+        with self._routine_lock:
+            if self._shutdown_finalized:
+                return
+            self._shutdown_finalized = True
+            self._routines_closed = True
+        self._close_routines()
         self._watcher_stop.set()
         if self._watcher_thread is not None:
             self._watcher_thread.join(timeout=1.0)

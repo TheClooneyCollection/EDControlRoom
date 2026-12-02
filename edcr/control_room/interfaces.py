@@ -8,6 +8,7 @@ from textual.widgets import Input
 
 from edcr.config import AppConfig
 from edcr.control_room.models import HaulStats, MarketData, ShipState, TradeRoutesData
+from edcr.control_room.routine_runner import RoutineHandle
 from edcr.control_room_state import CommandHistoryEntry, ControlRoomState
 from edcr.progress_controls import ProgressShipControls
 from edcr.tts import AnnouncementId, TTSAnnouncer
@@ -100,7 +101,7 @@ class RoutineHost(Protocol):
     _config: AppConfig
     _controls: Any
     _routine_active: bool
-    _routine_worker: Any | None
+    _routine_worker: RoutineHandle | None
     _verbose_controls: bool
     _instant_mode: bool
     _journal_dir: Path
@@ -133,13 +134,12 @@ class RoutineHost(Protocol):
         active_routine_name: str | None = None,
         on_start: Callable[[], None] | None = None,
     ) -> None: ...
-    def _run_in_thread(self, fn: Callable[[], Any]) -> Any: ...
+    def _run_in_thread(self, fn: Callable[[], Any]) -> RoutineHandle: ...
     def _raise_if_worker_cancelled(self) -> None: ...
     def _clear_pending_haul_stop(self) -> None: ...
     def _set_haul_phase(self, phase: str | None, station_index: int | None) -> None: ...
     def _refresh_trade_routes(self) -> None: ...
     def _publish_protocol_data_refresh(self) -> None: ...
-    def call_from_thread(self, callback: Callable[..., Any], *args: Any) -> None: ...
 
 
 class NavigationHost(RoutineHost, Protocol):

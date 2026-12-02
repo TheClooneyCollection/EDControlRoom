@@ -159,14 +159,6 @@ class HarnessApp(_CachedThemeVariables, ControlRoomApp):
         return super().query_one(selector, widget_type)
 
 
-class WorkerGroupStub:
-    def __init__(self) -> None:
-        self.calls: list[tuple[object, str]] = []
-
-    def cancel_group(self, app, group: str) -> None:
-        self.calls.append((app, group))
-
-
 class ShutdownHarnessApp(ControlRoomApp):
     def __init__(self, ctx: RuntimeContext) -> None:
         self.version_source = _FakeVersionSource()

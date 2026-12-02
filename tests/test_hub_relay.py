@@ -13,11 +13,14 @@ from typing import Any
 from unittest.mock import patch
 
 from starlette.websockets import WebSocketDisconnect
-from textual import work
-from textual.app import App
 
 from edcr.control_room.protocol import ActivityLogEntry
 from edcr.control_room.protocol.events import AnnouncementEvent
+from edcr.control_room.routine_runner import (
+    RoutineRunner,
+    current_token,
+    start_daemon_thread,
+)
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.eddn.store import EddnStore
 from edcr.hub.relay import HubRelay, NodeOffline, PeerRelay, node_state
@@ -93,23 +96,19 @@ class PeerCommands(_CommandHandlerRecorder):
         return super().submit_input(raw_input, skip_delay=skip_delay)
 
 
-class RoutineHost(App):
-    """Starts a routine as the headless host does: a Textual thread worker of an app that is never run.
-    The routine flies until it is stopped, or gives up after a guard so a broken stop cannot hang the test."""
+class RoutineHost:
+    """Fly on the same daemon runner as the host, until cancelled."""
 
     def __init__(self) -> None:
-        super().__init__()
-        self.stop = threading.Event()
+        self.runner = RoutineRunner(start_daemon_thread)
         self.ended = threading.Event()
         self.stopped = False
 
-    def call_from_thread(self, callback, *args, **kwargs):  # type: ignore[override]
-        # As the headless host: Textual starts a worker through this when called off the app's thread.
-        return callback(*args, **kwargs)
+    def fly(self):
+        return self.runner.start(self._fly, "haul")
 
-    @work(thread=True, group="routines", exclusive=True)
-    def fly(self) -> None:
-        self.stopped = self.stop.wait(2.0)
+    def _fly(self) -> None:
+        self.stopped = current_token().event.wait(2.0)
         self.ended.set()
 
 
@@ -129,7 +128,7 @@ class RoutineCommands(PeerCommands):
     def cancel_active_routine(self, *, stop_mode: str = "toggle") -> None:
         super().cancel_active_routine(stop_mode=stop_mode)
         self.worker.cancel()
-        self.host.stop.set()
+        self.worker.join(timeout=1.0)
 
 
 def journal(directory: Path, total_sale: int) -> Path:

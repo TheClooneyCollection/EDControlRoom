@@ -53,6 +53,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
+from threading import RLock
 from typing import IO, TYPE_CHECKING, Any, Protocol
 
 from rich.markup import escape
@@ -72,6 +73,7 @@ from textual.widgets import (
     Tab,
     Tabs,
 )
+from textual.worker import get_current_worker
 
 from edcr import version as _version
 from edcr.binding_conflicts import read_galaxy_map_binding_conflicts
@@ -139,6 +141,11 @@ from edcr.control_room.protocol.events import (
     AnnouncementEvent,
 )
 from edcr.control_room.protocol.sink import ControlRoomEventSink
+from edcr.control_room.routine_runner import (
+    RoutineHandle,
+    RoutineRunner,
+    start_daemon_thread,
+)
 from edcr.control_room.routine_stop import RoutineStopMode
 from edcr.control_room.view_actions import ControlRoomViewActions
 from edcr.control_room_state import (
@@ -504,7 +511,10 @@ class ControlRoomApp(App[None]):
         self._replay_state = ReplayBrowserState()
         self._trade_route_picker_state = TradeRoutePickerState()
         self._watcher_worker: Any | None = None
-        self._routine_worker: Any | None = None
+        self._routine_worker: RoutineHandle | None = None
+        self._routine_runner = RoutineRunner(start_daemon_thread)
+        self._routine_lock = RLock()
+        self._routines_closed = False
         self._time_fn: Callable[[], float] = time.monotonic
         self._tts = TTSAnnouncer(
             self._config.tts, platform_name=self._config.runtime.platform
@@ -1704,7 +1714,7 @@ class ControlRoomApp(App[None]):
 
     @work(thread=True, group="watchers", exclusive=True)
     def _start_watcher(self) -> None:
-        _workers.start_watcher_loop(self)
+        _workers.start_watcher_loop(self, get_current_worker())
 
     @work(thread=True, group="watchers", exclusive=False)
     def _check_for_updates(self) -> None:
@@ -1719,9 +1729,21 @@ class ControlRoomApp(App[None]):
 
     # ── Routine dispatch ───────────────────────────────────────────────────────
 
-    @work(thread=True, group="routines", exclusive=True)
-    def _run_in_thread(self, fn: Callable[[], RoutineResult | None]) -> None:
-        _workers.run_routine_thread(self, fn)
+    def _run_in_thread(self, fn: Callable[[], RoutineResult | None]) -> RoutineHandle:
+        return self._routine_runner.start(
+            lambda: _workers.run_routine_thread(self, fn),
+            self._active_routine_name or "routine",
+        )
+
+    def _close_routines(self) -> None:
+        with self._routine_lock:
+            self._routines_closed = True
+            handle = self._routine_worker
+            self._routine_runner.cancel_all()
+            if handle is not None:
+                handle.cancel()
+        if handle is not None:
+            handle.join(timeout=1.0)
 
     def _clear_routine(self) -> None:
         _workers.clear_routine(self, None)
@@ -1833,11 +1855,11 @@ class ControlRoomApp(App[None]):
         self._publish_protocol_data_refresh()
 
     def _wait_for_haul_resume(self, station_index: int) -> None:
-        self.call_from_thread(self._enter_haul_pause, station_index)
+        self._enter_haul_pause(station_index)
         sleeper = self._make_sleeper()
         while self._haul_pause_requested:
             sleeper(0.5)
-        self.call_from_thread(self._exit_haul_pause, station_index)
+        self._exit_haul_pause(station_index)
 
     def _cancel_active_routine(
         self, source: str, *, stop_mode: RoutineStopMode = "toggle"
@@ -1850,7 +1872,9 @@ class ControlRoomApp(App[None]):
         if stop_mode == "now":
             self._cancel_active_routine_now(source)
             return
-        if self._routine_worker is None:
+        with self._routine_lock:
+            handle = self._routine_worker
+        if handle is None:
             self._routine_active = False
             self._active_routine_name = None
             self._clear_pending_haul_stop()
@@ -1894,7 +1918,7 @@ class ControlRoomApp(App[None]):
             )
             if self._active_routine_name in {"haul", "multi_leg_haul"}:
                 self._announce_tts(AnnouncementId.HAUL_CANCELLED)
-        self._routine_worker.cancel()
+        handle.cancel()
 
     def _request_deferred_haul_stop(self, source: str) -> None:
         if self._routine_worker is None:
@@ -1934,7 +1958,9 @@ class ControlRoomApp(App[None]):
         self._cancel_active_routine_now(source)
 
     def _cancel_active_routine_now(self, source: str) -> None:
-        if self._routine_worker is None:
+        with self._routine_lock:
+            handle = self._routine_worker
+        if handle is None:
             self._routine_active = False
             self._active_routine_name = None
             self._clear_pending_haul_stop()
@@ -1958,7 +1984,7 @@ class ControlRoomApp(App[None]):
             self._log(
                 f"[yellow]{escape(source)} received — cancelling active routine immediately.[/]"
             )
-        self._routine_worker.cancel()
+        handle.cancel()
 
     def _stop_haul_tracking(self, source: str) -> bool:
         # Track only runs no routine, so every stop (now, after run, Ctrl-C) ends the tracking instead.
@@ -2038,9 +2064,12 @@ class ControlRoomApp(App[None]):
         self._journal_artifact_log_pending_writes = 0
 
     def _finalize_shutdown(self) -> None:
-        if self._shutdown_finalized:
-            return
-        self._shutdown_finalized = True
+        with self._routine_lock:
+            if self._shutdown_finalized:
+                return
+            self._shutdown_finalized = True
+            self._routines_closed = True
+        self._close_routines()
         if self._journal_artifact_log_handle is not None:
             self._flush_journal_artifact_log()
             try:
@@ -2056,7 +2085,6 @@ class ControlRoomApp(App[None]):
             except (RuntimeError, OSError) as exc:
                 self._log(f"[red]Input shutdown failed: {escape(str(exc))}[/]")
         self.workers.cancel_group(self, "watchers")
-        self.workers.cancel_group(self, "routines")
         self.exit()
 
     def action_open_history(self) -> None:

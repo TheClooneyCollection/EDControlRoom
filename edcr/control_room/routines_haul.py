@@ -76,8 +76,7 @@ def _build_haul_runtime(
     cfg = app._config.controls
 
     def announce(message_id: AnnouncementId, **values: object) -> None:
-        # Warnings mutate run state; use the same host dispatch as journal events.
-        app.call_from_thread(lambda: app._announce_tts(message_id, **values))
+        app._announce_tts(message_id, **values)
 
     routine = build_routine_runtime(
         app,
@@ -507,22 +506,16 @@ def dispatch_haul_search(
                 debug_hook=getattr(app, "_debug_log", None),
             )
         except Exception as exc:
-            app.call_from_thread(
-                _set_trade_routes_error,
-                app,
-                system_name=system_name,
-                query_url=query_url,
-                message=str(exc),
+            _set_trade_routes_error(
+                app, system_name=system_name, query_url=query_url, message=str(exc)
             )
-            app.call_from_thread(
-                app._log,
-                f"[red]Failed to load Inara routes for {escape(system_name)}: {escape(str(exc))}[/]",
+            app._log(
+                f"[red]Failed to load Inara routes for {escape(system_name)}: {escape(str(exc))}[/]"
             )
             return None
-        app.call_from_thread(_set_trade_routes_loaded, app, result)
-        app.call_from_thread(
-            app._log,
-            f"[green]Loaded {len(result.routes)} Inara route(s) for [cyan]{escape(system_name)}[/].[/]",
+        _set_trade_routes_loaded(app, result)
+        app._log(
+            f"[green]Loaded {len(result.routes)} Inara route(s) for [cyan]{escape(system_name)}[/].[/]"
         )
         return None
 
@@ -722,10 +715,8 @@ def dispatch_haul_loop(
             pause_fn=lambda phase: app._wait_for_haul_resume(
                 _project_two_way_phase(phase)[1] or 0
             ),
-            phase_updated_fn=lambda phase: app.call_from_thread(
-                set_routine_haul_phase,
-                app,
-                *_project_two_way_phase(phase),
+            phase_updated_fn=lambda phase: set_routine_haul_phase(
+                app, *_project_two_way_phase(phase)
             ),
         ),
         active_routine_name="haul",

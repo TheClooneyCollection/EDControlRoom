@@ -278,7 +278,7 @@ def sell_all(app: TradeHost, *, skip_delay: bool = False) -> None:
         for item in inventory:
             app._raise_if_worker_cancelled()
             name = item.get("Name_Localised") or item.get("Name", "?")
-            app.call_from_thread(app._log, f"  → [cyan]{escape(name)}[/] (MAX)...")
+            app._log(f"  → [cyan]{escape(name)}[/] (MAX)...")
             try:
                 result = market_sell(
                     controls,
@@ -302,14 +302,10 @@ def sell_all(app: TradeHost, *, skip_delay: bool = False) -> None:
                 )
                 status = result.dispatch.status
                 color = "green" if status == "ok" else "yellow"
-                app.call_from_thread(
-                    app._log, f"  [{color}]{escape(name)}: {escape(status)}[/]"
-                )
+                app._log(f"  [{color}]{escape(name)}: {escape(status)}[/]")
             except Exception as exc:
-                app.call_from_thread(
-                    app._log, f"  [yellow]Skipped {escape(name)}: {escape(str(exc))}[/]"
-                )
-        app.call_from_thread(app._log, "[green]Sell-all complete[/]")
+                app._log(f"  [yellow]Skipped {escape(name)}: {escape(str(exc))}[/]")
+        app._log("[green]Sell-all complete[/]")
 
     app._start_delayed_routine(
         description="sell all cargo",

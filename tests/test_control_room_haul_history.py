@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from edcr.actions import ActionDispatchResult
+from edcr.control_room.routine_runner import CancelToken, RoutineHandle
 from edcr.control_room.workers import (
     run_routine_thread,
 )
@@ -22,6 +23,7 @@ from tests.control_room_harness import (
     HarnessApp as _HarnessApp,
 )
 from tests.fakes import write_text_plain
+from tests.fixtures.routine_thread import QueuedThread
 
 
 def setUpModule() -> None:
@@ -89,13 +91,13 @@ class HaulRunHistoryTests(unittest.TestCase):
         self.assertEqual(row["profit"], self.app._haul_stats.last_run_profit)
 
     def run_worker(self, fn, *, cancelled=False) -> None:
-        from types import SimpleNamespace
-
-        worker = SimpleNamespace(is_cancelled=cancelled)
+        worker = CancelToken()
+        if cancelled:
+            worker.cancel()
         self.app._active_routine_name = "haul"
         self.app._routine_active = True
-        self.app._routine_worker = worker
-        with patch("edcr.control_room.workers.get_current_worker", return_value=worker):
+        self.app._routine_worker = RoutineHandle(worker, QueuedThread(lambda: None))
+        with patch("edcr.control_room.workers.current_token", return_value=worker):
             run_routine_thread(self.app, fn)
 
     def failure_result(self):
@@ -165,7 +167,7 @@ class HaulRunHistoryTests(unittest.TestCase):
 
     def test_replaced_failed_worker_cannot_close_the_new_run(self) -> None:
         self.event("MarketBuy", "Alpha", 0, Type="gold", Count=4, TotalCost=40)
-        newer = object()
+        newer = RoutineHandle(CancelToken(), QueuedThread(lambda: None))
 
         def replaced_result():
             self.app._routine_worker = newer
@@ -223,7 +225,7 @@ class HaulRunHistoryTests(unittest.TestCase):
         self,
     ) -> None:
         self.event("MarketBuy", "Alpha", 0, Type="gold", Count=4, TotalCost=40)
-        newer = object()
+        newer = RoutineHandle(CancelToken(), QueuedThread(lambda: None))
 
         def replaced_error():
             self.app._routine_worker = newer

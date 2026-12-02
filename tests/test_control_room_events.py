@@ -15,6 +15,7 @@ from edcr.control_room.failure_messages import (
 from edcr.control_room.models import (
     ShipState,
 )
+from edcr.control_room.routine_runner import CancelToken, RoutineHandle
 from edcr.control_room.workers import (
     run_routine_thread,
 )
@@ -26,6 +27,7 @@ from tests.builders import (
 from tests.control_room_harness import (
     HarnessApp as _HarnessApp,
 )
+from tests.fixtures.routine_thread import QueuedThread
 
 
 def setUpModule() -> None:
@@ -233,17 +235,15 @@ class ControlRoomFailureMessageTests(unittest.TestCase):
     def test_replaced_worker_leaves_the_newer_routine_state_alone(self) -> None:
         app = _HarnessApp(_make_context(Path(tempfile.mkdtemp())))
 
-        class _Worker:
-            is_cancelled = True
+        worker = CancelToken()
+        worker.cancel()
 
-        newer_worker = object()
+        newer_worker = RoutineHandle(CancelToken(), QueuedThread(lambda: None))
         app._routine_active = True
         app._active_routine_name = "haul"
         app._routine_worker = newer_worker
 
-        with patch(
-            "edcr.control_room.workers.get_current_worker", return_value=_Worker()
-        ):
+        with patch("edcr.control_room.workers.current_token", return_value=worker):
             run_routine_thread(app, lambda: None)
 
         self.assertIn("Routine cancelled.", "\n".join(app.logged))
@@ -254,15 +254,13 @@ class ControlRoomFailureMessageTests(unittest.TestCase):
     def test_finished_worker_clears_its_own_routine_state(self) -> None:
         app = _HarnessApp(_make_context(Path(tempfile.mkdtemp())))
 
-        class _Worker:
-            is_cancelled = False
+        worker = CancelToken()
 
-        worker = _Worker()
         app._routine_active = True
         app._active_routine_name = "dock"
-        app._routine_worker = worker
+        app._routine_worker = RoutineHandle(worker, QueuedThread(lambda: None))
 
-        with patch("edcr.control_room.workers.get_current_worker", return_value=worker):
+        with patch("edcr.control_room.workers.current_token", return_value=worker):
             run_routine_thread(app, lambda: None)
 
         self.assertFalse(app._routine_active)
@@ -272,8 +270,7 @@ class ControlRoomFailureMessageTests(unittest.TestCase):
     def test_worker_logs_failed_reason_and_try_line(self) -> None:
         app = _HarnessApp(_make_context(Path(tempfile.mkdtemp())))
 
-        class _Worker:
-            is_cancelled = False
+        worker = CancelToken()
 
         result = RoutineResult(
             action="MarketBuy",
@@ -287,9 +284,7 @@ class ControlRoomFailureMessageTests(unittest.TestCase):
             ),
         )
 
-        with patch(
-            "edcr.control_room.workers.get_current_worker", return_value=_Worker()
-        ):
+        with patch("edcr.control_room.workers.current_token", return_value=worker):
             run_routine_thread(app, lambda: result)
 
         joined = "\n".join(app.logged)
