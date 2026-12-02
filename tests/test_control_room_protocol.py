@@ -5,8 +5,8 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
-from edcr.control_room.app import ControlRoomApp
 from edcr.control_room.backend import ControlRoomBackend, LocalControlRoomBackend
+from edcr.control_room.core import ControlRoomCore
 from edcr.control_room.dependencies import LocalControlRoomDataSource
 from edcr.control_room.models import ReplaySelection
 from edcr.control_room.protocol import (
@@ -47,7 +47,7 @@ def _make_context(journal_dir: Path) -> RuntimeContext:
     )
 
 
-class _ProtocolHarnessApp(_CachedThemeVariables, ControlRoomApp):
+class _ProtocolHarnessApp(_CachedThemeVariables, ControlRoomCore):
     def __init__(self, ctx: RuntimeContext) -> None:
         super().__init__(
             ctx,
@@ -144,7 +144,7 @@ class _RenderHarnessApp(_ProtocolHarnessApp):
         if backend is None:
             super().__init__(ctx)
         else:
-            ControlRoomApp.__init__(
+            ControlRoomCore.__init__(
                 self,
                 ctx,
                 backend=backend,

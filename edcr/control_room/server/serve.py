@@ -23,7 +23,7 @@ import uvicorn
 from edcr.ardent import ArdentLookup, httpx_fetch_json
 from edcr.config import with_hub_role
 from edcr.control_room import error_text
-from edcr.control_room.app import _ALL_ROUTINE_ACTIONS, DefaultVersionSource
+from edcr.control_room.core import _ALL_ROUTINE_ACTIONS, DefaultVersionSource
 from edcr.control_room.protocol.data_messages import hydrate_message
 from edcr.control_room.server.app import build_observer_server_app
 from edcr.control_room.server.auth import SharedAccessTokenAuth

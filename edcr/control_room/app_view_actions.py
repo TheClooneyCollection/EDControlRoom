@@ -12,11 +12,11 @@ from edcr.control_room.view_actions import (
 from edcr.inara.trade_routes import TradeRoute
 
 if TYPE_CHECKING:
-    from edcr.control_room.app import ControlRoomApp
+    from edcr.control_room.core import ControlRoomCore
 
 
-class ControlRoomAppMarketPanelActionDependencies:
-    def __init__(self, app: ControlRoomApp) -> None:
+class ControlRoomCoreMarketPanelActionDependencies:
+    def __init__(self, app: ControlRoomCore) -> None:
         self._app = app
 
     def current_tab(self) -> str:
@@ -38,8 +38,8 @@ class ControlRoomAppMarketPanelActionDependencies:
         self._app._refresh_market()
 
 
-class ControlRoomAppTradeRoutePickerActionDependencies:
-    def __init__(self, app: ControlRoomApp) -> None:
+class ControlRoomCoreTradeRoutePickerActionDependencies:
+    def __init__(self, app: ControlRoomCore) -> None:
         self._app = app
 
     def route_indices(self) -> tuple[int, ...]:
@@ -92,10 +92,12 @@ class ControlRoomAppTradeRoutePickerActionDependencies:
             return
 
 
-def build_control_room_app_view_actions(app: ControlRoomApp) -> ControlRoomViewActions:
+def build_control_room_app_view_actions(app: ControlRoomCore) -> ControlRoomViewActions:
     return ControlRoomViewActions(
-        market=MarketPanelViewActions(ControlRoomAppMarketPanelActionDependencies(app)),
+        market=MarketPanelViewActions(
+            ControlRoomCoreMarketPanelActionDependencies(app)
+        ),
         trade_routes=TradeRoutePickerViewActions(
-            ControlRoomAppTradeRoutePickerActionDependencies(app)
+            ControlRoomCoreTradeRoutePickerActionDependencies(app)
         ),
     )

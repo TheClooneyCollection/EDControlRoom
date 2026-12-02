@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 
 from edcr.config import TTSConfig
-from edcr.control_room.app import ControlRoomApp
+from edcr.control_room.core import ControlRoomCore
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.control_room.server.commands import trade_route_from_payload
 from edcr.control_room.server.session_ws import (
@@ -122,7 +122,7 @@ class RecommendationNodeTests(unittest.TestCase):
             _tts=tts,
             _publish_announcement=lambda *args: published.append(args),
         )
-        ControlRoomApp._announce_tts(host, AnnouncementId.ROUTE_RECOMMENDED)
+        ControlRoomCore._announce_tts(host, AnnouncementId.ROUTE_RECOMMENDED)
         self.assertEqual(published, [])
 
     def test_server_select_and_dismiss_update_next_hydrate_without_starting(self):

@@ -40,7 +40,7 @@ from tests.control_room_harness import (
 def setUpModule() -> None:
     from tests.fixtures.timezone import use_utc_timezone
 
-    use_utc_timezone("edcr.control_room.app")
+    use_utc_timezone("edcr.control_room.core")
 
 
 class ControlRoomCommandTests(unittest.TestCase):

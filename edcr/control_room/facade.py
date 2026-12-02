@@ -33,13 +33,13 @@ from edcr.progress_controls import ProgressShipControls
 from edcr.routing.types import Route
 
 if TYPE_CHECKING:
-    from edcr.control_room.app import ControlRoomApp
+    from edcr.control_room.core import ControlRoomCore
 
 
 class ControlRoomFacade:
     def __init__(
         self,
-        app: ControlRoomApp,
+        app: ControlRoomCore,
         *,
         default_placeholder: str,
     ) -> None:

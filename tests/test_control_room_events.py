@@ -33,7 +33,7 @@ from tests.fixtures.routine_thread import QueuedThread
 def setUpModule() -> None:
     from tests.fixtures.timezone import use_utc_timezone
 
-    use_utc_timezone("edcr.control_room.app")
+    use_utc_timezone("edcr.control_room.core")
 
 
 class ControlRoomEventReducerTests(unittest.TestCase):

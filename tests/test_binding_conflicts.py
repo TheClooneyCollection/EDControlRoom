@@ -15,7 +15,7 @@ from edcr.binding_conflicts import (
 )
 from edcr.binding_lookup import load_binding_lookup
 from edcr.bindings import read_bindings
-from edcr.control_room.app import ControlRoomApp
+from edcr.control_room.core import ControlRoomCore
 from edcr.runtime import ResolvedPath
 from tests.fixtures.galaxy_map_bindings import galaxy_map_bindings
 from tools.check_bindings import main
@@ -131,7 +131,7 @@ class GalaxyMapBindingConflictTests(unittest.TestCase):
             _ctx=SimpleNamespace(bindings=source, binding_lookup=lookup),
             _log=lines.append,
         )
-        ControlRoomApp._log_bindings_status(app)
+        ControlRoomCore._log_bindings_status(app)
         output = "\n".join(lines)
         self.assertEqual(output.count("Bindings warning"), 4)
         self.assertIn("UI_Up uses W", output)

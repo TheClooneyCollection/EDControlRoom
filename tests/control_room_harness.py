@@ -6,9 +6,9 @@ from functools import cache
 from pathlib import Path
 from unittest.mock import patch
 
-from edcr.control_room.app import (
+from edcr.control_room.core import (
     ActivityLog,
-    ControlRoomApp,
+    ControlRoomCore,
 )
 from edcr.platform.input.base import InputTargetState
 from edcr.runtime import RuntimeContext
@@ -85,7 +85,7 @@ class InputControllerStub:
         return self._target
 
 
-class HarnessApp(_CachedThemeVariables, ControlRoomApp):
+class HarnessApp(_CachedThemeVariables, ControlRoomCore):
     def __init__(
         self,
         ctx: RuntimeContext,
@@ -157,7 +157,7 @@ class HarnessApp(_CachedThemeVariables, ControlRoomApp):
         return super().query_one(selector, widget_type)
 
 
-class ShutdownHarnessApp(ControlRoomApp):
+class ShutdownHarnessApp(ControlRoomCore):
     def __init__(self, ctx: RuntimeContext) -> None:
         self.version_source = _FakeVersionSource()
         super().__init__(

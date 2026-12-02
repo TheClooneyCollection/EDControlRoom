@@ -208,11 +208,11 @@ class RoutineLifecycleTests(unittest.TestCase):
         self.assert_watcher_shutdown(self.host.close)
 
     def test_app_shutdown_stops_watcher_after_joining_routine(self):
-        from edcr.control_room.app import ControlRoomApp
+        from edcr.control_room.core import ControlRoomCore
 
         self.host.exit = lambda: None
         self.assert_watcher_shutdown(
-            lambda: ControlRoomApp._finalize_shutdown(self.host)
+            lambda: ControlRoomCore._finalize_shutdown(self.host)
         )
 
     def assert_watcher_shutdown(self, close):

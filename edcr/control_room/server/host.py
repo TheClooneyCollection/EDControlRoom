@@ -5,7 +5,7 @@ from pathlib import Path
 
 from rich.markup import escape
 
-from edcr.control_room.app import ControlRoomApp, VersionSource
+from edcr.control_room.core import ControlRoomCore, VersionSource
 from edcr.control_room.history import now_iso
 from edcr.control_room.routine_stop import RoutineStopMode
 from edcr.control_room_state import CommandHistoryEntry
@@ -84,7 +84,7 @@ class _ContainerWidgetStub:
         self.styles = _StylesStub()
 
 
-class HeadlessControlRoomHost(ControlRoomApp):
+class HeadlessControlRoomHost(ControlRoomCore):
     def __init__(
         self,
         ctx: RuntimeContext,

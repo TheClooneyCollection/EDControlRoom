@@ -11,10 +11,10 @@ from edcr.actions import ActionDispatchResult
 from edcr.config import (
     ControlRoomConfig,
 )
-from edcr.control_room.app import (
+from edcr.control_room.core import (
     _ALL_ROUTINE_ACTIONS,
     _JOURNAL_ARTIFACT_LOG_FLUSH_EVERY,
-    ControlRoomApp,
+    ControlRoomCore,
     _build_log_text,
     _cargo_summary_lines,
 )
@@ -53,7 +53,7 @@ from tests.control_room_harness import (
 def setUpModule() -> None:
     from tests.fixtures.timezone import use_utc_timezone
 
-    use_utc_timezone("edcr.control_room.app")
+    use_utc_timezone("edcr.control_room.core")
 
 
 class ControlRoomBindingsTests(unittest.TestCase):
@@ -1404,7 +1404,7 @@ manual_landing = true
         activity = _ActivityLogStub()
         self.app.query_one = lambda selector, widget_type=None: activity  # type: ignore[method-assign]
 
-        ControlRoomApp._log(self.app, "hello")
+        ControlRoomCore._log(self.app, "hello")
 
         self.assertNotIn("scroll_end", activity.writes[-1])
         self.assertEqual(activity.border_title, "ACTIVITY")
@@ -1910,7 +1910,7 @@ manual_landing = true
         log_path = Path(self.tmpdir.name) / "control-room-debug.log"
         self.app._debug_artifact_log_path = log_path
 
-        ControlRoomApp._debug_log(
+        ControlRoomCore._debug_log(
             self.app,
             "trade_route_picker_refresh",
             route_count=50,

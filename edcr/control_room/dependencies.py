@@ -18,7 +18,7 @@ from edcr.routing.types import Route
 from edcr.tts import piper_model_defaults, piper_voice_models
 
 if TYPE_CHECKING:
-    from edcr.control_room.app import ControlRoomApp
+    from edcr.control_room.core import ControlRoomCore
 
 
 @dataclass(frozen=True)
@@ -179,7 +179,7 @@ class ControlRoomDependencies:
 
 
 class LocalControlRoomDataSource:
-    def __init__(self, app: ControlRoomApp) -> None:
+    def __init__(self, app: ControlRoomCore) -> None:
         self._app = app
 
     def current(self) -> ControlRoomDataReadModel:
@@ -263,7 +263,7 @@ class LocalControlRoomDataSource:
         )
 
 
-def _voice_read_model(app: ControlRoomApp) -> VoiceReadModel:
+def _voice_read_model(app: ControlRoomCore) -> VoiceReadModel:
     tts = app._tts
     piper_voice = tts.piper_voice
     presets = tts.phrase_presets()
@@ -285,14 +285,14 @@ def _voice_read_model(app: ControlRoomApp) -> VoiceReadModel:
     )
 
 
-def _input_target_summary(app: ControlRoomApp) -> str:
+def _input_target_summary(app: ControlRoomCore) -> str:
     describe_input_target = getattr(app, "_describe_input_target", None)
     if callable(describe_input_target):
         return str(describe_input_target())
     return "foreground window"
 
 
-def _web_form_defaults(app: ControlRoomApp) -> dict[str, str]:
+def _web_form_defaults(app: ControlRoomCore) -> dict[str, str]:
     search_defaults = trade_route_search_defaults()
     try:
         search_defaults.update(load_haul_search_config())
@@ -353,7 +353,7 @@ def _format_web_number(value: object) -> str:
 
 
 class LocalControlRoomExecution:
-    def __init__(self, app: ControlRoomApp) -> None:
+    def __init__(self, app: ControlRoomCore) -> None:
         self._app = app
 
     def submit_command(self, raw: str, *, skip_delay: bool | None = None) -> None:
@@ -444,7 +444,7 @@ class LocalControlRoomExecution:
 
 
 def build_local_control_room_dependencies(
-    app: ControlRoomApp,
+    app: ControlRoomCore,
 ) -> ControlRoomDependencies:
     return ControlRoomDependencies(
         data_source=LocalControlRoomDataSource(app),
@@ -534,7 +534,7 @@ def _copy_haul_stats(haul: HaulStats, *, now: float | None = None) -> HaulStats:
     )
 
 
-def _selected_trade_route(app: ControlRoomApp) -> TradeRoute | None:
+def _selected_trade_route(app: ControlRoomCore) -> TradeRoute | None:
     picker_state = getattr(app, "_trade_route_picker_state", None)
     trade_routes = getattr(app, "_trade_routes", None)
     selected_index = getattr(picker_state, "selected_route_index", None)

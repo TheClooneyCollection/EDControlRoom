@@ -53,7 +53,7 @@ from tests.fakes import write_text_plain
 def setUpModule() -> None:
     from tests.fixtures.timezone import use_utc_timezone
 
-    use_utc_timezone("edcr.control_room.app")
+    use_utc_timezone("edcr.control_room.core")
 
 
 class ControlRoomDispatchTests(unittest.TestCase):

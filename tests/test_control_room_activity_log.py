@@ -4,9 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from edcr.control_room.app import (
+from edcr.control_room.core import (
     ActivityLog,
-    ControlRoomApp,
+    ControlRoomCore,
 )
 from tests.builders import (
     FakeVersionSource as _FakeVersionSource,
@@ -26,7 +26,7 @@ from tests.fakes import write_text_plain
 def setUpModule() -> None:
     from tests.fixtures.timezone import use_utc_timezone
 
-    use_utc_timezone("edcr.control_room.app")
+    use_utc_timezone("edcr.control_room.core")
 
 
 class ActivityLogTests(unittest.TestCase):
@@ -40,7 +40,7 @@ class ActivityLogTests(unittest.TestCase):
         self.assertEqual(activity.max_lines, 17)
 
     def test_control_room_defaults_activity_log_max_lines_from_config(self) -> None:
-        app = ControlRoomApp(
+        app = ControlRoomCore(
             _make_context(Path(self.tmpdir.name), activity_log_max_lines=17),
             version_source=_FakeVersionSource(),
             record_station_facts=lambda updates: None,
@@ -50,7 +50,7 @@ class ActivityLogTests(unittest.TestCase):
         self.assertEqual(app._activity_log_max_lines, 17)
 
     def test_control_room_injected_max_lines_override_config(self) -> None:
-        app = ControlRoomApp(
+        app = ControlRoomCore(
             _make_context(Path(self.tmpdir.name), activity_log_max_lines=17),
             activity_log_max_lines=5,
             version_source=_FakeVersionSource(),

@@ -317,7 +317,7 @@ class ActivityLog(RichLog):
 # ── App ────────────────────────────────────────────────────────────────────────
 
 
-class ControlRoomApp(App[None]):
+class ControlRoomCore(App[None]):
     BINDINGS = [
         Binding("ctrl+c", "request_interrupt", "Interrupt", priority=True),
         Binding("ctrl+d", "request_exit", "Exit", priority=True),
