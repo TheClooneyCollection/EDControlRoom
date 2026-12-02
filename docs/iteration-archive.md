@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `430`
-- Latest generated iteration number: `563`
+- Generated iteration count: `436`
+- Latest generated iteration number: `569`
 
 ## Iteration 134
 
@@ -12250,6 +12250,37 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 
 ## Iteration 563
 
+- When: `2026-12-02 00:24`
+- Area: `control-room`
+- Title: `transport-mission-tracking`
+- Source: [2026-12-02-00-24_control-room_transport-mission-tracking.md](iteration-logs/2026-12-02-00-24_control-room_transport-mission-tracking.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `transport-mission-tracking`
+- Started: `2026-12-02 00:24`
+
+## Summary
+
+- Added a read-only Control Room transport mission log for active and completed courier/data-courier missions, using the journal store so history from before server startup is included.
+
+## Changes
+
+- Added `edcr/transport_missions.py` to reconstruct per-node courier history from acceptance, redirect, terminal and `Missions` events. Snapshots reconcile only missions accepted or ended before the snapshot; later mission events remain authoritative.
+- Added authenticated `GET /api/transport-missions`, hub forwarding with optional node filtering, and `/missions` with status, destination, expiry, reward, completed reward and 30-second refresh.
+- Live journal DB check exposed an ordering bug: the latest older `Missions` snapshot marked two later Caerus acceptances inactive. Timestamp-aware reconciliation now returns both as Active and retains earlier completed missions in the log.
+- Fixed Windows preset discovery to avoid a recursive search from the `C:\` drive root, which stalled an existing CLI test. This is isolated in a separate commit from the mission feature.
+- Focused suites: transport missions, 8 tests passed; bindings CLI, 9 tests passed.
+- Full suite: `uv run python -m unittest discover -s tests`, 1517 tests in 8.339s, OK (6 skipped). Required timing report completed: 1517 in 8.446s; slowest were existing web and snapshot tests.
+
+## Follow-ups
+
+- Restart the Control Room server, then live-check `/missions`. The local journal database currently confirms the two Caerus courier missions as active; the standalone `tools/watch_journal.py` probe does not populate that database.
+- Confirm how Elite reports cargo delivery mission types and objective progress before widening beyond courier missions.
+
+## Iteration 564
+
 - When: `2026-12-02 11:42`
 - Area: `docs`
 - Title: `codebase-health-pathways`
@@ -12274,3 +12305,149 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 ## Follow-ups
 
 - Recommended first steps: ruff in CI, then `ServerContext` and the first extracted server module.
+
+## Iteration 565
+
+- When: `2026-12-02 15:40`
+- Area: `control-room`
+- Title: `transport-mission-tracker-fixes`
+- Source: [2026-12-02-15-40_control-room_transport-mission-tracker-fixes.md](iteration-logs/2026-12-02-15-40_control-room_transport-mission-tracker-fixes.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `transport-mission-tracker-fixes`
+- Started: `2026-12-02 15:40`
+
+## Summary
+
+- Corrected local-node selection, snapshot-only active mission visibility, and regression coverage for the transport mission tracker.
+
+## Changes
+
+- Requests without `node` now query the hub's `registry.local.node_id` or a peer's `hello.node_id`; explicit node selections still pass through.
+- `Missions.Active` entries for courier types now create labeled fallback rows when `MissionAccepted` is absent; `Expires` becomes an absolute expiry using the snapshot timestamp.
+- Added a `/missions` browser-flow test for mission/faction escaping, empty results, and hub errors.
+- Added a fake-drive-root regression test for `C:\SteamLibrary\steamapps\common\Elite Dangerous\...`; added the explicit SteamLibrary preset path while retaining the drive-root recursive-scan skip.
+- Focused suites: 11 tests passed. Full suite: 1520 tests in 6.794s, OK (6 skipped). Timing report: 1520 tests in 6.288s; the slowest was an existing haul web test (0.141s), followed by existing database/web tests.
+
+## Follow-ups
+
+- Restart the Control Room server before checking the updated `/missions` behavior live.
+
+## Iteration 566
+
+- When: `2026-12-02 15:51`
+- Area: `control-room`
+- Title: `rebase-and-status-handoff`
+- Source: [2026-12-02-15-51_control-room_rebase-and-status-handoff.md](iteration-logs/2026-12-02-15-51_control-room_rebase-and-status-handoff.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `rebase-and-status-handoff`
+- Started: `2026-12-02 15:51`
+
+## Summary
+
+- Rebased transport mission tracking onto current `main` and restored a concise current handoff for `/missions`.
+
+## Changes
+
+- Regenerated `docs/iteration-archive.md` through the helper at generated-file conflicts during rebase.
+- Moved `/missions` capability summary to the top of `## Current`, leaving only the live check in `## Next`.
+- Archived the preserved “Continue plan 0008” next step.
+- Skipped tests per user request because more changes are planned.
+
+## Follow-ups
+
+- Complete remaining implementation work, then run the requested validation before updating the PR.
+
+## Iteration 567
+
+- When: `2026-12-02 16:07`
+- Area: `control-room`
+- Title: `mission-log-quality-of-life`
+- Source: [2026-12-02-16-07_control-room_mission-log-quality-of-life.md](iteration-logs/2026-12-02-16-07_control-room_mission-log-quality-of-life.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `mission-log-quality-of-life`
+- Started: `2026-12-02 16:07`
+
+## Summary
+
+- Improved the transport mission view so refreshes preserve useful rows and long completed histories load in small, user-controlled batches.
+
+## Changes
+
+- Added separate active and completed sections; the completed list starts with 5 rows and appends at most 10 on each More click.
+- Kept the displayed rows on temporary errors and show HTTP status without attempting to parse an error body as JSON.
+- Aligned token precedence with other pages (query, local storage, default), added the access-token hint, and updated the page subtitle.
+- Treat blank/whitespace `node` filters as absent; snapshot `Failed` IDs now retain the Failed status.
+- Added regression coverage for failures, blank node filtering, token precedence, retained rows and incremental pagination.
+- Full suite passed with `uv run python -m unittest discover -s tests`: 1,527 tests in 6.784s (6 skipped). `python3` resolved to the Windows Store alias in this environment, so the equivalent uv-managed `python` entrypoint was used.
+- Required timing report completed; 1,527 tests in 6.192s. Slowest were the existing EDDN snapshot import (0.133s) and the mission web flow (0.132s).
+
+## Follow-ups
+
+- Live-check `/missions` after server restart, including completed-list pagination and snapshot `Failed` rows.
+
+## Iteration 568
+
+- When: `2026-12-02 22:13`
+- Area: `control-room`
+- Title: `mission-refresh-and-preset-anchor`
+- Source: [2026-12-02-22-13_control-room_mission-refresh-and-preset-anchor.md](iteration-logs/2026-12-02-22-13_control-room_mission-refresh-and-preset-anchor.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `mission-refresh-and-preset-anchor`
+- Started: `2026-12-02 22:13`
+
+## Summary
+
+- Kept expanded completed mission rows stable across refreshes, removed a test-only optional preset-discovery parameter, and captured three representative `/missions` screenshots for PR #27.
+
+## Changes
+
+- `renderMissions` now preserves the expanded completed count and clamps it to the refreshed history length.
+- `_control_schemes_dirs` requires an explicit `Path` anchor; the production caller supplies the bindings path anchor and the fake-drive test supplies its fixture root.
+- Captured active/completed, empty, and HTTP 502 states with labeled fixture data in `docs/pr-screenshots/`.
+- Full suite: `uv run python -m unittest discover -s tests`, 1,527 tests in 8.818s, OK (6 skipped).
+- Timing report completed: 1,527 tests in 7.721s; slowest were the EDDN snapshot import (0.144s) and mission web flow (0.137s).
+
+## Follow-ups
+
+- Live-check `/missions` after server restart; screenshots are fixture previews and do not replace a live operator check.
+
+## Iteration 569
+
+- When: `2026-12-02 22:44`
+- Area: `control-room`
+- Title: `mission-banner-copy`
+- Source: [2026-12-02-22-44_control-room_mission-banner-copy.md](iteration-logs/2026-12-02-22-44_control-room_mission-banner-copy.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `mission-banner-copy`
+- Started: `2026-12-02 22:44`
+
+## Summary
+
+- Polished the mission page banner and supporting text, then refreshed its PR preview screenshots.
+
+## Changes
+
+- Retained the shared `.banner` presentation used on Multi-leg Haul and changed the subtitle to “Active and completed Mission logs.”
+- Removed the access-token hint from the page and from authorization error messages.
+- Regenerated the active/completed, empty, and retained-rows HTTP error screenshots using fixture data.
+- Full suite: `uv run python -m unittest discover -s tests`, 1,528 tests in 9.018s, OK (6 skipped).
+- Timing report completed: 1,528 tests in 8.018s; slowest were the EDDN snapshot import (0.148s) and mission web flow (0.137s).
+
+## Follow-ups
+
+- Run the web flow test and full suite, refresh the iteration archive, then update PR #27.

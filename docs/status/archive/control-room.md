@@ -4,6 +4,10 @@ Prepend displaced older status blocks from `docs/status/control-room.md` here.
 
 Legacy pre-split global status history remains in `../../status-archive.md`.
 
+## Archived 2026-12-02
+
+- Continue plan 0008 by moving more panels behind explicit ViewModel/action seams.
+
 ## Archived 2026-12-01
 
 - The headless server (`serve`/`lan`/`hub`/`peer`) also writes its log to rotating files (5 MB, 3 kept): `[control_room] log_file` (default `.control_room_server.log`, EDCR loggers plus uvicorn errors) and `access_log_file` (default `.control_room_access.log`, one line per request). `edcr/control_room/server/log_files.py`; uvicorn handlers attach after the last `uvicorn.Config` (each reapplies its logging config). Guide: `docs/user/troubleshooting.md#read-the-server-log`. Not yet tried on the live hub.

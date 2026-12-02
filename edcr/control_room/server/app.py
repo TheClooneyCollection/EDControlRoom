@@ -56,6 +56,7 @@ from edcr.trip_time_fit import FitShip, TripTimeModels, model_from_payload, pars
 from edcr.haul_history import load_runs, parse_window, summarize
 from edcr import fleet_carrier
 from edcr.fleet_carrier import read_carrier_positions
+from edcr.transport_missions import read_transport_missions
 from edcr.journal_trade_ledger import journal_trade_ledger
 from edcr.market_compare import PricedMarket, compare_markets, pick_prices
 from edcr.market_db import StoredPrices, read_stored_prices
@@ -71,6 +72,7 @@ from edcr.hub.protocol import (
     REQUEST_CARRIER_NAMES,
     REQUEST_STATION_TYPES,
     REQUEST_FLEET_CARRIERS,
+    REQUEST_TRANSPORT_MISSIONS,
     REQUEST_CARRIER_TARGETS,
     REQUEST_CHEAPEST_MARKETS,
     REQUEST_NEAREST_SERVICES,
@@ -152,6 +154,7 @@ SERVICES_WEB_URL_PATH = "/services"
 ROUTES_WEB_URL_PATH = "/routes"
 TRAVEL_WEB_URL_PATH = "/travel"
 FC_MANAGEMENT_WEB_URL_PATH = "/fleet-carrier"
+MISSIONS_WEB_URL_PATH = "/missions"
 CONFIG_WEB_URL_PATH = "/config"
 HAUL_WEB_ASSET_URL_PATH = "/assets/{asset_name:str}"
 _MESSAGE_SCHEMA_PATH = (
@@ -169,6 +172,7 @@ _MARKETS_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "markets.html"
 _ROUTES_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "routes.html"
 _TRAVEL_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "travel.html"
 _FC_MANAGEMENT_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "fc-management.html"
+_MISSIONS_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "missions.html"
 _CONFIG_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "config.html"
 _HAUL_WEB_ASSET_DIR = Path(__file__).resolve().parents[3] / "web"
 CONTROL_ROOM_MESSAGE_SCHEMA = json.loads(_MESSAGE_SCHEMA_PATH.read_text(encoding="utf-8"))
@@ -523,6 +527,17 @@ def build_observer_server_app(
             headers={"Cache-Control": "no-store"},
         )
 
+    async def missions_web(request):
+        data = data_provider()
+        return HTMLResponse(
+            _render_web_html(
+                _MISSIONS_WEB_PATH,
+                web_config=_haul_web_config(data, auth=auth, request=request,
+                                            web_default_access_token=web_default_access_token),
+            ),
+            headers={"Cache-Control": "no-store"},
+        )
+
     async def haul_web_asset(request):
         asset_name = request.path_params["asset_name"]
         allowed_assets = {
@@ -542,6 +557,7 @@ def build_observer_server_app(
             "active-route.js": "text/javascript; charset=utf-8",
             "fleet-carrier.js": "text/javascript; charset=utf-8",
             "fc-management.js": "text/javascript; charset=utf-8",
+            "missions.js": "text/javascript; charset=utf-8",
             "speech.js": "text/javascript; charset=utf-8",
             "hub-status.js": "text/javascript; charset=utf-8",
             "eddn-status.js": "text/javascript; charset=utf-8",
@@ -1132,6 +1148,36 @@ def build_observer_server_app(
         if peer_link is not None:
             return await ask_hub(REQUEST_FLEET_CARRIERS, {})
         return link_reply_response(await asyncio.to_thread(answer_fleet_carriers, {}))
+
+    def answer_transport_missions(body: Any) -> LinkReply:
+        """Courier mission history from the stored journal events."""
+        if not isinstance(body, dict):
+            return LinkReply(400, {"detail": "body must be an object"})
+        node_id = body.get("node_id")
+        if node_id is not None and (not isinstance(node_id, str) or not node_id.strip()):
+            return LinkReply(400, {"detail": "node_id must be a nonempty string"})
+        if journal_events_file is None or not journal_events_file.exists():
+            return LinkReply(200, {"missions": []})
+        try:
+            db = sqlite3.connect(f"file:{journal_events_file}?mode=ro", uri=True)
+        except sqlite3.Error as exc:
+            return LinkReply(503, {"detail": f"Cannot read the journal events: {exc}"})
+        try:
+            return LinkReply(200, {"missions": read_transport_missions(db, node_id)})
+        except sqlite3.Error as exc:
+            return LinkReply(503, {"detail": f"Cannot read the journal events: {exc}"})
+        finally:
+            db.close()
+
+    async def transport_missions_endpoint(request: Request) -> JSONResponse:
+        auth_failure = require_http_auth(request)
+        if auth_failure is not None:
+            return auth_failure
+        requested_node = (request.query_params.get("node") or "").strip()
+        node_id = requested_node or (own_node.node_id if own_node is not None else None)
+        if peer_link is not None:
+            return await ask_hub(REQUEST_TRANSPORT_MISSIONS, {"node_id": node_id})
+        return link_reply_response(await asyncio.to_thread(answer_transport_missions, {"node_id": node_id}))
 
     def answer_carrier_targets(body: Any) -> LinkReply:
         """The hub computes jump targets from its stores, independent of the viewed node."""
@@ -1728,6 +1774,7 @@ def build_observer_server_app(
         REQUEST_CARRIER_NAMES: answer_carrier_names,
         REQUEST_STATION_TYPES: answer_station_types,
         REQUEST_FLEET_CARRIERS: answer_fleet_carriers,
+        REQUEST_TRANSPORT_MISSIONS: answer_transport_missions,
         REQUEST_CARRIER_TARGETS: answer_carrier_targets,
         REQUEST_MARKET_PRICES: answer_market_prices,
     }
@@ -2218,6 +2265,7 @@ def build_observer_server_app(
             Route(ROUTES_WEB_URL_PATH, routes_web),
             Route(TRAVEL_WEB_URL_PATH, travel_web),
             Route(FC_MANAGEMENT_WEB_URL_PATH, fc_management_web),
+            Route(MISSIONS_WEB_URL_PATH, missions_web),
             Route(CONFIG_WEB_URL_PATH, config_web),
             Route("/api/route-compare", node_read_endpoint("/api/route-compare")),
             Route("/api/route-compare/config", node_read_endpoint("/api/route-compare/config")),
@@ -2233,6 +2281,7 @@ def build_observer_server_app(
             Route("/api/carrier-names", carrier_names_endpoint),
             Route("/api/station-types", station_types_endpoint),
             Route("/api/fleet-carriers", fleet_carriers_endpoint),
+            Route("/api/transport-missions", transport_missions_endpoint),
             Route("/api/fleet-carrier-targets", carrier_targets_endpoint),
             Route("/api/eddn-routes", eddn_routes_endpoint),
             Route("/api/cheapest-markets", cheapest_markets_endpoint),

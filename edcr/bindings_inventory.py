@@ -102,7 +102,8 @@ def list_backup_files(backup_dir: Path = DEFAULT_BACKUP_DIR) -> list[BindingsFil
 def list_default_preset_files(bindings_file: Path) -> list[PresetFileEntry]:
     entries: list[PresetFileEntry] = []
     seen_paths: set[Path] = set()
-    for control_schemes_dir in _control_schemes_dirs(bindings_file):
+    anchor_root = Path(bindings_file.anchor) if bindings_file.anchor else bindings_file.parent
+    for control_schemes_dir in _control_schemes_dirs(bindings_file, anchor_root=anchor_root):
         for path in sorted(control_schemes_dir.glob("*.binds"), key=lambda item: item.name.lower()):
             if not path.is_file() or path in seen_paths:
                 continue
@@ -135,7 +136,7 @@ def apply_preset_to_bindings_file(source: Path, target: Path) -> None:
     source_tree.write(target, encoding="utf-8", xml_declaration=True, short_empty_elements=True)
 
 
-def _control_schemes_dirs(bindings_file: Path) -> list[Path]:
+def _control_schemes_dirs(bindings_file: Path, *, anchor_root: Path) -> list[Path]:
     candidates: list[Path] = []
     roots: list[Path] = []
 
@@ -144,8 +145,8 @@ def _control_schemes_dirs(bindings_file: Path) -> list[Path]:
             roots.append(parent)
             break
 
-    anchor = Path(bindings_file.anchor) if bindings_file.anchor and bindings_file.anchor not in {"/", "\\"} else None
-    if anchor is not None and anchor.exists():
+    anchor = anchor_root
+    if anchor.exists():
         roots.append(anchor)
 
     seen: set[Path] = set()
@@ -159,10 +160,15 @@ def _control_schemes_dirs(bindings_file: Path) -> list[Path]:
     patterns = [
         "Program Files (x86)/Steam/steamapps/common/Elite Dangerous/Products/*/ControlSchemes",
         "Program Files/Steam/steamapps/common/Elite Dangerous/Products/*/ControlSchemes",
+        "SteamLibrary/steamapps/common/Elite Dangerous/Products/*/ControlSchemes",
         "**/Elite Dangerous/Products/*/ControlSchemes",
     ]
     for root in ordered_roots:
         for pattern in patterns:
+            # The anchor of a Windows path is the entire drive. Avoid recursively walking it;
+            # the two common Steam locations above are enough for a host-level bindings file.
+            if root == anchor and pattern.startswith("**/"):
+                continue
             for path in root.glob(pattern):
                 if path.is_dir():
                     candidates.append(path)

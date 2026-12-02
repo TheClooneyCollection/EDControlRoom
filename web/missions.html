@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ED Control Room - Transport Mission Log</title>
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/haul-ui.css">
+  <style>
+    .mission-table-scroll { overflow-x: auto; }
+    .mission-table { width: 100%; border-collapse: collapse; }
+    .mission-table th, .mission-table td { padding: 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    .mission-table th { color: var(--text-2); font-weight: 500; white-space: nowrap; }
+    .mission-table .numeric { text-align: right; font-family: var(--mono); white-space: nowrap; }
+    #mission-status { overflow-wrap: anywhere; }
+    .mission-section { margin-top: 20px; }
+    .mission-section h2 { font-size: 16px; margin: 0 0 10px; }
+    .mission-more { margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Navigation">
+      <div class="brand"><div class="brand-mark">ED</div><div><div class="brand-name">Control Room</div><div class="brand-sub">mission log</div></div></div>
+      <nav class="site-nav" id="site-nav" aria-label="Pages"></nav>
+      <script src="/assets/nav.js"></script>
+      <div class="chip hub-chip" id="hub-chip" hidden>Hub <strong>-</strong></div>
+      <div class="sidebar-foot">
+        <div class="status-row"><span><span class="dot"></span>Runtime</span><span id="status-runtime">-</span></div>
+        <div class="status-row"><span><span class="dot"></span>Journal</span><span id="status-journal">-</span></div>
+        <div class="status-row"><span><span class="dot"></span>Input target</span><span id="status-input-target">-</span></div>
+        <div class="status-row"><span><span class="dot"></span>Version</span><span id="status-version">-</span></div>
+      </div>
+    </aside>
+    <div>
+      <header class="topbar">
+        <div><div class="topbar-title">Transport Mission Log</div><div class="topbar-sub">Active and completed Mission logs.</div></div>
+        <div class="chips" aria-label="Session status">
+          <div class="chip">Host <strong id="host-label">-</strong></div>
+          <div class="token-control"><input class="token-input" id="access-token" type="password" placeholder="Access token" autocomplete="off" aria-label="Access token"><button class="token-button" id="save-token" type="button">Save</button></div>
+        </div>
+      </header>
+      <main>
+        <section class="panel" aria-labelledby="missions-title">
+          <div class="panel-head"><div class="panel-title" id="missions-title">Transport missions</div><button class="btn" id="refresh" type="button">Refresh</button></div>
+          <div class="panel-body" aria-live="polite">
+            <div class="banner" role="status" aria-live="polite">
+              <div class="banner-title">Mission history</div>
+              <div id="mission-status" class="banner-text">Loading journal missions…</div>
+            </div>
+            <section class="mission-section" aria-labelledby="active-missions-title"><h2 id="active-missions-title">Active missions</h2><div id="active-missions"></div></section>
+            <section class="mission-section" aria-labelledby="completed-missions-title"><h2 id="completed-missions-title">Completed missions</h2><div id="completed-missions"></div><button class="btn mission-more" id="completed-more" type="button" hidden>Show more</button></section>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script>window.EDCR_WEB_CONFIG = {};</script>
+  <script src="/assets/missions.js" defer></script>
+  <script src="/assets/hub-status.js" defer></script>
+</body>
+</html>

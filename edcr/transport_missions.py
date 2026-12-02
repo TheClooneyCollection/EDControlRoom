@@ -1,0 +1,151 @@
+"""Read the courier and data-courier mission log from stored Elite journal events."""
+from __future__ import annotations
+
+import json
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+_EVENTS = ("MissionAccepted", "MissionRedirected", "MissionCompleted", "MissionFailed", "MissionAbandoned", "Missions")
+_TERMINAL = {
+    "MissionCompleted": "Completed",
+    "MissionFailed": "Failed",
+    "MissionAbandoned": "Abandoned",
+}
+
+
+def _is_transport(event: dict[str, Any]) -> bool:
+    name = str(event.get("Name") or "").casefold()
+    title = str(event.get("LocalisedName") or "").casefold()
+    return "courier" in name or "courier" in title
+
+
+def _snapshot_name(name: object) -> str:
+    value = str(name or "Courier mission")
+    if value.startswith("Mission_"):
+        value = value[len("Mission_"):]
+    if value.endswith("_name"):
+        value = value[:-len("_name")]
+    return value.replace("_", " ") or "Courier mission"
+
+
+def read_transport_missions(db: sqlite3.Connection, node_id: str | None = None) -> list[dict[str, Any]]:
+    """Return courier mission history, optionally for one node, reconciled with Missions snapshots."""
+    marks = ",".join("?" for _ in _EVENTS)
+    if node_id:
+        rows = db.execute(
+            f"SELECT node_id, timestamp, event, body FROM journal_event WHERE node_id=? AND event IN ({marks}) "
+            "ORDER BY timestamp, file, line", (node_id, *_EVENTS),
+        ).fetchall()
+    else:
+        rows = db.execute(
+            f"SELECT node_id, timestamp, event, body FROM journal_event WHERE event IN ({marks}) "
+            "ORDER BY timestamp, file, line", _EVENTS,
+        ).fetchall()
+    missions_by_node: dict[str, dict[int, dict[str, Any]]] = {}
+    active_ids_by_node: dict[str, set[int]] = {}
+    failed_ids_by_node: dict[str, set[int]] = {}
+    snapshot_stamp_by_node: dict[str, float] = {}
+    status_stamp_by_node: dict[str, dict[int, float]] = {}
+    for source_node, row_stamp, event_name, body in rows:
+        missions = missions_by_node.setdefault(source_node, {})
+        try:
+            event = json.loads(body)
+        except (TypeError, ValueError):
+            continue
+        mission_id = event.get("MissionID")
+        if event_name == "Missions":
+            active = event.get("Active")
+            if isinstance(active, list):
+                active_ids_by_node[source_node] = {item["MissionID"] for item in active
+                                                   if isinstance(item, dict) and isinstance(item.get("MissionID"), int)}
+                failed = event.get("Failed")
+                failed_ids = {
+                    item.get("MissionID") if isinstance(item, dict) else item
+                    for item in failed
+                } if isinstance(failed, list) else set()
+                failed_ids = {mission_id for mission_id in failed_ids if isinstance(mission_id, int)}
+                failed_ids_by_node[source_node] = failed_ids
+                snapshot_stamp_by_node[source_node] = row_stamp
+                for item in active:
+                    if not isinstance(item, dict) or not isinstance(item.get("MissionID"), int):
+                        continue
+                    active_id = item["MissionID"]
+                    mission = missions.get(active_id)
+                    if mission is None and _is_transport(item):
+                        expiry = item.get("Expires")
+                        expires_at = None
+                        if isinstance(expiry, (int, float)) and not isinstance(expiry, bool):
+                            expires_at = (datetime.fromtimestamp(row_stamp, timezone.utc)
+                                          + timedelta(seconds=expiry)).isoformat().replace("+00:00", "Z")
+                        mission = {
+                            "mission_id": active_id,
+                            "node_id": source_node,
+                            "name": _snapshot_name(item.get("Name")),
+                            "destination_system": None,
+                            "destination_station": None,
+                            "faction": None,
+                            "target_faction": None,
+                            "expiry": expires_at,
+                            "reward": None,
+                            "accepted_at": None,
+                            "status": "Active (accept not in history)",
+                        }
+                        missions[active_id] = mission
+            continue
+        if not isinstance(mission_id, int):
+            continue
+        if event_name == "MissionAccepted" and _is_transport(event):
+            missions[mission_id] = {
+                "mission_id": mission_id,
+                "node_id": source_node,
+                "name": event.get("LocalisedName") or event.get("Name") or "Courier mission",
+                "faction": event.get("Faction"),
+                "target_faction": event.get("TargetFaction"),
+                "destination_system": event.get("DestinationSystem"),
+                "destination_station": event.get("DestinationStation"),
+                "expiry": event.get("Expiry"),
+                "reward": event.get("Reward"),
+                "accepted_at": event.get("timestamp"),
+                "status": "Active",
+            }
+            status_stamp_by_node.setdefault(source_node, {})[mission_id] = row_stamp
+        elif event_name == "MissionRedirected" and mission_id in missions:
+            missions[mission_id]["destination_system"] = event.get("NewDestinationSystem") or event.get("DestinationSystem") or missions[mission_id]["destination_system"]
+            missions[mission_id]["destination_station"] = event.get("NewDestinationStation") or event.get("DestinationStation") or missions[mission_id]["destination_station"]
+        elif event_name in _TERMINAL and mission_id in missions:
+            mission = missions[mission_id]
+            mission["status"] = _TERMINAL[event_name]
+            mission["ended_at"] = event.get("timestamp")
+            status_stamp_by_node.setdefault(source_node, {})[mission_id] = row_stamp
+            if event_name == "MissionCompleted":
+                mission["completion_reward"] = event.get("Reward")
+
+    mission_log = []
+    for source_node, missions in missions_by_node.items():
+        active_ids = active_ids_by_node.get(source_node)
+        snapshot_stamp = snapshot_stamp_by_node.get(source_node)
+        if active_ids is not None and snapshot_stamp is not None:
+            for mission_id, mission in missions.items():
+                # A snapshot only describes state at its own point in journal time. Keep later accepts
+                # and completions authoritative until another Missions snapshot arrives.
+                if status_stamp_by_node.get(source_node, {}).get(mission_id, 0) > snapshot_stamp:
+                    continue
+                if mission_id in active_ids:
+                    if mission["status"] != "Active (accept not in history)":
+                        mission["status"] = "Active"
+                    mission.pop("ended_at", None)
+                elif mission_id in failed_ids_by_node.get(source_node, set()):
+                    mission["status"] = "Failed"
+                    mission["ended_at"] = mission.get("ended_at") or (
+                        datetime.fromtimestamp(snapshot_stamp, timezone.utc).isoformat().replace("+00:00", "Z")
+                    )
+                elif mission["status"] in {"Active", "Active (accept not in history)"}:
+                    mission["status"] = "Not active"
+        mission_log.extend(missions.values())
+    active = sorted((mission for mission in mission_log if mission["status"].startswith("Active")),
+                    key=lambda mission: (str(mission.get("expiry") or "9999"), mission["mission_id"]))
+    history = sorted((mission for mission in mission_log if not mission["status"].startswith("Active")),
+                     key=lambda mission: str(mission.get("ended_at") or mission.get("accepted_at") or ""),
+                     reverse=True)
+    return active + history
