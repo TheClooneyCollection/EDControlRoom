@@ -267,6 +267,7 @@ def _coords(value: Any) -> Coords | None:
     numbers = tuple(_number(part) for part in value)
     if any(part is None for part in numbers):
         return None
+    assert numbers[0] is not None and numbers[1] is not None and numbers[2] is not None
     return numbers[0], numbers[1], numbers[2]
 
 

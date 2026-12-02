@@ -97,11 +97,13 @@ class SlotChange:
     modifier: str | None = None
 
 
-def parse_bindings_tree(path: Path) -> ET.ElementTree:
+def parse_bindings_tree(path: Path) -> ET.ElementTree[ET.Element]:
     return ET.parse(path)
 
 
-def describe_binding(tree: ET.ElementTree, action: str) -> dict[str, object]:
+def describe_binding(
+    tree: ET.ElementTree[ET.Element], action: str
+) -> dict[str, object]:
     root = tree.getroot()
     action_el = root.find(action)
     if action_el is None:
@@ -127,7 +129,9 @@ def describe_binding(tree: ET.ElementTree, action: str) -> dict[str, object]:
     return payload
 
 
-def apply_slot_change(tree: ET.ElementTree, change: SlotChange) -> dict[str, object]:
+def apply_slot_change(
+    tree: ET.ElementTree[ET.Element], change: SlotChange
+) -> dict[str, object]:
     if change.slot not in VALID_SLOTS:
         raise ValueError(f"slot must be Primary or Secondary, got {change.slot!r}")
 
@@ -160,7 +164,7 @@ def apply_slot_change(tree: ET.ElementTree, change: SlotChange) -> dict[str, obj
 
 
 def write_bindings(
-    tree: ET.ElementTree, path: Path, *, backup: bool = True
+    tree: ET.ElementTree[ET.Element], path: Path, *, backup: bool = True
 ) -> Path | None:
     backup_path: Path | None = None
     if backup and path.exists():
