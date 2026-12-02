@@ -25,6 +25,7 @@ package = false
 
 [dependency-groups]
 dev = ["ruff==0.17.6"]
+typecheck = ["pyright[nodejs]==1.1.414"]
 
 [tool.ruff]
 line-length = 88
@@ -92,3 +93,35 @@ ignore = ["E501"]
 "tools/speak.py" = ["E402"]
 "tools/view_bindings.py" = ["E402"]
 "tools/watch_journal.py" = ["E402"]
+
+[tool.pyright]
+typeCheckingMode = "basic"
+pythonVersion = "3.12"
+# Grow this list, never shrink it.
+include = [
+  "edcr/binding_editor.py",
+  "edcr/binding_names.py",
+  "edcr/bindings.py",
+  "edcr/bindings_inventory.py",
+  "edcr/fleet_carrier.py",
+  "edcr/haul_config.py",
+  "edcr/haul_phase_times.py",
+  "edcr/haul_search_config.py",
+  "edcr/iteration_logs.py",
+  "edcr/journal_events.py",
+  "edcr/journal_store.py",
+  "edcr/journal_trade_ledger.py",
+  "edcr/multi_leg_haul.py",
+  "edcr/piper_setup.py",
+  "edcr/recent_markets.py",
+  "edcr/route_recommend.py",
+  "edcr/route_recommend_night.py",
+  "edcr/ship_range.py",
+  "edcr/ship_types.py",
+  "edcr/status.py",
+  "edcr/timing.py",
+  "edcr/transport_missions.py",
+  "edcr/version.py",
+]
+venvPath = "."
+venv = ".venv"
