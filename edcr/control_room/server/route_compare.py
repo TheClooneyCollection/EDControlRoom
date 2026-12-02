@@ -29,7 +29,7 @@ from edcr.routing.web import (
 from edcr.spansh_router import plot_route
 from edcr.tts import AnnouncementId
 
-logger = logging.getLogger("edcr.control_room.server.app")
+logger = logging.getLogger(__name__)
 
 
 async def route_compare(ctx: ServerContext, params: Mapping[str, str]) -> JSONResponse:

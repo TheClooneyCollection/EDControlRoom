@@ -74,7 +74,7 @@ from edcr.trade_trip import (
     with_inara_dist_ls,
 )
 
-logger = logging.getLogger("edcr.control_room.server.app")
+logger = logging.getLogger(__name__)
 
 
 MEASURED_WINDOWS = ("48h", "7d", "30d", "all")

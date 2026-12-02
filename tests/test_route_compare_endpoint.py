@@ -290,7 +290,9 @@ class SpanshRouteEndpointTests(unittest.TestCase):
         ):
             with (
                 self._client() as client,
-                self.assertLogs("edcr.control_room.server.app", "ERROR") as logs,
+                self.assertLogs(
+                    "edcr.control_room.server.route_compare", "ERROR"
+                ) as logs,
             ):
                 response = self._get(client, "/api/spansh-route?from=A&to=B&range=60")
         self.assertEqual(response.status_code, 502)
@@ -312,7 +314,9 @@ class SpanshRouteEndpointTests(unittest.TestCase):
         ):
             with (
                 self._client() as client,
-                self.assertLogs("edcr.control_room.server.app", "ERROR") as logs,
+                self.assertLogs(
+                    "edcr.control_room.server.route_compare", "ERROR"
+                ) as logs,
             ):
                 result = self._get(client, "/api/spansh-route?from=A&to=B&range=60")
 

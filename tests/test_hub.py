@@ -1533,7 +1533,7 @@ class LinkedServerTests(unittest.TestCase):
                 "edcr.control_room.server.haul_search.search_trade_routes",
                 side_effect=RuntimeError("Inara is down"),
             ),
-            self.assertLogs("edcr.control_room.server.app", "ERROR"),
+            self.assertLogs("edcr.control_room.server.haul_search", "ERROR"),
         ):
             not_an_object = answer([])
             failed = answer({})

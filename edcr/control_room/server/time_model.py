@@ -34,7 +34,7 @@ from edcr.trip_time_fit import (
     parse_fit_ship,
 )
 
-logger = logging.getLogger("edcr.control_room.server.app")
+logger = logging.getLogger(__name__)
 
 
 def answer_time_model(ctx: ServerContext, body: Any) -> LinkReply:

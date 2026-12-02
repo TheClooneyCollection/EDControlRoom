@@ -17,7 +17,7 @@ from edcr.hub.protocol import (
 )
 from edcr.transport_missions import read_transport_missions
 
-logger = logging.getLogger("edcr.control_room.server.app")
+logger = logging.getLogger(__name__)
 
 
 def answer_transport_missions(ctx: ServerContext, body: Any) -> LinkReply:

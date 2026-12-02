@@ -42,7 +42,7 @@ from edcr.routing.web import (
     route_payload,
 )
 
-logger = logging.getLogger("edcr.control_room.server.app")
+logger = logging.getLogger(__name__)
 
 
 async def session(ctx: ServerContext, websocket: WebSocket) -> None:

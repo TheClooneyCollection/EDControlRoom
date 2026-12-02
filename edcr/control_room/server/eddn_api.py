@@ -70,7 +70,7 @@ from edcr.station_services import (
     services_payload,
 )
 
-logger = logging.getLogger("edcr.control_room.server.app")
+logger = logging.getLogger(__name__)
 
 
 def answer_eddn_status(ctx: ServerContext, _body: Any) -> LinkReply:

@@ -31,7 +31,7 @@ from edcr.inara.trade_routes import (
     search_trade_routes,
 )
 
-logger = logging.getLogger("edcr.control_room.server.app")
+logger = logging.getLogger(__name__)
 
 
 def answer_haul_search(ctx: ServerContext, body: Any) -> LinkReply:

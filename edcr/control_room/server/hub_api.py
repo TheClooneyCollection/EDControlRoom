@@ -37,7 +37,7 @@ from edcr.hub.relay import (
     node_state,
 )
 
-logger = logging.getLogger("edcr.control_room.server.app")
+logger = logging.getLogger(__name__)
 
 
 async def health(ctx: ServerContext, request):

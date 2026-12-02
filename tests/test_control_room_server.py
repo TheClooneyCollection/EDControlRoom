@@ -2529,7 +2529,7 @@ class ControlRoomServerTests(unittest.TestCase):
                 side_effect=InaraAccessCheck("check"),
             ),
             patch("edcr.control_room.server.haul_search.save_haul_search_config"),
-            self.assertLogs("edcr.control_room.server.app", level="WARNING"),
+            self.assertLogs("edcr.control_room.server.haul_search", level="WARNING"),
         ):
             response = _handle_session_message(
                 {
