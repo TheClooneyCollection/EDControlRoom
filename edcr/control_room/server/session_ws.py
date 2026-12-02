@@ -22,7 +22,7 @@ from edcr.control_room.protocol.data_messages import (
 )
 from edcr.control_room.routine_stop import normalize_routine_stop_mode
 from edcr.control_room.server import app as _app
-from edcr.control_room.server import haul_search
+from edcr.control_room.server import haul_search, route_compare
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.control_room.server.commands import (
     ObserverSessionCommandHandler,
@@ -569,7 +569,7 @@ async def _handle_dispatch_route_all_in_one_async(
 
     try:
         _spansh, spansh_route_id, spansh_payload = await asyncio.to_thread(
-            _app.fetch_and_cache_spansh_route,
+            route_compare.fetch_and_cache_spansh_route,
             broker=broker,
             source_system=source_system,
             destination_system=destination_system,
@@ -577,7 +577,7 @@ async def _handle_dispatch_route_all_in_one_async(
             efficiency=efficiency,
             supercharge_multiplier=supercharge_multiplier,
         )
-    except _app.RouteCompareError as exc:
+    except route_compare.RouteCompareError as exc:
         phases.append(
             {"phase": "fetch_spansh", "status": "error", "detail": exc.detail}
         )
@@ -596,13 +596,13 @@ async def _handle_dispatch_route_all_in_one_async(
         }
     )
 
-    last_error: _app.RouteCompareError | None = None
+    last_error: route_compare.RouteCompareError | None = None
     comparison_payload: dict[str, Any] | None = None
     for attempt in range(1, compare_retry_attempts + 1):
         await asyncio.sleep(navroute_wait_seconds)
         try:
             comparison_payload = await asyncio.to_thread(
-                _app.build_and_cache_live_comparison,
+                route_compare.build_and_cache_live_comparison,
                 broker=broker,
                 journal_dir=journal_dir,
                 source_system=source_system,
@@ -611,7 +611,7 @@ async def _handle_dispatch_route_all_in_one_async(
                 efficiency=efficiency,
                 supercharge_multiplier=supercharge_multiplier,
             )
-        except _app.RouteCompareError as exc:
+        except route_compare.RouteCompareError as exc:
             last_error = exc
             phases.append(
                 {

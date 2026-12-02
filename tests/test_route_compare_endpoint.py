@@ -251,7 +251,8 @@ class SpanshRouteEndpointTests(unittest.TestCase):
     def test_returns_spansh_route_and_caches_id(self) -> None:
         broker = InMemoryObserverSessionBroker()
         with patch(
-            "edcr.control_room.server.app.plot_route", side_effect=_fake_spansh_route
+            "edcr.control_room.server.route_compare.plot_route",
+            side_effect=_fake_spansh_route,
         ):
             with self._client(broker=broker) as client:
                 response = self._get(
@@ -284,7 +285,9 @@ class SpanshRouteEndpointTests(unittest.TestCase):
         def boom(**_kwargs):
             raise RuntimeError("spansh down")
 
-        with patch("edcr.control_room.server.app.plot_route", side_effect=boom):
+        with patch(
+            "edcr.control_room.server.route_compare.plot_route", side_effect=boom
+        ):
             with (
                 self._client() as client,
                 self.assertLogs("edcr.control_room.server.app", "ERROR") as logs,
@@ -302,7 +305,7 @@ class SpanshRouteEndpointTests(unittest.TestCase):
         )
 
         with patch(
-            "edcr.control_room.server.app.plot_route",
+            "edcr.control_room.server.route_compare.plot_route",
             side_effect=httpx.HTTPStatusError(
                 "400 Bad Request", request=request, response=response
             ),
@@ -401,7 +404,7 @@ class DispatchRouteAllInOneTests(unittest.TestCase):
         }
         with (
             patch(
-                "edcr.control_room.server.app.fetch_and_cache_spansh_route",
+                "edcr.control_room.server.route_compare.fetch_and_cache_spansh_route",
                 return_value=(
                     None,
                     "route-spansh-abc",
@@ -412,7 +415,7 @@ class DispatchRouteAllInOneTests(unittest.TestCase):
                 ),
             ),
             patch(
-                "edcr.control_room.server.app.build_and_cache_live_comparison",
+                "edcr.control_room.server.route_compare.build_and_cache_live_comparison",
                 return_value=fake_comparison_payload,
             ),
         ):
@@ -475,7 +478,7 @@ class DispatchRouteAllInOneTests(unittest.TestCase):
 
         with (
             patch(
-                "edcr.control_room.server.app.fetch_and_cache_spansh_route",
+                "edcr.control_room.server.route_compare.fetch_and_cache_spansh_route",
                 return_value=(
                     None,
                     "route-spansh-abc",
@@ -483,7 +486,7 @@ class DispatchRouteAllInOneTests(unittest.TestCase):
                 ),
             ),
             patch(
-                "edcr.control_room.server.app.build_and_cache_live_comparison",
+                "edcr.control_room.server.route_compare.build_and_cache_live_comparison",
                 side_effect=compare_side_effect,
             ),
         ):
@@ -521,7 +524,7 @@ class DispatchRouteAllInOneTests(unittest.TestCase):
         handler = _FakeCommandHandler()
         with (
             patch(
-                "edcr.control_room.server.app.fetch_and_cache_spansh_route",
+                "edcr.control_room.server.route_compare.fetch_and_cache_spansh_route",
                 return_value=(
                     None,
                     "route-spansh",
@@ -529,7 +532,7 @@ class DispatchRouteAllInOneTests(unittest.TestCase):
                 ),
             ),
             patch(
-                "edcr.control_room.server.app.build_and_cache_live_comparison",
+                "edcr.control_room.server.route_compare.build_and_cache_live_comparison",
                 side_effect=RouteCompareError(
                     status_code=404, detail="NavRoute.json not found", retryable=True
                 ),
