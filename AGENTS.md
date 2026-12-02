@@ -58,6 +58,7 @@ Use [docs/iteration-logs/](docs/iteration-logs/) for concise per-iteration notes
 ### Lint
 
 - Before committing, run `uv run ruff format .` and `uv run ruff check .`.
+- Before committing, run `uv run --group typecheck pyright`.
 
 ### GitHub Actions Checks
 
