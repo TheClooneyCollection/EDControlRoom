@@ -30,7 +30,7 @@ TRAVEL_WEB_URL_PATH = "/travel"
 FC_MANAGEMENT_WEB_URL_PATH = "/fleet-carrier"
 MISSIONS_WEB_URL_PATH = "/missions"
 CONFIG_WEB_URL_PATH = "/config"
-HAUL_WEB_ASSET_URL_PATH = "/assets/{asset_name:str}"
+HAUL_WEB_ASSET_URL_PATH = "/assets/{asset_name:path}"
 _MESSAGE_SCHEMA_PATH = (
     Path(__file__).resolve().parents[3]
     / "docs"
@@ -315,40 +315,31 @@ def register(ctx: ServerContext) -> list[BaseRoute]:
 
     async def haul_web_asset(request):
         asset_name = request.path_params["asset_name"]
-        allowed_assets = {
-            "haul-ui.css": "text/css; charset=utf-8",
-            "haul-ui.js": "text/javascript; charset=utf-8",
-            "multi-haul.js": "text/javascript; charset=utf-8",
-            "controls.js": "text/javascript; charset=utf-8",
-            "markets.js": "text/javascript; charset=utf-8",
-            "cheapest.js": "text/javascript; charset=utf-8",
-            "services.js": "text/javascript; charset=utf-8",
-            "routes.js": "text/javascript; charset=utf-8",
-            "travel.js": "text/javascript; charset=utf-8",
-            "config.js": "text/javascript; charset=utf-8",
-            "nav.js": "text/javascript; charset=utf-8",
-            "station-marker.js": "text/javascript; charset=utf-8",
-            "route-compare.js": "text/javascript; charset=utf-8",
-            "active-route.js": "text/javascript; charset=utf-8",
-            "fleet-carrier.js": "text/javascript; charset=utf-8",
-            "fc-management.js": "text/javascript; charset=utf-8",
-            "missions.js": "text/javascript; charset=utf-8",
-            "speech.js": "text/javascript; charset=utf-8",
-            "hub-status.js": "text/javascript; charset=utf-8",
-            "eddn-status.js": "text/javascript; charset=utf-8",
-            "hub-voice.js": "text/javascript; charset=utf-8",
-            "activity-dock.js": "text/javascript; charset=utf-8",
-            "favicon.png": "image/png",
-            "apple-touch-icon.png": "image/png",
-        }
-        media_type = allowed_assets.get(asset_name)
-        if media_type is None:
+        media_type = {
+            ".js": "text/javascript; charset=utf-8",
+            ".mjs": "text/javascript; charset=utf-8",
+            ".css": "text/css; charset=utf-8",
+            ".png": "image/png",
+            ".svg": "image/svg+xml",
+        }.get(Path(asset_name).suffix)
+        if (
+            media_type is None
+            or asset_name.startswith("/")
+            or "\\" in asset_name
+            or ":" in asset_name
+            or ".." in asset_name.split("/")
+        ):
             return JSONResponse({"detail": "not found"}, status_code=404)
-        asset_path = _HAUL_WEB_ASSET_DIR / asset_name
-        if not asset_path.is_file():
+        try:
+            root = _HAUL_WEB_ASSET_DIR.resolve()
+            asset_path = (root / asset_name).resolve()
+            if not asset_path.is_relative_to(root) or not asset_path.is_file():
+                return JSONResponse({"detail": "not found"}, status_code=404)
+            content = asset_path.read_bytes()
+        except (OSError, ValueError, RuntimeError):
             return JSONResponse({"detail": "not found"}, status_code=404)
         return Response(
-            asset_path.read_bytes(),
+            content,
             media_type=media_type,
             headers={"Cache-Control": "no-store"},
         )
