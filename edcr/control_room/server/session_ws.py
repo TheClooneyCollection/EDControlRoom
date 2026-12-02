@@ -22,6 +22,7 @@ from edcr.control_room.protocol.data_messages import (
 )
 from edcr.control_room.routine_stop import normalize_routine_stop_mode
 from edcr.control_room.server import app as _app
+from edcr.control_room.server import haul_search
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.control_room.server.commands import (
     ObserverSessionCommandHandler,
@@ -460,14 +461,16 @@ async def _handle_search_haul_routes_message_async(
     if data_provider is None:
         return _transport_unavailable_error(correlation_message_id)
     try:
-        search = _app._haul_search_from_payload(payload, data=data_provider())
-        await asyncio.to_thread(_app._save_haul_search_defaults, search.query_params)
-        result = await asyncio.to_thread(
-            _app._run_haul_search, search, peer_link=peer_link
+        search = haul_search._haul_search_from_payload(payload, data=data_provider())
+        await asyncio.to_thread(
+            haul_search._save_haul_search_defaults, search.query_params
         )
-    except _app._HaulSearchError as exc:
-        return _app._haul_search_error_response(exc, correlation_message_id)
-    return _app._haul_search_success_response(result, correlation_message_id)
+        result = await asyncio.to_thread(
+            haul_search._run_haul_search, search, peer_link=peer_link
+        )
+    except haul_search._HaulSearchError as exc:
+        return haul_search._haul_search_error_response(exc, correlation_message_id)
+    return haul_search._haul_search_success_response(result, correlation_message_id)
 
 
 async def _handle_dispatch_route_all_in_one_async(
@@ -488,8 +491,8 @@ async def _handle_dispatch_route_all_in_one_async(
     if command_handler is None:
         return _transport_unavailable_error(correlation_message_id)
 
-    source_system = _app._payload_string(payload, "from")
-    destination_system = _app._payload_string(payload, "to")
+    source_system = haul_search._payload_string(payload, "from")
+    destination_system = haul_search._payload_string(payload, "to")
     if not source_system or not destination_system:
         return _response_error(
             "invalid_command",
@@ -525,7 +528,7 @@ async def _handle_dispatch_route_all_in_one_async(
             correlation_message_id=correlation_message_id,
         )
     galaxy_map_settle = float(galaxy_map_settle_value)
-    _app._payload_string(payload, "station")
+    haul_search._payload_string(payload, "station")
 
     navroute_wait_value = payload.get("navroute_wait_seconds")
     navroute_wait_seconds = (
@@ -1110,7 +1113,7 @@ def _handle_session_message(
             {
                 "accepted": True,
                 "message_text": "Trade route selection stored.",
-                "result": {"route": _app._trade_route_to_payload(trade_route)},
+                "result": {"route": haul_search._trade_route_to_payload(trade_route)},
             },
             correlation_message_id=correlation_message_id,
         )
@@ -1119,12 +1122,14 @@ def _handle_session_message(
         if data_provider is None:
             return _transport_unavailable_error(correlation_message_id)
         try:
-            search = _app._haul_search_from_payload(payload, data=data_provider())
-            _app._save_haul_search_defaults(search.query_params)
-            result = _app._run_haul_search(search, peer_link=None)
-        except _app._HaulSearchError as exc:
-            return _app._haul_search_error_response(exc, correlation_message_id)
-        return _app._haul_search_success_response(result, correlation_message_id)
+            search = haul_search._haul_search_from_payload(
+                payload, data=data_provider()
+            )
+            haul_search._save_haul_search_defaults(search.query_params)
+            result = haul_search._run_haul_search(search, peer_link=None)
+        except haul_search._HaulSearchError as exc:
+            return haul_search._haul_search_error_response(exc, correlation_message_id)
+        return haul_search._haul_search_success_response(result, correlation_message_id)
 
     if message_type == "command.cancel_active_routine":
         if command_handler is None:

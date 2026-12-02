@@ -2375,10 +2375,11 @@ class ControlRoomServerTests(unittest.TestCase):
 
         with (
             patch(
-                "edcr.control_room.server.app.search_trade_routes", return_value=result
+                "edcr.control_room.server.haul_search.search_trade_routes",
+                return_value=result,
             ) as search,
             patch(
-                "edcr.control_room.server.app.save_haul_search_config"
+                "edcr.control_room.server.haul_search.save_haul_search_config"
             ) as save_defaults,
         ):
             response = _handle_session_message(
@@ -2456,9 +2457,10 @@ class ControlRoomServerTests(unittest.TestCase):
 
         with (
             patch(
-                "edcr.control_room.server.app.search_trade_routes", return_value=result
+                "edcr.control_room.server.haul_search.search_trade_routes",
+                return_value=result,
             ) as inara,
-            patch("edcr.control_room.server.app.save_haul_search_config"),
+            patch("edcr.control_room.server.haul_search.save_haul_search_config"),
         ):
             response = search("yes_exclude_odyssey")
             invalid = search("sometimes")
@@ -2479,8 +2481,8 @@ class ControlRoomServerTests(unittest.TestCase):
         observer = broker.register_observer("bridge-ipad")
 
         with (
-            patch("edcr.control_room.server.app.search_trade_routes") as search,
-            patch("edcr.control_room.server.app.save_haul_search_config"),
+            patch("edcr.control_room.server.haul_search.search_trade_routes") as search,
+            patch("edcr.control_room.server.haul_search.save_haul_search_config"),
         ):
             search.return_value = TradeRouteSearchResult(
                 system_name="Sol",
@@ -2512,10 +2514,10 @@ class ControlRoomServerTests(unittest.TestCase):
         observer = broker.register_observer("web-haul")
         with (
             patch(
-                "edcr.control_room.server.app.search_trade_routes",
+                "edcr.control_room.server.haul_search.search_trade_routes",
                 side_effect=InaraAccessCheck("check"),
             ),
-            patch("edcr.control_room.server.app.save_haul_search_config"),
+            patch("edcr.control_room.server.haul_search.save_haul_search_config"),
             self.assertLogs("edcr.control_room.server.app", level="WARNING"),
         ):
             response = _handle_session_message(
@@ -2667,10 +2669,10 @@ class ControlRoomServerTests(unittest.TestCase):
 
         with (
             patch(
-                "edcr.control_room.server.app.search_trade_routes",
+                "edcr.control_room.server.haul_search.search_trade_routes",
                 side_effect=fake_search_trade_routes,
             ),
-            patch("edcr.control_room.server.app.save_haul_search_config"),
+            patch("edcr.control_room.server.haul_search.save_haul_search_config"),
         ):
             with TestClient(app) as client:
                 with client.websocket_connect(

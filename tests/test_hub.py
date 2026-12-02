@@ -1494,10 +1494,11 @@ class LinkedServerTests(unittest.TestCase):
 
         with (
             patch(
-                "edcr.control_room.server.app.search_trade_routes", return_value=result
+                "edcr.control_room.server.haul_search.search_trade_routes",
+                return_value=result,
             ) as inara,
             patch(
-                "edcr.control_room.server.app.save_haul_search_config"
+                "edcr.control_room.server.haul_search.save_haul_search_config"
             ) as save_defaults,
         ):
             self.r.attach()
@@ -1520,7 +1521,7 @@ class LinkedServerTests(unittest.TestCase):
         answer = self.hub_app.state.link_handlers["haul_search"]
         with (
             patch(
-                "edcr.control_room.server.app.search_trade_routes",
+                "edcr.control_room.server.haul_search.search_trade_routes",
                 side_effect=RuntimeError("Inara is down"),
             ),
             self.assertLogs("edcr.control_room.server.app", "ERROR"),

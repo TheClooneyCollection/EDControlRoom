@@ -4,15 +4,13 @@ import asyncio
 import json
 import logging
 import math
-import shlex
 import shutil
-import socket
 import sqlite3
 import tempfile
 import time
 from collections.abc import Awaitable, Callable, Mapping
 from contextlib import closing
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, replace
 from datetime import datetime
 from functools import partial
 from pathlib import Path
@@ -21,8 +19,44 @@ from typing import TYPE_CHECKING, Any
 
 import httpx
 
-from edcr.control_room.server import session_ws
+from edcr.control_room.server import haul_search, session_ws
 from edcr.control_room.server.context import NodeLoop, ServerContext
+from edcr.control_room.server.haul_search import _coords as _coords
+from edcr.control_room.server.haul_search import (
+    _haul_search_error_response as _haul_search_error_response,
+)
+from edcr.control_room.server.haul_search import (
+    _haul_search_from_payload as _haul_search_from_payload,
+)
+from edcr.control_room.server.haul_search import (
+    _haul_search_query_params as _haul_search_query_params,
+)
+from edcr.control_room.server.haul_search import (
+    _haul_search_response as _haul_search_response,
+)
+from edcr.control_room.server.haul_search import (
+    _haul_search_success_response as _haul_search_success_response,
+)
+from edcr.control_room.server.haul_search import _HaulSearch as _HaulSearch
+from edcr.control_room.server.haul_search import _HaulSearchError as _HaulSearchError
+from edcr.control_room.server.haul_search import (
+    _inara_access_check_detail as _inara_access_check_detail,
+)
+from edcr.control_room.server.haul_search import _numberish_string as _numberish_string
+from edcr.control_room.server.haul_search import _payload_string as _payload_string
+from edcr.control_room.server.haul_search import (
+    _route_matches_destination as _route_matches_destination,
+)
+from edcr.control_room.server.haul_search import _run_haul_search as _run_haul_search
+from edcr.control_room.server.haul_search import (
+    _run_hub_haul_search as _run_hub_haul_search,
+)
+from edcr.control_room.server.haul_search import (
+    _save_haul_search_defaults as _save_haul_search_defaults,
+)
+from edcr.control_room.server.haul_search import (
+    _trade_route_to_payload as _trade_route_to_payload,
+)
 from edcr.control_room.server.route_inputs import with_ship_laden_range
 from edcr.control_room.server.session_ws import NODE_RETRY_S as NODE_RETRY_S
 from edcr.control_room.server.session_ws import (
@@ -123,7 +157,6 @@ from edcr.control_room.server.commands import (
     ObserverSessionCommandHandler,
 )
 from edcr.control_room.server.input_timing import save_input_timing, timing_payload
-from edcr.control_room.server.messages import protocol_message
 from edcr.control_room.server.pages import (
     _BROWSER_PROBE_PATH as _BROWSER_PROBE_PATH,
 )
@@ -247,10 +280,8 @@ from edcr.eddn.routes import SURFACE_TYPES, TimeModel
 from edcr.fleet_carrier import read_carrier_positions
 from edcr.haul_history import load_runs, parse_window, summarize
 from edcr.haul_search_config import (
-    GENERATED_HAUL_SEARCH_FIELDS,
     HaulSearchConfigError,
     load_haul_search_config,
-    save_haul_search_config,
 )
 from edcr.hub.history import (
     ALL,
@@ -286,14 +317,6 @@ from edcr.hub.relay import (
     NODE_READS,
     NodeOffline,
     node_state,
-)
-from edcr.inara.trade_routes import (
-    InaraAccessCheck,
-    TradeRoute,
-    TradeRouteSearchResult,
-    build_trade_routes_url,
-    parse_surface_stations,
-    search_trade_routes,
 )
 from edcr.journal_trade_ledger import journal_trade_ledger
 from edcr.market_compare import PricedMarket, compare_markets, pick_prices
@@ -430,6 +453,8 @@ def build_observer_server_app(
         node_loop=NodeLoop(),
         database_io_lock=asyncio.Lock(),
     )
+
+    answer_haul_search = partial(haul_search.answer_haul_search, ctx)
 
     answer_node_command = partial(session_ws.answer_node_command, ctx)
     open_node_session = partial(session_ws.open_node_session, ctx)
@@ -2235,26 +2260,6 @@ def build_observer_server_app(
     def link_reply_response(reply: LinkReply) -> JSONResponse:
         return JSONResponse(reply.body, status_code=reply.status)
 
-    def answer_haul_search(body: Any) -> LinkReply:
-        """A peer's Inara search; it runs here and leaves this server's `haul_search.toml` alone."""
-        if not isinstance(body, dict):
-            return LinkReply(
-                400,
-                {
-                    "detail": "body must be a JSON object",
-                    "error_code": "invalid_search",
-                },
-            )
-        try:
-            search = _haul_search_from_payload(body, data=ctx.data_provider())
-            result = _run_haul_search(search, peer_link=None)
-        except _HaulSearchError as exc:
-            status_code = 400 if exc.error_code == "invalid_search" else 502
-            return LinkReply(
-                status_code, {"detail": exc.message, "error_code": exc.error_code}
-            )
-        return LinkReply(200, {"result": result})
-
     link_handlers: dict[str, RequestHandler] = {
         REQUEST_HAUL_SEARCH: answer_haul_search,
         REQUEST_EDDN_ROUTES: answer_peer_eddn_routes,
@@ -2629,6 +2634,7 @@ def build_observer_server_app(
 
     page_routes = pages.register(ctx)
     session_ws_routes = session_ws.register(ctx)
+    haul_search.register(ctx)
     app = Starlette(
         routes=[
             Route("/health", health),
@@ -2961,251 +2967,3 @@ def _publish_spansh_route_ready(
             message_values=message_values,
         )
     )
-
-
-@dataclass(frozen=True)
-class _HaulSearch:
-    system_name: str
-    query_params: dict[str, str]
-    destination_filter: str
-
-
-class _HaulSearchError(Exception):
-    def __init__(self, error_code: str, message: str) -> None:
-        super().__init__(message)
-        self.error_code = error_code
-        self.message = message
-
-
-def _haul_search_from_payload(payload: dict[str, Any], *, data: object) -> _HaulSearch:
-    """Read an Inara search request; origin and cargo fall back to this server's ship."""
-    system_name = _payload_string(payload, "system_name") or _payload_string(
-        payload, "origin"
-    )
-    if not system_name:
-        system_name = (getattr(getattr(data, "ship", None), "system", "") or "").strip()
-    if not system_name:
-        raise _HaulSearchError("invalid_search", "Haul search needs an origin system.")
-    try:
-        query_params = _haul_search_query_params(payload, data=data)
-    except ValueError as exc:
-        raise _HaulSearchError("invalid_search", str(exc)) from exc
-    destination_filter = _payload_string(payload, "destination") or _payload_string(
-        payload, "destination_filter"
-    )
-    return _HaulSearch(system_name, query_params, destination_filter)
-
-
-def _coords(value: object) -> tuple[float, float, float] | None:
-    """Coordinates from JSON, where tuples arrive as lists."""
-    if isinstance(value, (list, tuple)) and len(value) == 3:
-        return (float(value[0]), float(value[1]), float(value[2]))
-    return None
-
-
-def _run_haul_search(
-    search: _HaulSearch, *, peer_link: PeerLink | None
-) -> dict[str, Any]:
-    """Search Inara here, or ask the hub on a peer; blocks, so run it off the event loop."""
-    if peer_link is not None:
-        return _run_hub_haul_search(search, peer_link)
-    try:
-        result = search_trade_routes(
-            search.system_name, query_params=search.query_params
-        )
-    except InaraAccessCheck as exc:
-        logger.warning("haul search stopped at Inara's access check")
-        raise _HaulSearchError(
-            "inara_access_check", _inara_access_check_detail(search)
-        ) from exc
-    except Exception as exc:
-        logger.exception("haul search failed")
-        raise _HaulSearchError(
-            "haul_search_failed", str(exc) or "Failed to search haul routes."
-        ) from exc
-    routes = list(result.routes)
-    unfiltered_count = len(routes)
-    if search.destination_filter:
-        routes = [
-            route
-            for route in routes
-            if _route_matches_destination(route, search.destination_filter)
-        ]
-    return _haul_search_response(
-        result,
-        routes=routes,
-        unfiltered_count=unfiltered_count,
-        use_surface_stations=search.query_params["use_surface_stations"],
-    )
-
-
-def _inara_access_check_detail(search: _HaulSearch) -> str:
-    """What to do about Inara's access check: pass it once in a visible browser on the computer that
-    searched, whose browser profile the headless searches then reuse."""
-    url = build_trade_routes_url(search.system_name, query_params=search.query_params)
-    return (
-        f"Inara asked for an access check, which the background browser cannot pass. On {socket.gethostname()}, "
-        "pass it once in a visible browser, then search again: "
-        f"uv run python3 tools/scratch/scratch_inara_trade_routes.py --show-browser {shlex.quote(url)}"
-    )
-
-
-def _run_hub_haul_search(search: _HaulSearch, peer_link: PeerLink) -> dict[str, Any]:
-    # The query params use the payload's own keys, so the hub reads them back unchanged.
-    body = {
-        **search.query_params,
-        "system_name": search.system_name,
-        "destination": search.destination_filter,
-    }
-    label = peer_link.hub_label
-    try:
-        reply = peer_link.request(
-            REQUEST_HAUL_SEARCH, body, timeout_s=peer_link.search_timeout_s
-        )
-    except HubUnreachable as exc:
-        raise _HaulSearchError(
-            "hub_unreachable", hub_unreachable_detail(label, exc)
-        ) from exc
-    payload = reply.body if isinstance(reply.body, dict) else {}
-    result = payload.get("result")
-    if reply.status != 200 or not isinstance(result, dict):
-        detail = payload.get("detail") or f"status {reply.status}"
-        raise _HaulSearchError(
-            str(payload.get("error_code") or "haul_search_failed"),
-            f"Hub {label}: {detail}",
-        )
-    return with_hub_source(result, label)
-
-
-def _haul_search_error_response(
-    exc: _HaulSearchError, correlation_message_id: str | None
-) -> dict[str, object]:
-    return _response_error(
-        exc.error_code,
-        exc.message,
-        retryable=True,
-        correlation_message_id=correlation_message_id,
-    )
-
-
-def _haul_search_success_response(
-    result: dict[str, Any], correlation_message_id: str | None
-) -> dict[str, object]:
-    return protocol_message(
-        "response.success",
-        {"accepted": True, "message_text": "Haul search complete.", "result": result},
-        correlation_message_id=correlation_message_id,
-    )
-
-
-def _payload_string(payload: dict[str, Any], key: str) -> str:
-    value = payload.get(key)
-    if value is None:
-        return ""
-    return str(value).strip()
-
-
-def _haul_search_query_params(
-    payload: dict[str, Any],
-    *,
-    data: object,
-) -> dict[str, str]:
-    ship = getattr(data, "ship", None)
-    cargo_capacity = _payload_string(payload, "cargo_capacity")
-    if not cargo_capacity and ship is not None:
-        cargo_capacity_value = getattr(ship, "cargo_capacity", 0)
-        if cargo_capacity_value:
-            cargo_capacity = str(cargo_capacity_value)
-
-    order_by = _payload_string(payload, "order_by")
-    if not order_by:
-        metric = _payload_string(payload, "metric").lower()
-        order_by = (
-            "best_profit" if "trip" in metric else "best_profit_per_hour_estimate"
-        )
-
-    surface_stations = parse_surface_stations(
-        _payload_string(payload, "use_surface_stations"), default="no"
-    )
-    if surface_stations is None:
-        raise ValueError(
-            "Surface stations must be no, yes_with_odyssey or yes_exclude_odyssey."
-        )
-    params: dict[str, str] = {
-        "use_surface_stations": surface_stations,
-    }
-    if cargo_capacity:
-        params["cargo_capacity"] = cargo_capacity
-    route_distance = _numberish_string(
-        _payload_string(payload, "max_route_distance_ly")
-    )
-    if route_distance:
-        params["max_route_distance_ly"] = route_distance
-    station_distance = _payload_string(payload, "max_station_distance_ls")
-    if station_distance:
-        params["max_station_distance_ls"] = _numberish_string(station_distance) or "any"
-    min_supply = _numberish_string(_payload_string(payload, "min_supply"))
-    if min_supply:
-        params["min_supply"] = min_supply
-    min_demand = _numberish_string(_payload_string(payload, "min_demand"))
-    if min_demand:
-        params["min_demand"] = min_demand
-    if order_by:
-        params["order_by"] = order_by
-    return params
-
-
-def _numberish_string(value: str) -> str:
-    stripped = value.strip()
-    if not stripped:
-        return ""
-    lowered = stripped.lower()
-    if lowered == "any":
-        return "any"
-    first = stripped.split()[0].replace(",", "")
-    return first if first else stripped
-
-
-def _save_haul_search_defaults(query_params: dict[str, str]) -> None:
-    try:
-        save_haul_search_config(query_params, exclude=GENERATED_HAUL_SEARCH_FIELDS)
-    except (OSError, HaulSearchConfigError):
-        return None
-
-
-def _route_matches_destination(route: TradeRoute, destination_filter: str) -> bool:
-    needle = destination_filter.strip().lower()
-    if not needle:
-        return True
-    haystack = " ".join(
-        value
-        for value in (
-            route.to_station,
-            route.to_system,
-        )
-        if value
-    ).lower()
-    return needle in haystack
-
-
-def _haul_search_response(
-    result: TradeRouteSearchResult,
-    *,
-    routes: list[TradeRoute],
-    unfiltered_count: int,
-    use_surface_stations: str,
-) -> dict[str, Any]:
-    return {
-        "system_name": result.system_name,
-        "query_url": result.query_url,
-        "searched_at": result.searched_at,
-        "route_count": len(routes),
-        "unfiltered_route_count": unfiltered_count,
-        "station_carrier_only": use_surface_stations == "no",
-        "use_surface_stations": use_surface_stations,
-        "routes": [_trade_route_to_payload(route) for route in routes],
-    }
-
-
-def _trade_route_to_payload(route: TradeRoute) -> dict[str, Any]:
-    return asdict(route)
