@@ -48,13 +48,52 @@ from .base import (
 
 
 KEY_CODES: dict[str, int] = {
-    "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9,
-    "b": 11, "q": 12, "w": 13, "e": 14, "r": 15, "y": 16, "t": 17,
-    "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23,
-    "=": 24, "9": 25, "7": 26, "-": 27, "8": 28, "0": 29,
-    "]": 30, "o": 31, "u": 32, "[": 33, "i": 34, "p": 35,
-    "l": 37, "j": 38, "'": 39, "k": 40, ";": 41, "\\": 42,
-    ",": 43, "/": 44, "n": 45, "m": 46, ".": 47,
+    "a": 0,
+    "s": 1,
+    "d": 2,
+    "f": 3,
+    "h": 4,
+    "g": 5,
+    "z": 6,
+    "x": 7,
+    "c": 8,
+    "v": 9,
+    "b": 11,
+    "q": 12,
+    "w": 13,
+    "e": 14,
+    "r": 15,
+    "y": 16,
+    "t": 17,
+    "1": 18,
+    "2": 19,
+    "3": 20,
+    "4": 21,
+    "6": 22,
+    "5": 23,
+    "=": 24,
+    "9": 25,
+    "7": 26,
+    "-": 27,
+    "8": 28,
+    "0": 29,
+    "]": 30,
+    "o": 31,
+    "u": 32,
+    "[": 33,
+    "i": 34,
+    "p": 35,
+    "l": 37,
+    "j": 38,
+    "'": 39,
+    "k": 40,
+    ";": 41,
+    "\\": 42,
+    ",": 43,
+    "/": 44,
+    "n": 45,
+    "m": 46,
+    ".": 47,
     "enter": 36,
     "return": 36,
     "tab": 48,
@@ -73,9 +112,16 @@ KEY_CODES: dict[str, int] = {
     "right_alt": 61,
     "left_control": 59,
     "right_control": 62,
-    "numpad_0": 82, "numpad_1": 83, "numpad_2": 84, "numpad_3": 85,
-    "numpad_4": 86, "numpad_5": 87, "numpad_6": 88, "numpad_7": 89,
-    "numpad_8": 91, "numpad_9": 92,
+    "numpad_0": 82,
+    "numpad_1": 83,
+    "numpad_2": 84,
+    "numpad_3": 85,
+    "numpad_4": 86,
+    "numpad_5": 87,
+    "numpad_6": 88,
+    "numpad_7": 89,
+    "numpad_8": 91,
+    "numpad_9": 92,
     "home": 115,
     "page_up": 116,
     "delete": 117,
@@ -85,10 +131,26 @@ KEY_CODES: dict[str, int] = {
     "right": 124,
     "down": 125,
     "up": 126,
-    "f1": 122, "f2": 120, "f3": 99, "f4": 118, "f5": 96, "f6": 97,
-    "f7": 98, "f8": 100, "f9": 101, "f10": 109, "f11": 103, "f12": 111,
-    "f13": 105, "f14": 107, "f15": 113, "f16": 106, "f17": 64,
-    "f18": 79, "f19": 80, "f20": 90,
+    "f1": 122,
+    "f2": 120,
+    "f3": 99,
+    "f4": 118,
+    "f5": 96,
+    "f6": 97,
+    "f7": 98,
+    "f8": 100,
+    "f9": 101,
+    "f10": 109,
+    "f11": 103,
+    "f12": 111,
+    "f13": 105,
+    "f14": 107,
+    "f15": 113,
+    "f16": 106,
+    "f17": 64,
+    "f18": 79,
+    "f19": 80,
+    "f20": 90,
 }
 
 
@@ -144,7 +206,11 @@ _WINDOWS_EXE_BASENAME_PATTERN = re.compile(r"([^\\/\"\s]+\.exe)\b", re.IGNORECAS
 
 
 def _make_default_poster() -> PosterFn:
-    if CGEventSourceCreate is None or CGEventCreateKeyboardEvent is None or CGEventPost is None:
+    if (
+        CGEventSourceCreate is None
+        or CGEventCreateKeyboardEvent is None
+        or CGEventPost is None
+    ):
         raise RuntimeError("Quartz is required for the default macOS input backend.")
     source = CGEventSourceCreate(kCGEventSourceStateHIDSystemState)
 
@@ -160,8 +226,14 @@ def _make_default_poster() -> PosterFn:
 
 
 def _make_default_pid_poster() -> PidPosterFn:
-    if CGEventSourceCreate is None or CGEventCreateKeyboardEvent is None or CGEventPostToPid is None:
-        raise RuntimeError("Quartz pid-targeted posting is unavailable on this macOS runtime.")
+    if (
+        CGEventSourceCreate is None
+        or CGEventCreateKeyboardEvent is None
+        or CGEventPostToPid is None
+    ):
+        raise RuntimeError(
+            "Quartz pid-targeted posting is unavailable on this macOS runtime."
+        )
     source_state = (
         kCGEventSourceStateCombinedSessionState
         if kCGEventSourceStateCombinedSessionState is not None
@@ -169,7 +241,9 @@ def _make_default_pid_poster() -> PidPosterFn:
     )
     source = CGEventSourceCreate(source_state)
 
-    def poster(pid: int, keycode: int, down: bool, flags: int, unicode_char: str | None) -> None:
+    def poster(
+        pid: int, keycode: int, down: bool, flags: int, unicode_char: str | None
+    ) -> None:
         event = CGEventCreateKeyboardEvent(source, keycode, down)
         if flags and CGEventSetFlags is not None:
             CGEventSetFlags(event, flags)
@@ -263,7 +337,9 @@ class MacOSInputController(InputController):
         self._poster = poster
         self._wine_helper = wine_helper
         self._pid_poster = pid_poster
-        self._pid_finder = pid_finder if pid_finder is not None else _find_pid_by_process_name
+        self._pid_finder = (
+            pid_finder if pid_finder is not None else _find_pid_by_process_name
+        )
         self._sleeper = sleeper if sleeper is not None else _default_sleep
         self._timing_sampler = timing_sampler
         self._target = InputTargetState(platform="macos", mode="foreground")
@@ -282,9 +358,15 @@ class MacOSInputController(InputController):
         keycode, flags, unicode_char = self._resolve(key, modifier)
         self._dispatch_event(keycode, False, flags, unicode_char)
 
-    def tap_key(self, key: str, modifier: str | None = None, hold_s: float = 0.0) -> None:
+    def tap_key(
+        self, key: str, modifier: str | None = None, hold_s: float = 0.0
+    ) -> None:
         if self._target.mode == "wine_helper":
-            self._wine_helper.tap_key(key, modifier, self._timing_sampler.sample_hold(hold_s) if hold_s > 0 else 0.0)
+            self._wine_helper.tap_key(
+                key,
+                modifier,
+                self._timing_sampler.sample_hold(hold_s) if hold_s > 0 else 0.0,
+            )
             return
         keycode, flags, unicode_char = self._resolve(key, modifier)
         mod_keycode = MODIFIER_KEYCODES.get(modifier.lower()) if modifier else None
@@ -299,13 +381,35 @@ class MacOSInputController(InputController):
             self._dispatch_event(mod_keycode, False, 0, None)
 
     def type_text(self, text: str, char_delay_s: float = 0.05) -> None:
-        _SPECIAL: dict[str, str] = {"\n": "enter", "\r": "return", "\t": "tab", "\x1b": "esc"}
+        _SPECIAL: dict[str, str] = {
+            "\n": "enter",
+            "\r": "return",
+            "\t": "tab",
+            "\x1b": "esc",
+        }
         # Characters that are the shifted variant of a base key.
         _SHIFTED: dict[str, str] = {
-            "!": "1", "@": "2", "#": "3", "$": "4", "%": "5",
-            "^": "6", "&": "7", "*": "8", "(": "9", ")": "0",
-            "_": "-", "+": "=", "{": "[", "}": "]", "|": "\\",
-            ":": ";", '"': "'", "<": ",", ">": ".", "?": "/", "~": "`",
+            "!": "1",
+            "@": "2",
+            "#": "3",
+            "$": "4",
+            "%": "5",
+            "^": "6",
+            "&": "7",
+            "*": "8",
+            "(": "9",
+            ")": "0",
+            "_": "-",
+            "+": "=",
+            "{": "[",
+            "}": "]",
+            "|": "\\",
+            ":": ";",
+            '"': "'",
+            "<": ",",
+            ">": ".",
+            "?": "/",
+            "~": "`",
         }
         for char in text:
             if char in _SPECIAL:
@@ -313,7 +417,9 @@ class MacOSInputController(InputController):
             elif char == " ":
                 self.tap_key("space")
             elif char.lower() in KEY_CODES:
-                self.tap_key(char.lower(), modifier="left_shift" if char.isupper() else None)
+                self.tap_key(
+                    char.lower(), modifier="left_shift" if char.isupper() else None
+                )
             elif char in _SHIFTED:
                 self.tap_key(_SHIFTED[char], modifier="left_shift")
             else:
@@ -344,7 +450,9 @@ class MacOSInputController(InputController):
         prefer: str = "pid",
     ) -> InputTargetState:
         if prefer != "pid":
-            raise RuntimeError("macOS targeted input supports pid targeting, not hwnd targeting.")
+            raise RuntimeError(
+                "macOS targeted input supports pid targeting, not hwnd targeting."
+            )
         pid = self._pid_finder(process_name)
         if pid is None:
             raise RuntimeError(f"No process matched {process_name!r}.")
@@ -374,18 +482,27 @@ class MacOSInputController(InputController):
     def input_status(self) -> dict[str, object]:
         result = super().input_status()
         if self._target.mode == "wine_helper":
-            result["wine_helper"] = self._wine_helper.status() if self._wine_helper.connected else {"connected": False}
+            result["wine_helper"] = (
+                self._wine_helper.status()
+                if self._wine_helper.connected
+                else {"connected": False}
+            )
             config = self._wine_helper.config
             result["wine_helper_config"] = {
-                "bottle": config.bottle, "wine_path": config.wine_path,
-                "process_name": config.process_name, "port": config.port, "launch": config.launch,
+                "bottle": config.bottle,
+                "wine_path": config.wine_path,
+                "process_name": config.process_name,
+                "port": config.port,
+                "launch": config.launch,
             }
         return result
 
     def close(self) -> None:
         self._wine_helper.close()
 
-    def _dispatch_event(self, keycode: int, down: bool, flags: int, unicode_char: str | None) -> None:
+    def _dispatch_event(
+        self, keycode: int, down: bool, flags: int, unicode_char: str | None
+    ) -> None:
         target = self._target
         if target.mode == "pid":
             if target.pid is None:

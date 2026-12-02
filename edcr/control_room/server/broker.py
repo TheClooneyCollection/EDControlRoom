@@ -69,7 +69,9 @@ class InMemoryObserverSessionBroker(ControlRoomEventSink):
                     reason="active_operator_disconnected",
                 )
 
-    def add_listener(self, deliver: Callable[[dict[str, Any]], None]) -> Callable[[], None]:
+    def add_listener(
+        self, deliver: Callable[[dict[str, Any]], None]
+    ) -> Callable[[], None]:
         """Call `deliver` with every broadcast, on the publishing thread; returns the remover."""
         listener_id = uuid4().hex
         self._listeners[listener_id] = deliver
@@ -131,7 +133,9 @@ class InMemoryObserverSessionBroker(ControlRoomEventSink):
         }
         if self._callouts_muted or event.muted:
             payload["muted"] = True
-        self._broadcast({"message_type": "event.announcement_emitted", "payload": payload})
+        self._broadcast(
+            {"message_type": "event.announcement_emitted", "payload": payload}
+        )
 
     def publish_data_message(self, message: dict[str, Any]) -> None:
         self._broadcast(message)
@@ -144,7 +148,11 @@ class InMemoryObserverSessionBroker(ControlRoomEventSink):
         for session in list(self._sessions.values()):
             self._queue_message(session, message)
         if self._listeners:
-            framed = message if "schema" in message else protocol_message(message["message_type"], message["payload"])
+            framed = (
+                message
+                if "schema" in message
+                else protocol_message(message["message_type"], message["payload"])
+            )
             for deliver in list(self._listeners.values()):
                 deliver(framed)
 
@@ -158,8 +166,12 @@ class InMemoryObserverSessionBroker(ControlRoomEventSink):
             {
                 "message_type": "event.active_operator_changed",
                 "payload": {
-                    "active_operator_session_id": session.session_id if session is not None else None,
-                    "active_operator_client_name": session.client_name if session is not None else None,
+                    "active_operator_session_id": session.session_id
+                    if session is not None
+                    else None,
+                    "active_operator_client_name": session.client_name
+                    if session is not None
+                    else None,
                     "reason": reason,
                 },
             }

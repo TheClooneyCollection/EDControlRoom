@@ -5,6 +5,7 @@ Peers send each finished run row up the link; the hub appends it to its own JSON
 own runs stay in its `haul_runs_file` and join the view under the hub's node id, so that file
 stays the one source of truth for the local node, as a peer's own file is for the peer.
 """
+
 from __future__ import annotations
 
 import threading
@@ -31,13 +32,20 @@ def row_node_id(row: dict[str, Any]) -> str | None:
 def row_ship_id(row: dict[str, Any]) -> int | None:
     ship = row.get("ship")
     ship_id = ship.get("id") if isinstance(ship, dict) else None
-    return ship_id if isinstance(ship_id, int) and not isinstance(ship_id, bool) else None
+    return (
+        ship_id if isinstance(ship_id, int) and not isinstance(ship_id, bool) else None
+    )
 
 
 class HubRuns:
     """Peers' runs on the hub, append-only. Thread-safe: every peer session adds from its own thread."""
 
-    def __init__(self, path: Path, keys: set[tuple[str, str, str, str | None]], log: Callable[[str], None]) -> None:
+    def __init__(
+        self,
+        path: Path,
+        keys: set[tuple[str, str, str, str | None]],
+        log: Callable[[str], None],
+    ) -> None:
         self.path = path
         self._keys = keys
         self._log = log
@@ -82,7 +90,9 @@ class CentralHistory:
         peers, peer_skipped = self.runs.rows()
         # A peer row claiming the hub's id would be a copied node id; the hub's own file wins.
         peers = [row for row in peers if row_node_id(row) != self.local.node_id]
-        return [tag_node(row, self.local) for row in own] + peers, own_skipped + peer_skipped
+        return [
+            tag_node(row, self.local) for row in own
+        ] + peers, own_skipped + peer_skipped
 
 
 def parse_node_filter(value: str | None) -> str:
@@ -98,29 +108,50 @@ def parse_ship_filter(value: str | None) -> int | None:
     return int(text)
 
 
-def filter_runs(rows: Iterable[dict[str, Any]], *, node: str, ship: int | None) -> list[dict[str, Any]]:
+def filter_runs(
+    rows: Iterable[dict[str, Any]], *, node: str, ship: int | None
+) -> list[dict[str, Any]]:
     return [
-        row for row in rows
-        if (node == ALL or row_node_id(row) == node) and (ship is None or row_ship_id(row) == ship)
+        row
+        for row in rows
+        if (node == ALL or row_node_id(row) == node)
+        and (ship is None or row_ship_id(row) == ship)
     ]
 
 
-def history_options(rows: Iterable[dict[str, Any]], local: NodeHello | None) -> dict[str, list[dict[str, Any]]]:
+def history_options(
+    rows: Iterable[dict[str, Any]], local: NodeHello | None
+) -> dict[str, list[dict[str, Any]]]:
     """The nodes and ships seen in the history, for the page's filters; newest name wins."""
     nodes: dict[str, dict[str, Any]] = {}
     ships: dict[int, dict[str, Any]] = {}
     for row in sorted(rows, key=lambda item: str(item.get("ended_at"))):
         node_id = row_node_id(row)
         if node_id is not None:
-            nodes[node_id] = {"id": node_id, "name": str(row["node"].get("name") or node_id),
-                              "local": local is not None and node_id == local.node_id}
+            nodes[node_id] = {
+                "id": node_id,
+                "name": str(row["node"].get("name") or node_id),
+                "local": local is not None and node_id == local.node_id,
+            }
         ship_id = row_ship_id(row)
         if ship_id is not None:
             ship = row["ship"]
-            ships[ship_id] = {"id": ship_id, "type": ship.get("type"), "name": ship.get("name")}
+            ships[ship_id] = {
+                "id": ship_id,
+                "type": ship.get("type"),
+                "name": ship.get("name"),
+            }
     if local is not None:
-        nodes.setdefault(local.node_id, {"id": local.node_id, "name": local.name, "local": True})
+        nodes.setdefault(
+            local.node_id, {"id": local.node_id, "name": local.name, "local": True}
+        )
     return {
-        "nodes": sorted(nodes.values(), key=lambda node: (not node["local"], node["name"].casefold())),
-        "ships": sorted(ships.values(), key=lambda ship: (str(ship["name"] or ship["type"] or "")).casefold()),
+        "nodes": sorted(
+            nodes.values(),
+            key=lambda node: (not node["local"], node["name"].casefold()),
+        ),
+        "ships": sorted(
+            ships.values(),
+            key=lambda ship: (str(ship["name"] or ship["type"] or "")).casefold(),
+        ),
     }

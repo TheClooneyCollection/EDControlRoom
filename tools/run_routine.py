@@ -14,8 +14,23 @@ if str(REPO_ROOT) not in sys.path:
 from edcr.binding_lookup import BindingLookup
 from edcr.config import ConfigError, DEFAULT_CONFIG_PATH
 from edcr.progress_controls import ProgressShipControls
-from edcr.routines import auto_zero_throttle_on_arrival, dock, haul_loop_two_way, jump, market_buy, market_sell, set_gal_map_destination, station_refuel_menu, undock
-from edcr.routines.haul_support import HaulMarketSettings, HaulRuntime, HaulTiming, HaulTravelSettings
+from edcr.routines import (
+    auto_zero_throttle_on_arrival,
+    dock,
+    haul_loop_two_way,
+    jump,
+    market_buy,
+    market_sell,
+    set_gal_map_destination,
+    station_refuel_menu,
+    undock,
+)
+from edcr.routines.haul_support import (
+    HaulMarketSettings,
+    HaulRuntime,
+    HaulTiming,
+    HaulTravelSettings,
+)
 from edcr.routines.haul_two_way import StationLeg, TwoWayHaulRoute
 from edcr.runtime import build_runtime_context, load_config_with_fallback
 from edcr.ship_controls import ShipControls
@@ -61,6 +76,7 @@ def _make_logging_sleeper(progress_fn, timing_sampler: TimingSampler):
         sampled_s = timing_sampler.sample_delay(s)
         progress_fn(f"  pause {sampled_s:g}s")
         sleep(sampled_s)
+
     return _sleeper
 
 
@@ -361,43 +377,67 @@ def main() -> int:
     )
 
     if args.poll_interval_seconds < 0:
-        sys.stderr.write("Invalid routine request: --poll-interval-seconds must be non-negative\n")
+        sys.stderr.write(
+            "Invalid routine request: --poll-interval-seconds must be non-negative\n"
+        )
         return 2
     if args.max_retries < 1:
         sys.stderr.write("Invalid routine request: --max-retries must be at least 1\n")
         return 2
     if args.start_timeout_seconds < 0:
-        sys.stderr.write("Invalid routine request: --start-timeout-seconds must be non-negative\n")
+        sys.stderr.write(
+            "Invalid routine request: --start-timeout-seconds must be non-negative\n"
+        )
         return 2
     if args.completion_timeout_seconds < 0:
-        sys.stderr.write("Invalid routine request: --completion-timeout-seconds must be non-negative\n")
+        sys.stderr.write(
+            "Invalid routine request: --completion-timeout-seconds must be non-negative\n"
+        )
         return 2
     if args.settle_seconds < 0:
-        sys.stderr.write("Invalid routine request: --settle-seconds must be non-negative\n")
+        sys.stderr.write(
+            "Invalid routine request: --settle-seconds must be non-negative\n"
+        )
         return 2
     if step_delay_seconds < 0:
-        sys.stderr.write("Invalid routine request: --step-delay-seconds must be non-negative\n")
+        sys.stderr.write(
+            "Invalid routine request: --step-delay-seconds must be non-negative\n"
+        )
         return 2
     if args.dock_timeout_seconds is not None and args.dock_timeout_seconds < 0:
-        sys.stderr.write("Invalid routine request: --dock-timeout-seconds must be non-negative\n")
+        sys.stderr.write(
+            "Invalid routine request: --dock-timeout-seconds must be non-negative\n"
+        )
         return 2
     if args.request_timeout_seconds < 0:
-        sys.stderr.write("Invalid routine request: --request-timeout-seconds must be non-negative\n")
+        sys.stderr.write(
+            "Invalid routine request: --request-timeout-seconds must be non-negative\n"
+        )
         return 2
     if args.boost_settle_seconds < 0:
-        sys.stderr.write("Invalid routine request: --boost-settle-seconds must be non-negative\n")
+        sys.stderr.write(
+            "Invalid routine request: --boost-settle-seconds must be non-negative\n"
+        )
         return 2
     if args.deny_retry_delay_seconds < 0:
-        sys.stderr.write("Invalid routine request: --deny-retry-delay-seconds must be non-negative\n")
+        sys.stderr.write(
+            "Invalid routine request: --deny-retry-delay-seconds must be non-negative\n"
+        )
         return 2
     if args.undock_timeout_seconds is not None and args.undock_timeout_seconds < 0:
-        sys.stderr.write("Invalid routine request: --undock-timeout-seconds must be non-negative\n")
+        sys.stderr.write(
+            "Invalid routine request: --undock-timeout-seconds must be non-negative\n"
+        )
         return 2
     if args.max_hold_seconds < 0:
-        sys.stderr.write("Invalid routine request: --max-hold-seconds must be non-negative\n")
+        sys.stderr.write(
+            "Invalid routine request: --max-hold-seconds must be non-negative\n"
+        )
         return 2
     if args.trade_timeout_seconds < 0:
-        sys.stderr.write("Invalid routine request: --trade-timeout-seconds must be non-negative\n")
+        sys.stderr.write(
+            "Invalid routine request: --trade-timeout-seconds must be non-negative\n"
+        )
         return 2
 
     parsed_amount: int | str | None = None
@@ -406,7 +446,9 @@ def main() -> int:
             sys.stderr.write("--target is required for market_buy and market_sell\n")
             return 2
         if not args.amount:
-            sys.stderr.write("--amount is required for market_buy and market_sell (positive integer or MAX)\n")
+            sys.stderr.write(
+                "--amount is required for market_buy and market_sell (positive integer or MAX)\n"
+            )
             return 2
         if args.amount.upper() == "MAX":
             parsed_amount = "MAX"
@@ -420,14 +462,16 @@ def main() -> int:
                 return 2
 
     if args.routine == ROUTINE_HAUL_LOOP:
-        if not all([
-            args.station_1,
-            args.station_1_system,
-            args.station_1_buying,
-            args.station_2,
-            args.station_2_system,
-            args.station_2_buying,
-        ]):
+        if not all(
+            [
+                args.station_1,
+                args.station_1_system,
+                args.station_1_buying,
+                args.station_2,
+                args.station_2_system,
+                args.station_2_buying,
+            ]
+        ):
             sys.stderr.write(
                 "--station-1, --station-1-system, --station-1-buying, "
                 "--station-2, --station-2-system, and --station-2-buying are required for haul_loop\n"
@@ -444,7 +488,11 @@ def main() -> int:
 
     routine_actions = ["SetSpeedZero"]
     if args.routine == ROUTINE_JUMP:
-        routine_actions = ["SetSpeedZero", "HyperSuperCombination", "DeployHardpointToggle"]
+        routine_actions = [
+            "SetSpeedZero",
+            "HyperSuperCombination",
+            "DeployHardpointToggle",
+        ]
     elif args.routine == ROUTINE_DOCK:
         routine_actions = [
             "SetSpeedZero",
@@ -462,20 +510,43 @@ def main() -> int:
     elif args.routine == ROUTINE_STATION_REFUEL_MENU:
         routine_actions = ["UI_Up", "UI_Select", "UI_Down"]
     elif args.routine == ROUTINE_UNDOCK:
-        routine_actions = ["UI_Back", "HeadLookReset", "UI_Down", "UI_Select", "SetSpeed100", "UseBoostJuice"]
+        routine_actions = [
+            "UI_Back",
+            "HeadLookReset",
+            "UI_Down",
+            "UI_Select",
+            "SetSpeed100",
+            "UseBoostJuice",
+        ]
     elif args.routine in {ROUTINE_MARKET_BUY, ROUTINE_MARKET_SELL}:
         routine_actions = ["UI_Select", "UI_Down", "UI_Right", "UI_Back"]
     elif args.routine == ROUTINE_HAUL_LOOP:
         routine_actions = [
-            "SetSpeedZero", "SetSpeed100", "UseBoostJuice", "FocusLeftPanel",
-            "UI_Back", "UI_Up", "UI_Down", "UI_Select", "UI_Left", "UI_Right",
-            "CycleNextPanel", "CyclePreviousPanel", "HeadLookReset",
+            "SetSpeedZero",
+            "SetSpeed100",
+            "UseBoostJuice",
+            "FocusLeftPanel",
+            "UI_Back",
+            "UI_Up",
+            "UI_Down",
+            "UI_Select",
+            "UI_Left",
+            "UI_Right",
+            "CycleNextPanel",
+            "CyclePreviousPanel",
+            "HeadLookReset",
         ]
     elif args.routine == ROUTINE_SET_GAL_MAP_DESTINATION:
         # Keep this list in sync with edcr/routines/galaxy_map.py.
         # The routine uses a direct held Enter for search commit plus these
         # binding-driven actions, including CamZoomIn for the Odyssey plot flow.
-        routine_actions = ["GalaxyMapOpen", "UI_Up", "UI_Select", "UI_Right", "CamZoomIn"]
+        routine_actions = [
+            "GalaxyMapOpen",
+            "UI_Up",
+            "UI_Select",
+            "UI_Right",
+            "CamZoomIn",
+        ]
 
     runtime = build_runtime_context(loaded.config, actions=routine_actions)
     dock_timeout_seconds = (
@@ -492,7 +563,9 @@ def main() -> int:
         if args.undock_timeout_seconds is not None
         else loaded.config.controls.undock_timeout_seconds
     )
-    undock_no_track_timeout_seconds = loaded.config.controls.undock_no_track_timeout_seconds
+    undock_no_track_timeout_seconds = (
+        loaded.config.controls.undock_no_track_timeout_seconds
+    )
     journal_dir = runtime.journal.effective_path
     journal_source = runtime.journal.cli_source_status()
     routine_needs_journal = args.routine in {
@@ -523,7 +596,9 @@ def main() -> int:
         return 2
 
     if runtime.input_controller is None:
-        sys.stderr.write(f"Unsupported input platform: {loaded.config.runtime.platform}\n")
+        sys.stderr.write(
+            f"Unsupported input platform: {loaded.config.runtime.platform}\n"
+        )
         return 2
 
     if runtime.binding_lookup is None:
@@ -567,7 +642,9 @@ def main() -> int:
         elif args.routine in {ROUTINE_MARKET_BUY, ROUTINE_MARKET_SELL}:
             watch_target = "MarketBuy/MarketSell events"
         elif args.routine == ROUTINE_HAUL_LOOP:
-            watch_target = "haul loop events (SupercruiseExit, Docked, Undocked, MarketBuy/Sell)"
+            watch_target = (
+                "haul loop events (SupercruiseExit, Docked, Undocked, MarketBuy/Sell)"
+            )
         _progress(
             f"Watching {journal_dir} for {watch_target} "
             f"(poll {args.poll_interval_seconds:.2f}s)."
@@ -578,7 +655,9 @@ def main() -> int:
     if args.routine == ROUTINE_AUTO_ZERO_THROTTLE_ON_ARRIVAL:
         _progress(f"  {_describe_binding(runtime.binding_lookup, 'SetSpeedZero')}")
     elif args.routine == ROUTINE_JUMP:
-        _progress(f"  {_describe_binding(runtime.binding_lookup, 'HyperSuperCombination')}")
+        _progress(
+            f"  {_describe_binding(runtime.binding_lookup, 'HyperSuperCombination')}"
+        )
         _progress(f"  {_describe_binding(runtime.binding_lookup, 'SetSpeedZero')}")
     elif args.routine == ROUTINE_DOCK:
         actions = [
@@ -602,19 +681,42 @@ def main() -> int:
         _progress(f"  {_describe_binding(runtime.binding_lookup, 'UI_Select')}")
         _progress(f"  {_describe_binding(runtime.binding_lookup, 'UI_Down')}")
     elif args.routine == ROUTINE_UNDOCK:
-        for action in ["UI_Back", "HeadLookReset", "UI_Down", "UI_Select", "SetSpeed100", "UseBoostJuice"]:
+        for action in [
+            "UI_Back",
+            "HeadLookReset",
+            "UI_Down",
+            "UI_Select",
+            "SetSpeed100",
+            "UseBoostJuice",
+        ]:
             _progress(f"  {_describe_binding(runtime.binding_lookup, action)}")
     elif args.routine in {ROUTINE_MARKET_BUY, ROUTINE_MARKET_SELL}:
         for action in ["UI_Select", "UI_Down", "UI_Right", "UI_Back"]:
             _progress(f"  {_describe_binding(runtime.binding_lookup, action)}")
     elif args.routine == ROUTINE_HAUL_LOOP:
-        iter_label = f"{args.iterations} iterations" if args.iterations > 0 else "infinite"
+        iter_label = (
+            f"{args.iterations} iterations" if args.iterations > 0 else "infinite"
+        )
         _progress(f"Haul loop: {iter_label}")
         _progress(
             f"  Station 1 ({args.station_1}) buy {args.station_1_buying} -> "
             f"Station 2 ({args.station_2}) buy {args.station_2_buying}"
         )
-        for action in ["SetSpeedZero", "SetSpeed100", "UseBoostJuice", "FocusLeftPanel", "UI_Back", "UI_Up", "UI_Down", "UI_Select", "UI_Left", "UI_Right", "CycleNextPanel", "CyclePreviousPanel", "HeadLookReset"]:
+        for action in [
+            "SetSpeedZero",
+            "SetSpeed100",
+            "UseBoostJuice",
+            "FocusLeftPanel",
+            "UI_Back",
+            "UI_Up",
+            "UI_Down",
+            "UI_Select",
+            "UI_Left",
+            "UI_Right",
+            "CycleNextPanel",
+            "CyclePreviousPanel",
+            "HeadLookReset",
+        ]:
             _progress(f"  {_describe_binding(runtime.binding_lookup, action)}")
     elif args.routine == ROUTINE_SET_GAL_MAP_DESTINATION:
         _progress(f"Destination: {args.destination!r}")
@@ -833,7 +935,9 @@ def main() -> int:
             "undock_timeout_s": undock_timeout_seconds,
             "skip_supercruise_exit": args.skip_supercruise_exit,
             "auto_refuel": args.auto_refuel,
-            "event_log_path": args.event_log_path if args.log_events and routine_needs_journal else None,
+            "event_log_path": args.event_log_path
+            if args.log_events and routine_needs_journal
+            else None,
             "result": {
                 "action": result.action,
                 "dispatch": result.dispatch.to_dict(),

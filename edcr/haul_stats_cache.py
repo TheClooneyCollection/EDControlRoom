@@ -1,4 +1,5 @@
 """Small local-day cache for the TUI's persisted haul history line."""
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -25,8 +26,14 @@ class TodayHaulCache:
                 summary = summarize(rows, since, until, skipped_lines=skipped)
                 total = summary.all_in
                 self._totals = TodayHaulTotals(
-                    total.count, total.cost, total.revenue, total.profit, total.duration_s,
-                    summary.completed.count, summary.routine_failures.count, summary.operator_aborts.count,
+                    total.count,
+                    total.cost,
+                    total.revenue,
+                    total.profit,
+                    total.duration_s,
+                    summary.completed.count,
+                    summary.routine_failures.count,
+                    summary.operator_aborts.count,
                 )
             except (OSError, ValueError):
                 self._totals = None

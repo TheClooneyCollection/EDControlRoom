@@ -43,7 +43,9 @@ class InputController(ABC):
         """Release a key, optionally with a modifier."""
 
     @abstractmethod
-    def tap_key(self, key: str, modifier: str | None = None, hold_s: float = 0.0) -> None:
+    def tap_key(
+        self, key: str, modifier: str | None = None, hold_s: float = 0.0
+    ) -> None:
         """Press and release a key sequence."""
 
     @abstractmethod
@@ -68,7 +70,9 @@ class InputController(ABC):
         *,
         prefer: str = "pid",
     ) -> InputTargetState:
-        raise RuntimeError("This input backend does not support automatic target detection.")
+        raise RuntimeError(
+            "This input backend does not support automatic target detection."
+        )
 
     def select_wine_helper_mode(self) -> InputTargetState:
         raise RuntimeError("This input backend does not support wine_helper targeting.")

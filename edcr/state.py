@@ -7,7 +7,10 @@ from pathlib import Path
 from time import sleep
 from typing import Callable, Iterator
 
-from edcr.journal_events import is_manual_launch_control_resumed_event, is_no_fire_zone_exited_event
+from edcr.journal_events import (
+    is_manual_launch_control_resumed_event,
+    is_no_fire_zone_exited_event,
+)
 from edcr.ship_range import loadout_laden_jump_range
 
 
@@ -105,7 +108,11 @@ class JournalWatcher:
 
         self._current_path = log_path
         if self._offset is None:
-            self._offset = log_path.stat().st_size if self._initial_offset is None else self._initial_offset
+            self._offset = (
+                log_path.stat().st_size
+                if self._initial_offset is None
+                else self._initial_offset
+            )
             return
 
         self._offset = 0
@@ -133,7 +140,9 @@ def _read_ship_identity(ship: dict[str, object], log: dict[str, object]) -> None
 def read_ship_state(log_path: Path) -> ShipState:
     last_modified = datetime.fromtimestamp(log_path.stat().st_mtime)
     ship = {
-        "time_since_log_update_s": int((datetime.now() - last_modified).total_seconds()),
+        "time_since_log_update_s": int(
+            (datetime.now() - last_modified).total_seconds()
+        ),
         "commander": None,
         "status": None,
         "ship_type": None,
@@ -161,7 +170,9 @@ def read_ship_state(log_path: Path) -> ShipState:
             event = log.get("event")
             status_before_event = ship["status"]
             cleared_station_cue = ship["status"] == "in_undocking" and (
-                is_manual_launch_control_resumed_event(log, station_name=ship["station"])
+                is_manual_launch_control_resumed_event(
+                    log, station_name=ship["station"]
+                )
                 or is_no_fire_zone_exited_event(log)
             )
 
@@ -183,14 +194,22 @@ def read_ship_state(log_path: Path) -> ShipState:
             ):
                 ship["status"] = "in_space"
             elif event == "Undocked":
-                if ship["status"] in {"in_station", "starting_undocking", "in_undocking"}:
+                if ship["status"] in {
+                    "in_station",
+                    "starting_undocking",
+                    "in_undocking",
+                }:
                     ship["status"] = "in_undocking"
                 else:
                     ship["status"] = "in_space"
             elif event == "DockingRequested":
                 ship["status"] = "starting_docking"
             elif event == "Music" and log.get("MusicTrack") == "DockingComputer":
-                if ship["status"] in {"in_station", "starting_undocking", "in_undocking"}:
+                if ship["status"] in {
+                    "in_station",
+                    "starting_undocking",
+                    "in_undocking",
+                }:
                     ship["status"] = "in_undocking"
                 elif ship["status"] == "starting_docking":
                     ship["status"] = "in_docking"
@@ -210,10 +229,14 @@ def read_ship_state(log_path: Path) -> ShipState:
                 ship["ship_type"] = log.get("Ship")
                 _read_ship_identity(ship, log)
                 cargo_capacity = log.get("CargoCapacity")
-                if isinstance(cargo_capacity, (int, float)) and not isinstance(cargo_capacity, bool):
+                if isinstance(cargo_capacity, (int, float)) and not isinstance(
+                    cargo_capacity, bool
+                ):
                     ship["cargo_capacity"] = int(cargo_capacity)
                 max_jump_range = log.get("MaxJumpRange")
-                if isinstance(max_jump_range, (int, float)) and not isinstance(max_jump_range, bool):
+                if isinstance(max_jump_range, (int, float)) and not isinstance(
+                    max_jump_range, bool
+                ):
                     ship["max_jump_range_ly"] = float(max_jump_range)
                 ship["laden_jump_range_ly"] = loadout_laden_jump_range(log)
                 fsd_item = next(
@@ -247,7 +270,9 @@ def read_ship_state(log_path: Path) -> ShipState:
             if event == "FuelScoop" and "Total" in log:
                 ship["fuel_level"] = log["Total"]
             if ship["fuel_level"] and ship["fuel_capacity"]:
-                ship["fuel_percent"] = round((ship["fuel_level"] / ship["fuel_capacity"]) * 100)
+                ship["fuel_percent"] = round(
+                    (ship["fuel_level"] / ship["fuel_capacity"]) * 100
+                )
             else:
                 ship["fuel_percent"] = 10
 
@@ -263,12 +288,15 @@ def read_ship_state(log_path: Path) -> ShipState:
                 event in {"Location", "CarrierJump"} and log.get("Docked") is True
             ):
                 ship["station"] = log.get("StationName", ship["station"])
-            elif event == "SupercruiseExit" or (
-                event == "Music"
-                and log.get("MusicTrack") == "NoTrack"
-                and status_before_event == "in_undocking"
-            ) or cleared_station_cue or (
-                event in {"Location", "CarrierJump"} and log.get("Docked") is False
+            elif (
+                event == "SupercruiseExit"
+                or (
+                    event == "Music"
+                    and log.get("MusicTrack") == "NoTrack"
+                    and status_before_event == "in_undocking"
+                )
+                or cleared_station_cue
+                or (event in {"Location", "CarrierJump"} and log.get("Docked") is False)
             ):
                 ship["station"] = None
 

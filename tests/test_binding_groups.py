@@ -34,8 +34,12 @@ class GroupBindingsTests(unittest.TestCase):
     def _supported(self, **bindings: NormalizedBinding) -> dict[str, NormalizedBinding]:
         return dict(bindings)
 
-    def _issue(self, action: str, status: str = "missing", reason: str = "") -> BindingLookupResult:
-        return BindingLookupResult(action=action, status=status, reason=reason or status)
+    def _issue(
+        self, action: str, status: str = "missing", reason: str = ""
+    ) -> BindingLookupResult:
+        return BindingLookupResult(
+            action=action, status=status, reason=reason or status
+        )
 
     def test_supported_actimanual_landings_in_its_declared_group(self) -> None:
         supported = self._supported(
@@ -71,7 +75,9 @@ class GroupBindingsTests(unittest.TestCase):
             RollLeftButton=NormalizedBinding(key="a"),
         )
         issues = {
-            "PitchUpButton": self._issue("PitchUpButton", reason="action is not present in bindings file"),
+            "PitchUpButton": self._issue(
+                "PitchUpButton", reason="action is not present in bindings file"
+            ),
         }
         # Fill the rest of REQUIRED_BINDINGS in as supported to keep the test
         # focused on the one missing action's placement.
@@ -103,9 +109,7 @@ class GroupBindingsTests(unittest.TestCase):
         )
 
     def test_unmapped_group_only_appears_when_something_is_missing(self) -> None:
-        supported = {
-            action: NormalizedBinding(key="a") for action in REQUIRED_BINDINGS
-        }
+        supported = {action: NormalizedBinding(key="a") for action in REQUIRED_BINDINGS}
         groups = group_bindings(supported, {})
         titles = [g.title for g in groups]
         self.assertNotIn(UNMAPPED_TITLE, titles)

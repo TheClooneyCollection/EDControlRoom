@@ -29,7 +29,10 @@ class ControlRoomStateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "state.json"
             original = ControlRoomState(
-                default_haul={"station_1_buying": "Aluminium", "station_2": "Hutton Orbital"},
+                default_haul={
+                    "station_1_buying": "Aluminium",
+                    "station_2": "Hutton Orbital",
+                },
                 instant_mode=True,
                 session_profit=12_345_678,
                 session_elapsed_seconds=321.0,
@@ -63,7 +66,10 @@ class ControlRoomStateTests(unittest.TestCase):
                     CommandHistoryEntry(
                         raw="haul Aluminium",
                         command="haul",
-                        params={"station_1_buying": "Aluminium", "dock_timeout": "600.0"},
+                        params={
+                            "station_1_buying": "Aluminium",
+                            "dock_timeout": "600.0",
+                        },
                         timestamp="2026-06-07T12:00:00Z",
                     )
                 ],
@@ -97,19 +103,25 @@ class ControlRoomStateTests(unittest.TestCase):
 
     def test_manual_landing_flag_still_reads_the_old_on_land_name(self) -> None:
         self.assertTrue(manual_landing_from_payload({"from_on_land": True}, "from"))
-        self.assertTrue(manual_landing_from_payload({"to_manual_landing": "true", "to_on_land": False}, "to"))
+        self.assertTrue(
+            manual_landing_from_payload(
+                {"to_manual_landing": "true", "to_on_land": False}, "to"
+            )
+        )
         self.assertFalse(manual_landing_from_payload({}, "to"))
 
     def test_loads_legacy_haul_defaults_key_for_backward_compatibility(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "state.json"
-            path.write_text('{"haul_defaults":{"station_1_buying":"Gold"},"history":[]}', encoding="utf-8")
+            path.write_text(
+                '{"haul_defaults":{"station_1_buying":"Gold"},"history":[]}',
+                encoding="utf-8",
+            )
 
             loaded = load_control_room_state(path)
 
         self.assertEqual(loaded.default_haul["station_1_buying"], "Gold")
         self.assertFalse(loaded.instant_mode)
-
 
     def test_drops_legacy_one_way_haul_history_entries(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

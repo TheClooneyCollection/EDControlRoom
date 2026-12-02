@@ -12,9 +12,17 @@ if str(REPO_ROOT) not in sys.path:
 
 from edcr.binding_conflicts import read_galaxy_map_binding_conflicts
 from edcr.binding_lookup import load_binding_lookup
-from edcr.bindings import AUTOPILOT_OPTIONAL_BINDINGS, AUTOPILOT_REQUIRED_BINDINGS, REQUIRED_BINDINGS
+from edcr.bindings import (
+    AUTOPILOT_OPTIONAL_BINDINGS,
+    AUTOPILOT_REQUIRED_BINDINGS,
+    REQUIRED_BINDINGS,
+)
 from edcr.config import AppConfig, ConfigError, DEFAULT_CONFIG_PATH
-from edcr.runtime import RuntimeContext, build_runtime_context, load_config_with_fallback
+from edcr.runtime import (
+    RuntimeContext,
+    build_runtime_context,
+    load_config_with_fallback,
+)
 
 
 def main(
@@ -22,7 +30,9 @@ def main(
     *,
     runtime_builder: Callable[[AppConfig], RuntimeContext] = build_runtime_context,
 ) -> int:
-    parser = argparse.ArgumentParser(description="Check whether required Elite bindings are available")
+    parser = argparse.ArgumentParser(
+        description="Check whether required Elite bindings are available"
+    )
     parser.add_argument(
         "--config",
         default=str(DEFAULT_CONFIG_PATH),
@@ -74,8 +84,7 @@ def main(
         for action, binding in sorted(lookup.supported_actions().items())
     }
     issues_all = {
-        action: result.to_dict()
-        for action, result in sorted(lookup.issues().items())
+        action: result.to_dict() for action, result in sorted(lookup.issues().items())
     }
     required_supported = {
         action: binding
@@ -133,7 +142,9 @@ def _print_summary(payload: dict[str, object], *, verbose: bool) -> None:
     optional_issues = payload["optional_issues"]
 
     status = "OK" if ok else "MISSING"
-    sys.stdout.write(f"Bindings check: {status} ({resolved_count}/{required_count} required)\n")
+    sys.stdout.write(
+        f"Bindings check: {status} ({resolved_count}/{required_count} required)\n"
+    )
     sys.stdout.write(f"Bindings file: {bindings_file}\n")
 
     if issues:

@@ -111,7 +111,9 @@ def validate_iteration_logs(*, logs_dir: Path) -> list[IterationLogValidationErr
     return errors
 
 
-def next_iteration_number(*, logs_dir: Path, baseline: int = LEGACY_SESSION_BASELINE) -> int:
+def next_iteration_number(
+    *, logs_dir: Path, baseline: int = LEGACY_SESSION_BASELINE
+) -> int:
     return baseline + len(iter_iteration_log_paths(logs_dir)) + 1
 
 

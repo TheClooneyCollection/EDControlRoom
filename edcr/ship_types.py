@@ -1,4 +1,5 @@
 """In-game names for the journal's ship types (`Loadout.Ship`, lower case)."""
+
 from __future__ import annotations
 
 SHIP_TYPE_NAMES = {

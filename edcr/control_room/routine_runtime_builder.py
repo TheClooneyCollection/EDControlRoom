@@ -3,6 +3,7 @@
 Kept out of the haul module so travel/spansh route can construct one without
 pulling in market-only helpers.
 """
+
 from __future__ import annotations
 
 from typing import Callable

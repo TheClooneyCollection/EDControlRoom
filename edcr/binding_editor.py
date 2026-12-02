@@ -160,7 +160,9 @@ def apply_slot_change(tree: ET.ElementTree, change: SlotChange) -> dict[str, obj
     return {"before": before, "after": describe_binding(tree, change.action)}
 
 
-def write_bindings(tree: ET.ElementTree, path: Path, *, backup: bool = True) -> Path | None:
+def write_bindings(
+    tree: ET.ElementTree, path: Path, *, backup: bool = True
+) -> Path | None:
     backup_path: Path | None = None
     if backup and path.exists():
         backup_path = path.with_suffix(path.suffix + ".bak")

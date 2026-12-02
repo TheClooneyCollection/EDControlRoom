@@ -11,13 +11,24 @@ class WindowsGamePaths(GamePaths):
         userprofile = environ.get("USERPROFILE")
         if not userprofile:
             return None
-        return Path(userprofile) / "Saved Games" / "Frontier Developments" / "Elite Dangerous"
+        return (
+            Path(userprofile)
+            / "Saved Games"
+            / "Frontier Developments"
+            / "Elite Dangerous"
+        )
 
     def default_bindings_file(self) -> Path | None:
         localappdata = environ.get("LOCALAPPDATA")
         if not localappdata:
             return None
-        bindings_dir = Path(localappdata) / "Frontier Developments" / "Elite Dangerous" / "Options" / "Bindings"
+        bindings_dir = (
+            Path(localappdata)
+            / "Frontier Developments"
+            / "Elite Dangerous"
+            / "Options"
+            / "Bindings"
+        )
         if not bindings_dir.exists():
             return None
         binds = list(bindings_dir.glob("*.binds"))

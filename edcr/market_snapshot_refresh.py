@@ -1,4 +1,5 @@
 """Background startup gap filling and periodic hosted market snapshots."""
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -18,7 +19,13 @@ class _Stopped(Exception):
 class SnapshotRefresh:
     """Own the worker and synchronize shutdown with database access."""
 
-    def __init__(self, store: EddnStore, stop: threading.Event, status: dict[str, Any], listener_on: Callable[[], bool]):
+    def __init__(
+        self,
+        store: EddnStore,
+        stop: threading.Event,
+        status: dict[str, Any],
+        listener_on: Callable[[], bool],
+    ):
         self._listener_on = listener_on
         self._store = store
         self._stop = stop
@@ -56,22 +63,46 @@ class SnapshotRefresh:
 
 
 def start_snapshot_refresh(
-    store: EddnStore, *, manifest_url: str, refresh_s: float, listener_on: Callable[[], bool],
-    max_age_s: float, urlopen: UrlOpen, now: Callable[[], float], log: Callable[[str], None],
+    store: EddnStore,
+    *,
+    manifest_url: str,
+    refresh_s: float,
+    listener_on: Callable[[], bool],
+    max_age_s: float,
+    urlopen: UrlOpen,
+    now: Callable[[], float],
+    log: Callable[[str], None],
     stop: threading.Event,
 ) -> SnapshotRefresh:
     mode = "off" if not manifest_url else "startup_only" if listener_on() else "timer"
-    refresh = SnapshotRefresh(store, stop, {
-        "url": manifest_url, "mode": mode, "last_check_at": None, "last_fetch_at": None,
-        "file": None, "snapshot_created_at": None, "newest_market_at": None,
-        "markets_imported": 0, "prices_imported": 0, "next_check_at": None, "error": None,
-    }, listener_on)
+    refresh = SnapshotRefresh(
+        store,
+        stop,
+        {
+            "url": manifest_url,
+            "mode": mode,
+            "last_check_at": None,
+            "last_fetch_at": None,
+            "file": None,
+            "snapshot_created_at": None,
+            "newest_market_at": None,
+            "markets_imported": 0,
+            "prices_imported": 0,
+            "next_check_at": None,
+            "error": None,
+        },
+        listener_on,
+    )
 
     def check() -> None:
         refresh._update(last_check_at=now())
         try:
             result = fetch_and_import(
-                manifest_url, refresh, urlopen=urlopen, now=now, max_age_s=max_age_s,
+                manifest_url,
+                refresh,
+                urlopen=urlopen,
+                now=now,
+                max_age_s=max_age_s,
                 known_file=refresh.status()["file"],
             )
             if stop.is_set():
@@ -81,14 +112,22 @@ def start_snapshot_refresh(
                 return
             fetched_at = now()
             refresh._update(
-                last_fetch_at=fetched_at, file=result.file, snapshot_created_at=result.created_at,
-                newest_market_at=result.newest_market_at, markets_imported=result.counts.markets,
+                last_fetch_at=fetched_at,
+                file=result.file,
+                snapshot_created_at=result.created_at,
+                newest_market_at=result.newest_market_at,
+                markets_imported=result.counts.markets,
                 prices_imported=result.counts.prices,
             )
-            age = ("unknown" if result.newest_market_at is None else
-                   f"{max(0, fetched_at - datetime.fromisoformat(result.newest_market_at.replace('Z', '+00:00')).timestamp()) / 3600:.1f} h")
-            log(f"Market snapshot: {result.file}, {result.bytes / 1_000_000:.1f} MB, data {age} old, "
-                f"{result.counts.markets} markets and {result.counts.prices} prices imported in {result.seconds:.1f} s")
+            age = (
+                "unknown"
+                if result.newest_market_at is None
+                else f"{max(0, fetched_at - datetime.fromisoformat(result.newest_market_at.replace('Z', '+00:00')).timestamp()) / 3600:.1f} h"
+            )
+            log(
+                f"Market snapshot: {result.file}, {result.bytes / 1_000_000:.1f} MB, data {age} old, "
+                f"{result.counts.markets} markets and {result.counts.prices} prices imported in {result.seconds:.1f} s"
+            )
         except _Stopped:
             return
         except Exception as exc:
@@ -103,7 +142,11 @@ def start_snapshot_refresh(
                 if stop.is_set():
                     return
                 counts = store.counts()
-            if not counts.markets or counts.newest_market_at is None or now() - counts.newest_market_at > 3600:
+            if (
+                not counts.markets
+                or counts.newest_market_at is None
+                or now() - counts.newest_market_at > 3600
+            ):
                 check()
             if listener_on():
                 return
@@ -121,6 +164,8 @@ def start_snapshot_refresh(
             refresh._update(next_check_at=None)
 
     if manifest_url:
-        refresh._thread = threading.Thread(target=run, name="market-snapshot", daemon=True)
+        refresh._thread = threading.Thread(
+            target=run, name="market-snapshot", daemon=True
+        )
         refresh._thread.start()
     return refresh

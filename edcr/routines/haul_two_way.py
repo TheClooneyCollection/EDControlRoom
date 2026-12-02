@@ -43,8 +43,7 @@ def _inventory_has_commodity(inventory: list[dict], commodity: str) -> bool:
     if not commodity:
         return False
     return any(
-        item.get("Count", 0) > 0
-        and cargo_item_matches_commodity(item, commodity)
+        item.get("Count", 0) > 0 and cargo_item_matches_commodity(item, commodity)
         for item in inventory
     )
 
@@ -70,7 +69,9 @@ def _inventory_item_display_name(item: dict) -> str:
     return str(item.get("Name_Localised") or item.get("Name") or "unknown commodity")
 
 
-def _wrong_buy_commodity_from_inventory(inventory: list[dict], expected_commodity: str) -> str:
+def _wrong_buy_commodity_from_inventory(
+    inventory: list[dict], expected_commodity: str
+) -> str:
     for item in inventory:
         count = item.get("Count", 0)
         if isinstance(count, bool) or not isinstance(count, (int, float)) or count <= 0:
@@ -81,7 +82,9 @@ def _wrong_buy_commodity_from_inventory(inventory: list[dict], expected_commodit
     return ""
 
 
-def _unexpected_cargo_before_buy(inventory: list[dict], expected_commodity: str) -> list[str]:
+def _unexpected_cargo_before_buy(
+    inventory: list[dict], expected_commodity: str
+) -> list[str]:
     unexpected: list[str] = []
     for item in inventory:
         count = item.get("Count", 0)
@@ -174,7 +177,11 @@ class StationLeg:
 
     @property
     def label(self) -> str:
-        return f"station {self.index} ({self.station})" if self.station else f"station {self.index}"
+        return (
+            f"station {self.index} ({self.station})"
+            if self.station
+            else f"station {self.index}"
+        )
 
 
 @dataclass(frozen=True)
@@ -195,7 +202,10 @@ def _near_station_in_normal_space(journal_dir: Path, station: StationLeg) -> boo
     for event in reversed(read_latest_journal_events(journal_dir)):
         name = event.get("event")
         if name in {"Undocked", "DockingRequested", "DockingGranted"}:
-            return str(event.get("StationName", "")).casefold() == station.station.casefold()
+            return (
+                str(event.get("StationName", "")).casefold()
+                == station.station.casefold()
+            )
         if name == "SupercruiseExit":
             return (
                 str(event.get("BodyType", "")).casefold() == "station"
@@ -206,7 +216,9 @@ def _near_station_in_normal_space(journal_dir: Path, station: StationLeg) -> boo
     return False
 
 
-def _return_to_buy_station(journal_dir: Path, station: StationLeg, phase: Phase) -> Phase | RoutineResult:
+def _return_to_buy_station(
+    journal_dir: Path, station: StationLeg, phase: Phase
+) -> Phase | RoutineResult:
     if _near_station_in_normal_space(journal_dir, station):
         return phase
     return _error_routine_result(
@@ -237,9 +249,18 @@ def _detect_start_phase(
             status = str(state.status or "")
             if status == "in_station":
                 ship_status = "docked"
-            elif status in {"in_space", "in_undocking", "starting_docking", "in_docking"}:
+            elif status in {
+                "in_space",
+                "in_undocking",
+                "starting_docking",
+                "in_docking",
+            }:
                 ship_status = "normal_space"
-            elif status in {"in_supercruise", "starting_hyperspace", "starting_supercruise"}:
+            elif status in {
+                "in_supercruise",
+                "starting_hyperspace",
+                "starting_supercruise",
+            }:
                 ship_status = "supercruise"
 
     inventory = _read_cargo_json(journal_dir)
@@ -304,24 +325,36 @@ def _detect_start_phase(
             f"Docked at unknown station {current_station!r}, expected {station_1.station!r} or {station_2.station!r}"
         )
 
-    if current_system_lower and station_1_system_lower and current_system_lower == station_1_system_lower:
+    if (
+        current_system_lower
+        and station_1_system_lower
+        and current_system_lower == station_1_system_lower
+    ):
         if has_station_2_cargo:
             return Phase.TRANSIT_TO_STATION_1
         if ship_status == "normal_space":
             if has_full_station_1_cargo or not station_1.buy_commodity:
                 return Phase.DEPART_STATION_1_SYSTEM
-            return _return_to_buy_station(journal_dir, station_1, Phase.TRANSIT_TO_STATION_1)
+            return _return_to_buy_station(
+                journal_dir, station_1, Phase.TRANSIT_TO_STATION_1
+            )
         if not has_station_1_cargo and station_1.buy_commodity:
             return Phase.TRANSIT_TO_STATION_1
         return Phase.TRANSIT_TO_STATION_2
 
-    if current_system_lower and station_2_system_lower and current_system_lower == station_2_system_lower:
+    if (
+        current_system_lower
+        and station_2_system_lower
+        and current_system_lower == station_2_system_lower
+    ):
         if has_station_1_cargo:
             return Phase.TRANSIT_TO_STATION_2
         if ship_status == "normal_space":
             if has_full_station_2_cargo or not station_2.buy_commodity:
                 return Phase.DEPART_STATION_2_SYSTEM
-            return _return_to_buy_station(journal_dir, station_2, Phase.TRANSIT_TO_STATION_2)
+            return _return_to_buy_station(
+                journal_dir, station_2, Phase.TRANSIT_TO_STATION_2
+            )
         if not has_station_2_cargo and station_2.buy_commodity:
             return Phase.TRANSIT_TO_STATION_2
         return Phase.TRANSIT_TO_STATION_1
@@ -341,7 +374,9 @@ def _run_market_sell(
 ) -> tuple[RoutineResult, Phase]:
     runtime = ctx.runtime
     if not leg.sell_commodity:
-        runtime.progress_fn(f"No sell commodity configured for {leg.label} - skipping sell.")
+        runtime.progress_fn(
+            f"No sell commodity configured for {leg.label} - skipping sell."
+        )
         return (
             RoutineResult(
                 action="market_sell",
@@ -409,7 +444,9 @@ def _run_market_buy(
 ) -> tuple[RoutineResult, Phase]:
     runtime = ctx.runtime
     if not leg.buy_commodity:
-        runtime.progress_fn(f"No buy commodity configured for {leg.label} - skipping buy.")
+        runtime.progress_fn(
+            f"No buy commodity configured for {leg.label} - skipping buy."
+        )
         return (
             RoutineResult(
                 action="market_buy",
@@ -422,7 +459,9 @@ def _run_market_buy(
             next_phase,
         )
     starting_inventory = _read_cargo_json(runtime.journal_dir)
-    unexpected_cargo = _unexpected_cargo_before_buy(starting_inventory, leg.buy_commodity)
+    unexpected_cargo = _unexpected_cargo_before_buy(
+        starting_inventory, leg.buy_commodity
+    )
     if unexpected_cargo:
         sell_result = _sell_all_cargo_before_buy(
             ctx,
@@ -454,13 +493,17 @@ def _run_market_buy(
             "Cargo data may be stale; relog or reopen the cargo/market screen, then resume haul."
         )
         runtime.progress_fn(f"Error: {reason}")
-        runtime.announce_fn(AnnouncementId.HAUL_CARGO_STATE_STALE, cargo_count=stale_cargo_count)
+        runtime.announce_fn(
+            AnnouncementId.HAUL_CARGO_STATE_STALE, cargo_count=stale_cargo_count
+        )
         return _error_routine_result(reason), next_phase
     top_ups = 0
     max_top_ups = runtime.market.buy_top_up_max_attempts
     while True:
         runtime.progress_fn(f"Buying {leg.buy_commodity} at {leg.label} (MAX)...")
-        runtime.announce_fn(AnnouncementId.BUYING_CARGO, commodity_name=leg.buy_commodity)
+        runtime.announce_fn(
+            AnnouncementId.BUYING_CARGO, commodity_name=leg.buy_commodity
+        )
         result = market_buy(
             runtime.controls,
             runtime.watcher,
@@ -479,23 +522,34 @@ def _run_market_buy(
             announce_fn=runtime.announce_fn,
             critical_level_multiplier=runtime.market.critical_level_multiplier,
         )
-        wrong_commodity = _wrong_buy_commodity_after_buy(runtime.journal_dir, leg.buy_commodity, result)
+        wrong_commodity = _wrong_buy_commodity_after_buy(
+            runtime.journal_dir, leg.buy_commodity, result
+        )
         if not wrong_commodity:
             if result.dispatch.status != "ok":
                 return result, next_phase
             shortfall = buy_shortfall(result)
             if shortfall:
                 if top_ups >= max_top_ups:
-                    runtime.progress_fn(f"Warning: buy at {leg.label} still short by {shortfall}t after {max_top_ups} top-ups; continuing with current load.")
-                    runtime.announce_fn(AnnouncementId.HAUL_BUY_STILL_SHORT, station_name=leg.station)
+                    runtime.progress_fn(
+                        f"Warning: buy at {leg.label} still short by {shortfall}t after {max_top_ups} top-ups; continuing with current load."
+                    )
+                    runtime.announce_fn(
+                        AnnouncementId.HAUL_BUY_STILL_SHORT, station_name=leg.station
+                    )
                 else:
-                    unaffordable = unaffordable_top_up(runtime.market_path, leg.buy_commodity)
+                    unaffordable = unaffordable_top_up(
+                        runtime.market_path, leg.buy_commodity
+                    )
                     if unaffordable is not None:
                         balance, price = unaffordable
-                        runtime.progress_fn(f"Warning: cannot afford top-up at {leg.label} (balance {balance}, price {price}); continuing with current load.")
+                        runtime.progress_fn(
+                            f"Warning: cannot afford top-up at {leg.label} (balance {balance}, price {price}); continuing with current load."
+                        )
                         runtime.announce_fn(
                             AnnouncementId.HAUL_TOP_UP_UNAFFORDABLE,
-                            commodity_name=leg.buy_commodity, station_name=leg.station,
+                            commodity_name=leg.buy_commodity,
+                            station_name=leg.station,
                         )
                         return result, next_phase
                     top_ups += 1
@@ -589,13 +643,17 @@ def _wrong_buy_commodity_after_buy(
     if (result.details or {}).get("phase") != "wrong_item":
         return ""
     wrong_commodity = str((result.details or {}).get("wrong_commodity", "")).strip()
-    if wrong_commodity and commodity_name_key(wrong_commodity) != commodity_name_key(expected_commodity):
+    if wrong_commodity and commodity_name_key(wrong_commodity) != commodity_name_key(
+        expected_commodity
+    ):
         return wrong_commodity
     return ""
 
 
 def _sell_wrong_buy_cargo(ctx: _HaulCtx, wrong_commodity: str) -> RoutineResult:
-    ctx.runtime.announce_fn(AnnouncementId.SELLING_CARGO, commodity_name=wrong_commodity)
+    ctx.runtime.announce_fn(
+        AnnouncementId.SELLING_CARGO, commodity_name=wrong_commodity
+    )
     return _sell_cargo_target(ctx, wrong_commodity)
 
 
@@ -627,7 +685,11 @@ def _should_stop_before_station_1_buy(
     phase: Phase,
     stop_requested_fn: Callable[[], bool] | None,
 ) -> bool:
-    return phase == Phase.AT_STATION_1_BUY and stop_requested_fn is not None and stop_requested_fn()
+    return (
+        phase == Phase.AT_STATION_1_BUY
+        and stop_requested_fn is not None
+        and stop_requested_fn()
+    )
 
 
 def _stopped_routine_result(reason: str) -> RoutineResult:
@@ -735,7 +797,9 @@ def _run_depart_station_1_system(ctx: _HaulCtx) -> tuple[RoutineResult | None, P
 
 
 def _run_transit_to_station_2(ctx: _HaulCtx) -> tuple[RoutineResult, Phase]:
-    return _run_transit(ctx, destination_leg=ctx.station_2, next_phase=Phase.AT_STATION_2_SELL)
+    return _run_transit(
+        ctx, destination_leg=ctx.station_2, next_phase=Phase.AT_STATION_2_SELL
+    )
 
 
 def _run_station_2_sell(ctx: _HaulCtx) -> tuple[RoutineResult, Phase]:
@@ -765,10 +829,14 @@ def _run_depart_station_2_system(ctx: _HaulCtx) -> tuple[RoutineResult | None, P
 
 
 def _run_transit_to_station_1(ctx: _HaulCtx) -> tuple[RoutineResult, Phase]:
-    return _run_transit(ctx, destination_leg=ctx.station_1, next_phase=Phase.AT_STATION_1_SELL)
+    return _run_transit(
+        ctx, destination_leg=ctx.station_1, next_phase=Phase.AT_STATION_1_SELL
+    )
 
 
-_PHASE_RUNNERS: dict[Phase, Callable[[_HaulCtx], tuple[RoutineResult | None, Phase]]] = {
+_PHASE_RUNNERS: dict[
+    Phase, Callable[[_HaulCtx], tuple[RoutineResult | None, Phase]]
+] = {
     Phase.AT_STATION_1_SELL: _run_station_1_sell,
     Phase.AT_STATION_1_BUY: _run_station_1_buy,
     Phase.UNDOCK_STATION_1: _run_undock_station_1,
@@ -798,7 +866,9 @@ def haul_loop_two_way(
     if not route.station_1.station or not route.station_2.station:
         raise RuntimeError("station_1 and station_2 are required")
     if not route.station_1.buy_commodity and not route.station_2.buy_commodity:
-        raise RuntimeError("at least one of station_1_buying or station_2_buying is required")
+        raise RuntimeError(
+            "at least one of station_1_buying or station_2_buying is required"
+        )
     if route.station_1.station == route.station_2.station:
         raise RuntimeError("station_1 and station_2 must differ")
     if (
@@ -831,7 +901,10 @@ def haul_loop_two_way(
             phase_updated_fn(resolved_start_phase)
         last_result, resolved_start_phase = _PHASE_RUNNERS[resolved_start_phase](ctx)
         if last_result is not None:
-            if _is_manual_landing_result(last_result) or last_result.dispatch.status != "ok":
+            if (
+                _is_manual_landing_result(last_result)
+                or last_result.dispatch.status != "ok"
+            ):
                 return last_result
 
     iteration = 0
@@ -852,12 +925,18 @@ def haul_loop_two_way(
                 and pause_requested_fn()
             ):
                 station_index = 1 if phase == Phase.AT_STATION_1_BUY else 2
-                runtime.progress_fn(f"Pause requested at station {station_index}; waiting for resume.")
+                runtime.progress_fn(
+                    f"Pause requested at station {station_index}; waiting for resume."
+                )
                 if pause_fn is not None:
                     pause_fn(phase)
             if _should_stop_before_station_1_buy(phase, stop_requested_fn):
-                runtime.progress_fn("Stop requested at station 1; halting before station 1 buy.")
-                return last_result or _stopped_routine_result("stopped before station 1 buy")
+                runtime.progress_fn(
+                    "Stop requested at station 1; halting before station 1 buy."
+                )
+                return last_result or _stopped_routine_result(
+                    "stopped before station 1 buy"
+                )
             result, next_phase = _PHASE_RUNNERS[phase](ctx)
             if result is not None:
                 last_result = result
@@ -870,8 +949,12 @@ def haul_loop_two_way(
                 and stop_requested_fn is not None
                 and stop_requested_fn()
             ):
-                runtime.progress_fn("Stop requested at cycle boundary; halting before station 1 buy.")
-                return last_result or _stopped_routine_result("stopped at station 1 cycle boundary")
+                runtime.progress_fn(
+                    "Stop requested at cycle boundary; halting before station 1 buy."
+                )
+                return last_result or _stopped_routine_result(
+                    "stopped at station 1 cycle boundary"
+                )
             if phase == Phase.TRANSIT_TO_STATION_1:
                 break
             phase = next_phase

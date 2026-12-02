@@ -1,4 +1,5 @@
 """Query persisted haul runs without starting control room."""
+
 from __future__ import annotations
 
 import argparse
@@ -24,10 +25,16 @@ from edcr.platform.local_time import SystemLocalTimezone
 
 def main(argv: list[str] | None, *, now: datetime) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("window", nargs="*", help="today, 48h, week, month, all, or since YYYY-MM-DD")
+    parser.add_argument(
+        "window", nargs="*", help="today, 48h, week, month, all, or since YYYY-MM-DD"
+    )
     parser.add_argument("--json", action="store_true", help="Print a JSON summary")
-    parser.add_argument("--file", type=Path, help="Override control_room.haul_runs_file")
-    parser.add_argument("--journal-dir", type=Path, help="Override the configured journal directory")
+    parser.add_argument(
+        "--file", type=Path, help="Override control_room.haul_runs_file"
+    )
+    parser.add_argument(
+        "--journal-dir", type=Path, help="Override the configured journal directory"
+    )
     args = parser.parse_args(argv)
     try:
         since, until, label = parse_window(" ".join(args.window), now)
@@ -38,7 +45,9 @@ def main(argv: list[str] | None, *, now: datetime) -> int:
             except (ValueError, OSError):
                 if args.file is None:
                     raise
-        path = args.file if args.file is not None else config.control_room.haul_runs_file
+        path = (
+            args.file if args.file is not None else config.control_room.haul_runs_file
+        )
         rows, skipped = load_runs(path)
         summary = summarize(rows, since, until, skipped_lines=skipped)
     except (ValueError, OSError) as exc:
@@ -47,7 +56,9 @@ def main(argv: list[str] | None, *, now: datetime) -> int:
     journal_dir = args.journal_dir
     if journal_dir is None and config is not None:
         try:
-            journal_dir = resolve_journal_path(config, game_paths=build_game_paths(config.runtime.platform)).effective_path
+            journal_dir = resolve_journal_path(
+                config, game_paths=build_game_paths(config.runtime.platform)
+            ).effective_path
         except OSError:
             journal_dir = config.paths.journal_dir
     ledger = journal_trade_ledger(journal_dir, since, until)
@@ -59,7 +70,9 @@ def main(argv: list[str] | None, *, now: datetime) -> int:
         console = Console()
         if not rows:
             console.print("no haul runs recorded yet")
-        for line in haul_history_summary_lines(summary, label) + journal_ledger_lines(ledger):
+        for line in haul_history_summary_lines(summary, label) + journal_ledger_lines(
+            ledger
+        ):
             console.print(line)
     return 0
 

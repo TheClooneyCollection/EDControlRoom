@@ -209,7 +209,9 @@ class ControlRoomFacade:
     def cmd_sell(self, rest: str, *, skip_delay: bool = False) -> None:
         routines_trade.cmd_sell(self._app, rest, skip_delay=skip_delay)
 
-    def sell_item(self, target: str, amount: int | str, *, skip_delay: bool = False) -> None:
+    def sell_item(
+        self, target: str, amount: int | str, *, skip_delay: bool = False
+    ) -> None:
         routines_trade.sell_item(self._app, target, amount, skip_delay=skip_delay)
 
     def sell_all(self, *, skip_delay: bool = False) -> None:

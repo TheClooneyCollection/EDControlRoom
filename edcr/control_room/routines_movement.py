@@ -1,9 +1,11 @@
 """Movement routine launchers (jump, escape mass lock, boost)."""
+
 from __future__ import annotations
 
 from edcr.status import read_status
 from edcr.control_room.interfaces import RoutineHost
 from edcr.routines import RoutineResult, escape_mass_lock, jump
+
 
 def cmd_jump(app: RoutineHost, *, skip_delay: bool = False) -> None:
     if not app._check_routine_ready():

@@ -21,8 +21,12 @@ class SpeakScriptTests(unittest.TestCase):
         backend = _FakeBackend()
 
         with (
-            patch("tools.speak.default_runtime_platform", return_value="linux") as detect_platform,
-            patch("tools.speak.build_speech_backend", return_value=backend) as build_backend,
+            patch(
+                "tools.speak.default_runtime_platform", return_value="linux"
+            ) as detect_platform,
+            patch(
+                "tools.speak.build_speech_backend", return_value=backend
+            ) as build_backend,
         ):
             result = speak.main(["hello", "there"])
 
@@ -55,7 +59,9 @@ class SpeakScriptTests(unittest.TestCase):
         self.assertEqual(result, 0)
         self.assertEqual(backend.spoken, ["Pier 2 0 6 4"])
 
-    def test_main_returns_error_when_platform_detection_requires_explicit_config(self) -> None:
+    def test_main_returns_error_when_platform_detection_requires_explicit_config(
+        self,
+    ) -> None:
         with patch(
             "tools.speak.default_runtime_platform",
             side_effect=ConfigError("runtime platform must be set explicitly"),
@@ -75,4 +81,6 @@ class SpeakScriptTests(unittest.TestCase):
                 result = speak.main(["hello"])
 
         self.assertEqual(result, 2)
-        stderr.write.assert_called_with("No TTS backend available for detected platform: linux\n")
+        stderr.write.assert_called_with(
+            "No TTS backend available for detected platform: linux\n"
+        )

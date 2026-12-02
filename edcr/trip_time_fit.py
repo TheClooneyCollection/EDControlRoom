@@ -3,6 +3,7 @@
 A leg runs from `Undocked` to the next `Docked` on one node; a docked stop from `Docked` to the
 next `Undocked`. Each belongs to the `ShipID` of the latest `Loadout` or `LoadGame` before it.
 """
+
 from __future__ import annotations
 
 from collections import Counter
@@ -16,9 +17,25 @@ from edcr.eddn.routes import SURFACE_TYPES, TimeModel
 from edcr.ship_types import ship_type_name
 
 # Fitted by least squares on the legs; `docked_s` is the median stop.
-LEG_FIELDS = ("travel_base_s", "first_jump_s", "per_extra_jump_s", "supercruise_coeff", "surface_extra_s")
+LEG_FIELDS = (
+    "travel_base_s",
+    "first_jump_s",
+    "per_extra_jump_s",
+    "supercruise_coeff",
+    "surface_extra_s",
+)
 # Any of these inside a leg means it was not a plain flight.
-BROKEN_BY = frozenset({"Died", "Interdicted", "EscapeInterdiction", "Touchdown", "Shutdown", "LoadGame", "Resurrect"})
+BROKEN_BY = frozenset(
+    {
+        "Died",
+        "Interdicted",
+        "EscapeInterdiction",
+        "Touchdown",
+        "Shutdown",
+        "LoadGame",
+        "Resurrect",
+    }
+)
 MAX_LEG_S = 1800.0
 MAX_STOP_S = 600.0
 # A field with fewer supporting legs (stops for `docked_s`) keeps its configured value.
@@ -26,7 +43,14 @@ MIN_FIELD_SUPPORT = 10
 # Fewer legs for a ship fits the pooled legs of every ship; fewer pooled legs keeps the configured model.
 MIN_LEGS = 30
 REFRESH_S = 60.0
-_EVENTS = ("Undocked", "Docked", "FSDJump", "SupercruiseExit", "Loadout", *sorted(BROKEN_BY))
+_EVENTS = (
+    "Undocked",
+    "Docked",
+    "FSDJump",
+    "SupercruiseExit",
+    "Loadout",
+    *sorted(BROKEN_BY),
+)
 # A tiny pull towards the configured values, so legs that leave a field undetermined cannot make the fit singular.
 _RIDGE = 1e-6
 
@@ -89,11 +113,27 @@ def read_legs(db: sqlite3.Connection, since: float) -> tuple[list[Leg], list[Sto
         if event == "Undocked":
             if docked_at is not None and at - docked_at <= MAX_STOP_S:
                 stops.append(Stop(ship, at - docked_at))
-            leg, docked_at = {"at": at, "ship": ship, "jumps": 0, "exits": 0, "broken": False}, None
+            leg, docked_at = (
+                {"at": at, "ship": ship, "jumps": 0, "exits": 0, "broken": False},
+                None,
+            )
         elif event == "Docked":
-            if leg is not None and not leg["broken"] and leg["exits"] <= 1 and at - leg["at"] <= MAX_LEG_S:
+            if (
+                leg is not None
+                and not leg["broken"]
+                and leg["exits"] <= 1
+                and at - leg["at"] <= MAX_LEG_S
+            ):
                 dist = float(dist_ls) if isinstance(dist_ls, (int, float)) else None
-                legs.append(Leg(leg["ship"], at - leg["at"], leg["jumps"], dist, station_type in SURFACE_TYPES))
+                legs.append(
+                    Leg(
+                        leg["ship"],
+                        at - leg["at"],
+                        leg["jumps"],
+                        dist,
+                        station_type in SURFACE_TYPES,
+                    )
+                )
             leg, docked_at = None, at
         elif leg is not None:
             if event == "FSDJump":
@@ -108,7 +148,9 @@ def read_legs(db: sqlite3.Connection, since: float) -> tuple[list[Leg], list[Sto
 
 
 def _columns(leg: Leg, configured: TimeModel) -> dict[str, float]:
-    distance = configured.unknown_dist_ls if leg.dist_ls is None else max(0.0, leg.dist_ls)
+    distance = (
+        configured.unknown_dist_ls if leg.dist_ls is None else max(0.0, leg.dist_ls)
+    )
     return {
         "travel_base_s": 1.0,
         "first_jump_s": 1.0 if leg.jumps > 0 else 0.0,
@@ -145,27 +187,47 @@ def _solve(matrix: list[list[float]], vector: list[float]) -> list[float]:
     return [rows[i][size] / rows[i][i] for i in range(size)]
 
 
-def _least_squares(legs: list[Leg], configured: TimeModel, free: tuple[str, ...]) -> dict[str, float]:
+def _least_squares(
+    legs: list[Leg], configured: TimeModel, free: tuple[str, ...]
+) -> dict[str, float]:
     """The free fields fitted to the legs, with the other fields held at their configured value."""
     fixed = [name for name in LEG_FIELDS if name not in free]
     xs, ys = [], []
     for leg in legs:
         columns = _columns(leg, configured)
         xs.append([columns[name] for name in free])
-        ys.append(leg.seconds - sum(columns[name] * getattr(configured, name) for name in fixed))
+        ys.append(
+            leg.seconds
+            - sum(columns[name] * getattr(configured, name) for name in fixed)
+        )
     prior = [getattr(configured, name) for name in free]
-    matrix = [[sum(x[i] * x[j] for x in xs) + (_RIDGE if i == j else 0.0) for j in range(len(free))]
-              for i in range(len(free))]
-    vector = [sum(x[i] * y for x, y in zip(xs, ys)) + _RIDGE * prior[i] for i in range(len(free))]
+    matrix = [
+        [
+            sum(x[i] * x[j] for x in xs) + (_RIDGE if i == j else 0.0)
+            for j in range(len(free))
+        ]
+        for i in range(len(free))
+    ]
+    vector = [
+        sum(x[i] * y for x, y in zip(xs, ys)) + _RIDGE * prior[i]
+        for i in range(len(free))
+    ]
     return dict(zip(free, _solve(matrix, vector)))
 
 
 def _residuals(legs: list[Leg], model: TimeModel) -> list[float]:
-    return [leg.seconds - sum(value * getattr(model, name) for name, value in _columns(leg, model).items())
-            for leg in legs]
+    return [
+        leg.seconds
+        - sum(
+            value * getattr(model, name) for name, value in _columns(leg, model).items()
+        )
+        for leg in legs
+    ]
 
 
-def fit_legs(legs: list[Leg], stops: list[Stop], configured: TimeModel) -> tuple[TimeModel, tuple[str, ...], dict[str, int], int]:
+def fit_legs(
+    legs: list[Leg], stops: list[Stop], configured: TimeModel
+) -> tuple[TimeModel, tuple[str, ...], dict[str, int], int]:
     """Fit once, drop legs off by more than max(60s, 3 robust sigma), fit again.
 
     Returns the model, the fitted fields, their support and the legs kept.
@@ -178,32 +240,44 @@ def fit_legs(legs: list[Leg], stops: list[Stop], configured: TimeModel) -> tuple
         model = replace(configured, **_least_squares(legs, configured, free))
         residuals = _residuals(legs, model)
         sigma = 1.4826 * statistics.median(abs(r) for r in residuals)
-        kept = [leg for leg, r in zip(legs, residuals) if abs(r) <= max(60.0, 3 * sigma)]
+        kept = [
+            leg for leg, r in zip(legs, residuals) if abs(r) <= max(60.0, 3 * sigma)
+        ]
         if kept and len(kept) < len(legs):
             model = replace(configured, **_least_squares(kept, configured, free))
     if support["docked_s"] >= MIN_FIELD_SUPPORT:
-        model = replace(model, docked_s=statistics.median(stop.seconds for stop in stops))
+        model = replace(
+            model, docked_s=statistics.median(stop.seconds for stop in stops)
+        )
         free = ("docked_s", *free)
     model = replace(model, **{name: max(0.0, getattr(model, name)) for name in free})
     return model, free, support, len(kept)
 
 
-def fit_ships(legs: list[Leg], stops: list[Stop], configured: TimeModel) -> dict[int | None, TimeModelFit]:
+def fit_ships(
+    legs: list[Leg], stops: list[Stop], configured: TimeModel
+) -> dict[int | None, TimeModelFit]:
     """Each ship with enough legs under its ShipID, and the pooled fit under None (scope "config" when
     there are too few legs for any)."""
     fits: dict[int | None, TimeModelFit] = {}
     if len(legs) >= MIN_LEGS:
         model, fitted, support, kept = fit_legs(legs, stops, configured)
-        fits[None] = TimeModelFit("pooled", None, model, kept, len(stops), fitted, support)
+        fits[None] = TimeModelFit(
+            "pooled", None, model, kept, len(stops), fitted, support
+        )
     else:
-        fits[None] = TimeModelFit("config", None, configured, len(legs), len(stops), (), {})
+        fits[None] = TimeModelFit(
+            "config", None, configured, len(legs), len(stops), (), {}
+        )
     for ship_id in {leg.ship_id for leg in legs if leg.ship_id is not None}:
         own = [leg for leg in legs if leg.ship_id == ship_id]
         if len(own) < MIN_LEGS:
             continue
         own_stops = [stop for stop in stops if stop.ship_id == ship_id]
         model, fitted, support, kept = fit_legs(own, own_stops, configured)
-        fits[ship_id] = TimeModelFit("ship", ship_id, model, kept, len(own_stops), fitted, support)
+        fits[ship_id] = TimeModelFit(
+            "ship", ship_id, model, kept, len(own_stops), fitted, support
+        )
     return fits
 
 
@@ -239,8 +313,13 @@ def read_ships(db: sqlite3.Connection) -> dict[int, dict[str, str]]:
         " json_extract(body, '$.ShipIdent'), MAX(timestamp) FROM journal_event WHERE event = 'Loadout' GROUP BY 1"
     )
     return {
-        ship_id: {"type": ship_type or "", "name": (name or "").strip(), "ident": (ident or "").strip()}
-        for ship_id, ship_type, name, ident, _ in rows if isinstance(ship_id, int)
+        ship_id: {
+            "type": ship_type or "",
+            "name": (name or "").strip(),
+            "ident": (ident or "").strip(),
+        }
+        for ship_id, ship_type, name, ident, _ in rows
+        if isinstance(ship_id, int)
     }
 
 
@@ -284,7 +363,9 @@ class TripTimeModels:
         self._leg_counts: Counter[int] = Counter()
         self._fitted_at = 0.0
 
-    def set_configured(self, configured: TimeModel, source: str, fit_ship: FitShip) -> None:
+    def set_configured(
+        self, configured: TimeModel, source: str, fit_ship: FitShip
+    ) -> None:
         with self._lock:
             self.configured, self.source, self.fit_ship = configured, source, fit_ship
             self._fits = None
@@ -297,9 +378,15 @@ class TripTimeModels:
                 self._fitted_at = now
             return self._fits
 
-    def _fit(self, now: float) -> tuple[dict[int | None, TimeModelFit], dict[int, dict[str, str]], Counter[int]]:
+    def _fit(
+        self, now: float
+    ) -> tuple[dict[int | None, TimeModelFit], dict[int, dict[str, str]], Counter[int]]:
         if self._connect is None:
-            return {None: TimeModelFit("config", None, self.configured, 0, 0, (), {})}, {}, Counter()
+            return (
+                {None: TimeModelFit("config", None, self.configured, 0, 0, (), {})},
+                {},
+                Counter(),
+            )
         try:
             db = self._connect()
             try:
@@ -312,7 +399,9 @@ class TripTimeModels:
         counts = Counter(leg.ship_id for leg in legs if leg.ship_id is not None)
         return fit_ships(legs, stops, self.configured), ships, counts
 
-    def fitted_for(self, ship_id: int | None, pick: FitShip | None = None) -> TimeModelFit:
+    def fitted_for(
+        self, ship_id: int | None, pick: FitShip | None = None
+    ) -> TimeModelFit:
         """The fit `pick` (default `fit_ship`) chooses for the flown ship: a ship's own fit, else the pooled
         one, else the configured model."""
         fits = self.fits()
@@ -327,7 +416,9 @@ class TripTimeModels:
             return TimeModelFit("config", None, self.configured, 0, 0, (), {})
         return self.fitted_for(ship_id)
 
-    def payload(self, ship_id: int | None, view: FitShip | None = None) -> dict[str, Any]:
+    def payload(
+        self, ship_id: int | None, view: FitShip | None = None
+    ) -> dict[str, Any]:
         """Both sets and which is in use, for `/api/time-model` and the trip time's source line. `view`
         shows another fit than `fit_ship` in `fitted`, as the Config page's ship picker does."""
         fits = self.fits()
@@ -336,7 +427,11 @@ class TripTimeModels:
         counts = self._leg_counts
 
         def labelled(fit: TimeModelFit) -> dict[str, Any]:
-            label = ship_label(fit.ship_id, ships.get(fit.ship_id)) if fit.ship_id is not None else None
+            label = (
+                ship_label(fit.ship_id, ships.get(fit.ship_id))
+                if fit.ship_id is not None
+                else None
+            )
             return {**fit_payload(fit), "label": label}
 
         return {
@@ -345,11 +440,20 @@ class TripTimeModels:
             "fit_ship": self.fit_ship,
             "view": self.fit_ship if view is None else view,
             "ship_id": ship_id,
-            "ship_label": ship_label(ship_id, ships.get(ship_id)) if ship_id is not None else None,
+            "ship_label": ship_label(ship_id, ships.get(ship_id))
+            if ship_id is not None
+            else None,
             # Every ship with legs in the window, most first; one under MIN_LEGS has no fit of its own and
             # uses the pooled one. The pooled fit is `fit_ship = "pooled"`.
-            "ships": [{"id": ship, "label": ship_label(ship, ships.get(ship)), "legs": legs, "fitted": ship in fits}
-                      for ship, legs in sorted(counts.items(), key=lambda item: -item[1])],
+            "ships": [
+                {
+                    "id": ship,
+                    "label": ship_label(ship, ships.get(ship)),
+                    "legs": legs,
+                    "fitted": ship in fits,
+                }
+                for ship, legs in sorted(counts.items(), key=lambda item: -item[1])
+            ],
             "min_legs": MIN_LEGS,
             "pooled_legs": fits[None].legs,
             "configured": asdict(self.configured),
@@ -361,11 +465,15 @@ class TripTimeModels:
 def model_from_payload(body: Any) -> TimeModel | None:
     """The model of a `fit_payload`, as a peer gets it from the hub, or None when it is not one."""
     try:
-        return TimeModel(**{name: float(body["model"][name]) for name in TimeModel.__dataclass_fields__})
+        return TimeModel(
+            **{
+                name: float(body["model"][name])
+                for name in TimeModel.__dataclass_fields__
+            }
+        )
     except (KeyError, TypeError, ValueError):
         return None
 
 
 def connect_read_only(path: Any) -> Callable[[], sqlite3.Connection]:
     return lambda: sqlite3.connect(f"file:{path}?mode=ro", uri=True)
-

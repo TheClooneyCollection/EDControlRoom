@@ -12,7 +12,10 @@ from tests.test_control_room_server import _base_data_read_model
 
 class CheapestPageTests(unittest.TestCase):
     def test_open_page_and_load_its_assets_from_navigation(self):
-        app = build_observer_server_app(export_market_db=None, import_market_db=None, start_eddn=unexpected_eddn_start,
+        app = build_observer_server_app(
+            export_market_db=None,
+            import_market_db=None,
+            start_eddn=unexpected_eddn_start,
             data_provider=_base_data_read_model,
             command_handler=None,
             broker=InMemoryObserverSessionBroker(),
@@ -31,13 +34,15 @@ class CheapestPageTests(unittest.TestCase):
         self.assertEqual(script.headers["cache-control"], "no-store")
         self.assertIn('href: "/cheapest", label: "Cheapest"', nav.text)
 
-    @unittest.skipUnless(shutil.which("node"), "Node.js is needed for the browser fixture")
+    @unittest.skipUnless(
+        shutil.which("node"), "Node.js is needed for the browser fixture"
+    )
     def test_search_defaults_filters_and_partial_failure_with_fixture(self):
         BROWSER_RUN.assert_passes(self)
 
 
 # Exercise the actual page script with a minimal DOM and a fixture fetch boundary.
-BROWSER_FLOW = r'''
+BROWSER_FLOW = r"""
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
@@ -128,5 +133,5 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
   assert.equal(requests.at(-1).searchParams.get("pad"), "M");
   assert.equal(get("system").value, "Edited system");
 })().catch(error => {console.error(error); process.exitCode = 1;});
-'''
+"""
 BROWSER_RUN = NodeFlow(BROWSER_FLOW)

@@ -32,13 +32,16 @@ The two types already share `RouteWaypoint`. Only the metadata differs. A unifie
 class InGameMetadata:
     timestamp: str
 
+
 @dataclass(frozen=True)
 class SpanshMetadata:
     efficiency: int
     supercharge_multiplier: int
     galaxy_map_visits: int
 
+
 RouteMetadata = InGameMetadata | SpanshMetadata | None
+
 
 @dataclass(frozen=True)
 class Route:
@@ -65,25 +68,27 @@ Shape:
 ```python
 @dataclass
 class RoutineRuntime:
-    controls: SupportsRoutineControls   # renamed from SupportsHaulControls
+    controls: SupportsRoutineControls  # renamed from SupportsHaulControls
     watcher: SupportsPollEvents
     journal_dir: Path
-    timing: RoutineTiming               # renamed shared subset of HaulTiming
-    travel: RoutineTravelSettings       # renamed from HaulTravelSettings
+    timing: RoutineTiming  # renamed shared subset of HaulTiming
+    travel: RoutineTravelSettings  # renamed from HaulTravelSettings
     time_fn: Callable[[], float]
     sleeper: Callable[[float], None]
     progress_fn: ProgressCallback
     announce_fn: AnnouncementCallback
 
+
 @dataclass
 class HaulRuntime:
-    routine: RoutineRuntime             # composition, not subclass
+    routine: RoutineRuntime  # composition, not subclass
     market_path: Path
     market: HaulMarketSettings
 
+
 @dataclass
 class HaulTiming:
-    routine: RoutineTiming              # composition
+    routine: RoutineTiming  # composition
     max_hold_s: float
     trade_timeout_s: float
     post_sell_settle_s: float
@@ -118,9 +123,12 @@ class RouteRequestKey:
     efficiency: int
     supercharge_multiplier: int
 
+
 class RouteCache:
     def __init__(self, *, max_entries: int = 16) -> None: ...
-    def put(self, route: Route, *, request_key: RouteRequestKey) -> str: ...   # returns id
+    def put(
+        self, route: Route, *, request_key: RouteRequestKey
+    ) -> str: ...  # returns id
     def get(self, route_id: str) -> Route | None: ...
     def __len__(self) -> int: ...
 ```

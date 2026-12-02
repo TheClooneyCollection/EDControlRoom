@@ -1,4 +1,5 @@
 """Read-only GuiFocus/journal recorder for a human walking game menus."""
+
 from __future__ import annotations
 
 import argparse
@@ -45,7 +46,10 @@ def probe_lines(
         records.append(record)
     if note is not None and note.strip():
         records.append({"kind": "note", "text": note.rstrip("\r\n")})
-    return previous_focus, [json.dumps({"timestamp": stamp, **record}, ensure_ascii=False) for record in records]
+    return previous_focus, [
+        json.dumps({"timestamp": stamp, **record}, ensure_ascii=False)
+        for record in records
+    ]
 
 
 def run_probe(
@@ -62,7 +66,9 @@ def run_probe(
         raise ValueError("interval must be positive")
     focus = None
     while True:
-        focus, lines = probe_lines(focus, read_status(), read_new_events(), read_note(), now())
+        focus, lines = probe_lines(
+            focus, read_status(), read_new_events(), read_note(), now()
+        )
         for line in lines:
             emit(line)
         sleep(interval)
@@ -133,6 +139,7 @@ def main() -> int:
     print("Walk menus manually. Type a note and Enter to record it. Ctrl-C stops.")
     Thread(target=collect_notes, daemon=True).start()
     with LOG_PATH.open("a", encoding="utf-8") as log:
+
         def emit(line: str) -> None:
             log.write(line + "\n")
             log.flush()
@@ -143,7 +150,9 @@ def main() -> int:
                 read_status=lambda: read_status_file(directory / "Status.json"),
                 read_new_events=tail.poll,
                 read_note=read_note,
-                now=lambda: datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+                now=lambda: datetime.now(timezone.utc).isoformat(
+                    timespec="milliseconds"
+                ),
                 sleep=sleep,
                 emit=emit,
                 interval=0.2,

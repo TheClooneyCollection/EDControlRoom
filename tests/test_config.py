@@ -6,7 +6,13 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from edcr.config import ConfigError, default_runtime_platform, load_config, save_home_system, save_piper_voice
+from edcr.config import (
+    ConfigError,
+    default_runtime_platform,
+    load_config,
+    save_home_system,
+    save_piper_voice,
+)
 from edcr.eddn.routes import TimeModel
 from edcr.route_recommend import RouteRecommendSettings
 
@@ -22,21 +28,32 @@ class LoadConfigTests(unittest.TestCase):
             _write_config(path, "")
             self.assertEqual(load_config(path).controls.undock_launch_retry_attempts, 3)
             for value in (0, 1, 5):
-                _write_config(path, f"[controls.undock]\nlaunch_retry_attempts = {value}\n")
-                self.assertEqual(load_config(path).controls.undock_launch_retry_attempts, value)
-            for value in ('-1', 'true', '1.5', '"3"'):
-                _write_config(path, f"[controls.undock]\nlaunch_retry_attempts = {value}\n")
+                _write_config(
+                    path, f"[controls.undock]\nlaunch_retry_attempts = {value}\n"
+                )
+                self.assertEqual(
+                    load_config(path).controls.undock_launch_retry_attempts, value
+                )
+            for value in ("-1", "true", "1.5", '"3"'):
+                _write_config(
+                    path, f"[controls.undock]\nlaunch_retry_attempts = {value}\n"
+                )
                 with self.assertRaisesRegex(ConfigError, "launch_retry_attempts"):
                     load_config(path)
 
     def test_recommendation_peer_delivery_requires_explicit_opt_in(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "config.toml"
-            for body, expected in (("", False), ("deliver_to_peers = true", True),
-                                   ("deliver_to_peers = false", False)):
+            for body, expected in (
+                ("", False),
+                ("deliver_to_peers = true", True),
+                ("deliver_to_peers = false", False),
+            ):
                 with self.subTest(body=body):
                     _write_config(path, "[eddn.recommend]\n" + body + "\n")
-                    self.assertIs(load_config(path).eddn.recommend.deliver_to_peers, expected)
+                    self.assertIs(
+                        load_config(path).eddn.recommend.deliver_to_peers, expected
+                    )
         self.assertIs(RouteRecommendSettings().deliver_to_peers, False)
 
     def test_recommendation_peer_delivery_rejects_non_boolean_values(self):
@@ -44,8 +61,12 @@ class LoadConfigTests(unittest.TestCase):
             path = Path(directory) / "config.toml"
             for value in ('"true"', '"false"', "0", "1", "1.0", "[]", "{}"):
                 with self.subTest(value=value):
-                    _write_config(path, "[eddn.recommend]\ndeliver_to_peers = " + value + "\n")
-                    with self.assertRaisesRegex(ConfigError, "`deliver_to_peers` must be true or false"):
+                    _write_config(
+                        path, "[eddn.recommend]\ndeliver_to_peers = " + value + "\n"
+                    )
+                    with self.assertRaisesRegex(
+                        ConfigError, "`deliver_to_peers` must be true or false"
+                    ):
                         load_config(path)
 
     def test_recommendation_defaults_and_config_overrides(self):
@@ -54,51 +75,93 @@ class LoadConfigTests(unittest.TestCase):
             _write_config(path, "")
             self.assertEqual(load_config(path).eddn.recommend, RouteRecommendSettings())
             _write_config(path, "[eddn.recommend]\nmin_gain = 0.25\n")
-            self.assertEqual(load_config(path).eddn.recommend, replace(RouteRecommendSettings(), min_gain=0.25))
-            _write_config(path, "[eddn.recommend]\nenabled = false\ncheck_every_s = 120\nmax_route_ly = 250\n"
-                          "min_gain = 0.20\nmin_gain_cr_h = 30000000\nlist_cap = 5\ntts_gap_s = 600\n")
-            self.assertEqual(load_config(path).eddn.recommend,
-                             RouteRecommendSettings(False, 120, 250, 0.20, 30000000, 5, 600))
+            self.assertEqual(
+                load_config(path).eddn.recommend,
+                replace(RouteRecommendSettings(), min_gain=0.25),
+            )
+            _write_config(
+                path,
+                "[eddn.recommend]\nenabled = false\ncheck_every_s = 120\nmax_route_ly = 250\n"
+                "min_gain = 0.20\nmin_gain_cr_h = 30000000\nlist_cap = 5\ntts_gap_s = 600\n",
+            )
+            self.assertEqual(
+                load_config(path).eddn.recommend,
+                RouteRecommendSettings(False, 120, 250, 0.20, 30000000, 5, 600),
+            )
 
     def test_recommendation_settings_reject_invalid_values(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "config.toml"
-            for body in ("unknown = 1", "enabled = 1", "list_cap = 1.5", "list_cap = 0",
-                         "check_every_s = 0", "max_route_ly = -1", "min_gain = -0.1",
-                         "min_gain_cr_h = -1", "tts_gap_s = -1", "check_every_s = nan", "min_gain = inf"):
+            for body in (
+                "unknown = 1",
+                "enabled = 1",
+                "list_cap = 1.5",
+                "list_cap = 0",
+                "check_every_s = 0",
+                "max_route_ly = -1",
+                "min_gain = -0.1",
+                "min_gain_cr_h = -1",
+                "tts_gap_s = -1",
+                "check_every_s = nan",
+                "min_gain = inf",
+            ):
                 with self.subTest(body=body):
                     _write_config(path, "[eddn.recommend]\n" + body + "\n")
                     with self.assertRaises(ConfigError):
                         load_config(path)
-            _write_config(path, "[eddn.recommend]\nmin_gain = 0\nmin_gain_cr_h = 0\ntts_gap_s = 0\n")
+            _write_config(
+                path,
+                "[eddn.recommend]\nmin_gain = 0\nmin_gain_cr_h = 0\ntts_gap_s = 0\n",
+            )
             settings = load_config(path).eddn.recommend
-            self.assertEqual((settings.min_gain, settings.min_gain_cr_h, settings.tts_gap_s), (0, 0, 0))
+            self.assertEqual(
+                (settings.min_gain, settings.min_gain_cr_h, settings.tts_gap_s),
+                (0, 0, 0),
+            )
 
-    def test_snapshot_settings_load_and_reject_nonpositive_or_nonfinite_interval(self) -> None:
+    def test_snapshot_settings_load_and_reject_nonpositive_or_nonfinite_interval(
+        self,
+    ) -> None:
         with TemporaryDirectory() as directory:
             path = Path(directory) / "config.toml"
-            _write_config(path, '[eddn]\nsnapshot_url = "https://example.invalid/manifest.json"\nsnapshot_refresh_hours = 2.5\n')
+            _write_config(
+                path,
+                '[eddn]\nsnapshot_url = "https://example.invalid/manifest.json"\nsnapshot_refresh_hours = 2.5\n',
+            )
             config = load_config(path)
-            self.assertEqual(config.eddn.snapshot_url, "https://example.invalid/manifest.json")
+            self.assertEqual(
+                config.eddn.snapshot_url, "https://example.invalid/manifest.json"
+            )
             self.assertEqual(config.eddn.snapshot_refresh_hours, 2.5)
             for value in ("0", "-1", "nan", "inf"):
                 _write_config(path, f"[eddn]\nsnapshot_refresh_hours = {value}\n")
                 with self.assertRaisesRegex(ConfigError, "snapshot_refresh_hours"):
                     load_config(path)
 
-
-    def test_buy_top_up_limit_accepts_zero_and_flat_aliases_and_rejects_negative(self) -> None:
+    def test_buy_top_up_limit_accepts_zero_and_flat_aliases_and_rejects_negative(
+        self,
+    ) -> None:
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "config.toml"
-            for key in ("market_buy_top_up_max_attempts", '"market.buy_top_up_max_attempts"'):
+            for key in (
+                "market_buy_top_up_max_attempts",
+                '"market.buy_top_up_max_attempts"',
+            ):
                 for value in (0, 4, -1):
                     with self.subTest(key=key, value=value):
                         _write_config(path, f"[controls]\n{key} = {value}\n")
                         if value < 0:
-                            with self.assertRaisesRegex(ConfigError, "market_buy_top_up_max_attempts"):
+                            with self.assertRaisesRegex(
+                                ConfigError, "market_buy_top_up_max_attempts"
+                            ):
                                 load_config(path)
                         else:
-                            self.assertEqual(load_config(path).controls.market_buy_top_up_max_attempts, value)
+                            self.assertEqual(
+                                load_config(
+                                    path
+                                ).controls.market_buy_top_up_max_attempts,
+                                value,
+                            )
 
     def test_loads_valid_config_with_defaults(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -133,14 +196,24 @@ class LoadConfigTests(unittest.TestCase):
             self.assertEqual(config.controls.market_buy_max_hold_seconds, 20.0)
             self.assertEqual(len(config.controls.market_buy_hold_segments), 1)
             self.assertEqual(config.controls.market_buy_hold_segments[0].start, 0)
-            self.assertEqual(config.controls.market_buy_hold_segments[0].function, "flat")
-            self.assertEqual(config.controls.market_buy_hold_segments[0].hold_seconds, 3.5)
+            self.assertEqual(
+                config.controls.market_buy_hold_segments[0].function, "flat"
+            )
+            self.assertEqual(
+                config.controls.market_buy_hold_segments[0].hold_seconds, 3.5
+            )
             self.assertEqual(config.controls.market_sell_quantity_restore_taps, 5)
-            self.assertEqual(config.controls.market_sell_quantity_restore_tap_delay_seconds, 0.05)
+            self.assertEqual(
+                config.controls.market_sell_quantity_restore_tap_delay_seconds, 0.05
+            )
             self.assertEqual(config.controls.market_critical_level_multiplier, 10.0)
             self.assertTrue(config.controls.haul_two_way_auto_hyperspace_engage)
-            self.assertTrue(config.controls.haul_two_way_open_nav_panel_after_hyperspace_arrival)
-            self.assertEqual(config.controls.haul_two_way_nav_panel_open_delay_seconds, 3.0)
+            self.assertTrue(
+                config.controls.haul_two_way_open_nav_panel_after_hyperspace_arrival
+            )
+            self.assertEqual(
+                config.controls.haul_two_way_nav_panel_open_delay_seconds, 3.0
+            )
             self.assertEqual(config.runtime.platform, "macos")
             self.assertTrue(config.timing.enabled)
             self.assertEqual(config.timing.distribution, "log_normal")
@@ -149,8 +222,13 @@ class LoadConfigTests(unittest.TestCase):
             self.assertEqual(config.timing.delay.max_factor, 1.35)
             self.assertEqual(config.timing.hold.min_seconds, 0.02)
             self.assertEqual(config.timing.typing.max_factor, 1.75)
-            self.assertEqual(config.control_room.state_file, Path(".control_room_state.json"))
-            self.assertEqual(config.control_room.haul_runs_file, Path(".control_room_haul_runs.jsonl"))
+            self.assertEqual(
+                config.control_room.state_file, Path(".control_room_state.json")
+            )
+            self.assertEqual(
+                config.control_room.haul_runs_file,
+                Path(".control_room_haul_runs.jsonl"),
+            )
             self.assertEqual(config.control_room.history_limit, 20)
             self.assertEqual(config.control_room.activity_log_max_lines, 2000)
             self.assertEqual(config.control_room.command_delay_seconds, 5.0)
@@ -158,18 +236,32 @@ class LoadConfigTests(unittest.TestCase):
             self.assertTrue(config.control_room.check_for_updates)
             self.assertEqual(config.control_room.home_system, "")
             self.assertFalse(config.control_room.clear_session_on_launch)
-            self.assertEqual(config.control_room.route_compare_navroute_wait_seconds, 6.0)
-            self.assertEqual(config.control_room.route_compare_compare_retry_attempts, 3)
+            self.assertEqual(
+                config.control_room.route_compare_navroute_wait_seconds, 6.0
+            )
+            self.assertEqual(
+                config.control_room.route_compare_compare_retry_attempts, 3
+            )
             self.assertEqual(config.control_room.recent_markets_limit, 20)
             self.assertTrue(config.control_room.lan_also_localhost)
             self.assertTrue(config.control_room.lan_all_interfaces)
-            self.assertEqual(config.control_room.log_file, Path(".control_room_server.log"))
-            self.assertEqual(config.control_room.access_log_file, Path(".control_room_access.log"))
+            self.assertEqual(
+                config.control_room.log_file, Path(".control_room_server.log")
+            )
+            self.assertEqual(
+                config.control_room.access_log_file, Path(".control_room_access.log")
+            )
             self.assertTrue(config.tts.enabled)
             self.assertEqual(config.tts.title_mode, "commander_name")
             self.assertEqual(config.tts.title, "commander")
-            self.assertEqual(config.tts.phrases["destination_set"], "Opening galaxy map to set destination to {system_name}.")
-            self.assertEqual(config.tts.phrases["fsd_target_locked"], "New FSD target acquired: {system_name}.")
+            self.assertEqual(
+                config.tts.phrases["destination_set"],
+                "Opening galaxy map to set destination to {system_name}.",
+            )
+            self.assertEqual(
+                config.tts.phrases["fsd_target_locked"],
+                "New FSD target acquired: {system_name}.",
+            )
             self.assertEqual(
                 config.tts.phrases["auto_docking_engaged"],
                 "Engaging auto docking sequence.",
@@ -192,13 +284,21 @@ class LoadConfigTests(unittest.TestCase):
                 "{title}, unrelated cargo is already loaded: {cargo_summary}. "
                 "Selling cargo before continuing haul.",
             )
-            self.assertEqual(config.tts.phrases["selling_all_cargo"], "Selling all cargo.")
-            self.assertEqual(config.tts.phrases["market_buy_none_available"],
-                             "{title}, no {commodity_name} available to buy. Continuing with current load.")
-            self.assertEqual(config.tts.phrases["haul_top_up_unaffordable"],
-                             "{title}, cannot afford more {commodity_name} at {station_name}. Continuing with partial load.")
-            self.assertEqual(config.tts.phrases["haul_buy_still_short"],
-                             "{title}, buy short at {station_name}. Continuing with partial load.")
+            self.assertEqual(
+                config.tts.phrases["selling_all_cargo"], "Selling all cargo."
+            )
+            self.assertEqual(
+                config.tts.phrases["market_buy_none_available"],
+                "{title}, no {commodity_name} available to buy. Continuing with current load.",
+            )
+            self.assertEqual(
+                config.tts.phrases["haul_top_up_unaffordable"],
+                "{title}, cannot afford more {commodity_name} at {station_name}. Continuing with partial load.",
+            )
+            self.assertEqual(
+                config.tts.phrases["haul_buy_still_short"],
+                "{title}, buy short at {station_name}. Continuing with partial load.",
+            )
             self.assertEqual(
                 config.tts.phrases["haul_pause_requested"],
                 "Roger {title}, we will pause hauling at the next station.",
@@ -279,15 +379,32 @@ dest_usage = "Usage: dest <system or station name>"
             self.assertEqual(load_config(path).eddn.time_model, TimeModel())
 
             eddn = load_config(path).eddn
-            self.assertEqual((eddn.time_model_source, eddn.time_model_fit_days, eddn.time_model_fit_ship),
-                             ("config", 14.0, "current"))
+            self.assertEqual(
+                (
+                    eddn.time_model_source,
+                    eddn.time_model_fit_days,
+                    eddn.time_model_fit_ship,
+                ),
+                ("config", 14.0, "current"),
+            )
 
-            _write_config(path, '[eddn.time_model]\ndocked_s = 60\nfirst_jump_s = 140.0\nsource = "fitted"\nfit_days = 7\n'
-                                'fit_ship = 9\n')
+            _write_config(
+                path,
+                '[eddn.time_model]\ndocked_s = 60\nfirst_jump_s = 140.0\nsource = "fitted"\nfit_days = 7\n'
+                "fit_ship = 9\n",
+            )
             eddn = load_config(path).eddn
-            self.assertEqual(eddn.time_model, replace(TimeModel(), docked_s=60.0, first_jump_s=140.0))
-            self.assertEqual((eddn.time_model_source, eddn.time_model_fit_days, eddn.time_model_fit_ship),
-                             ("fitted", 7.0, 9))
+            self.assertEqual(
+                eddn.time_model, replace(TimeModel(), docked_s=60.0, first_jump_s=140.0)
+            )
+            self.assertEqual(
+                (
+                    eddn.time_model_source,
+                    eddn.time_model_fit_days,
+                    eddn.time_model_fit_ship,
+                ),
+                ("fitted", 7.0, 9),
+            )
 
             for body, message in (
                 ("docked = 60", "Unknown `eddn.time_model` keys: docked"),
@@ -323,7 +440,9 @@ haul_runs_file = 'custom-runs.jsonl'
             config = load_config(config_path)
 
             self.assertEqual(config.control_room.home_system, "Achenar")
-            self.assertEqual(config.control_room.haul_runs_file, Path("custom-runs.jsonl"))
+            self.assertEqual(
+                config.control_room.haul_runs_file, Path("custom-runs.jsonl")
+            )
 
     def test_loads_timing_override(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -382,7 +501,9 @@ access_log_file = "logs/access.log"
             self.assertTrue(config.control_room.clear_session_on_launch)
             self.assertFalse(config.control_room.lan_all_interfaces)
             self.assertIsNone(config.control_room.log_file)
-            self.assertEqual(config.control_room.access_log_file, Path("logs") / "access.log")
+            self.assertEqual(
+                config.control_room.access_log_file, Path("logs") / "access.log"
+            )
 
     def test_save_home_system_updates_existing_control_room_section(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -398,7 +519,8 @@ access_log_file = "logs/access.log"
 
 [control_room]
 command_delay_seconds = 5.0
-""".strip() + "\n",
+""".strip()
+                + "\n",
             )
 
             save_home_system(config_path, "Shinrarta Dezhra")
@@ -406,7 +528,9 @@ command_delay_seconds = 5.0
             saved = config_path.read_text(encoding="utf-8")
             self.assertIn('home_system = "Shinrarta Dezhra"', saved)
             self.assertIn("command_delay_seconds = 5.0", saved)
-            self.assertEqual(load_config(config_path).control_room.home_system, "Shinrarta Dezhra")
+            self.assertEqual(
+                load_config(config_path).control_room.home_system, "Shinrarta Dezhra"
+            )
 
     def test_save_home_system_creates_minimal_valid_config_when_missing(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -469,12 +593,17 @@ station_cleared = "Station cleared, {title}."
             self.assertEqual(config.tts.title_mode, "custom")
             self.assertEqual(config.tts.title, "captain")
             self.assertEqual(config.tts.disabled_messages, ("arrival",))
-            self.assertEqual(config.tts.phrases["station_cleared"], "Station cleared, {title}.")
+            self.assertEqual(
+                config.tts.phrases["station_cleared"], "Station cleared, {title}."
+            )
             self.assertEqual(
                 config.tts.phrases["haul_aborted"],
                 "Haul aborted.",
             )
-            self.assertEqual(config.tts.phrases["destination_set"], "Opening galaxy map to set destination to {system_name}.")
+            self.assertEqual(
+                config.tts.phrases["destination_set"],
+                "Opening galaxy map to set destination to {system_name}.",
+            )
 
     def test_loads_nested_control_section_overrides(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -513,10 +642,14 @@ nav_panel_open_delay_seconds = 4.0
             self.assertEqual(config.controls.market_trade_max_attempts, 5)
             self.assertEqual(config.controls.market_buy_top_up_max_attempts, 7)
             self.assertEqual(config.controls.market_buy_max_hold_seconds, 20.0)
-            self.assertEqual(config.controls.market_buy_hold_segments[0].function, "flat")
+            self.assertEqual(
+                config.controls.market_buy_hold_segments[0].function, "flat"
+            )
             self.assertEqual(config.controls.market_sell_quantity_restore_taps, 5)
             self.assertFalse(config.controls.haul_two_way_auto_hyperspace_engage)
-            self.assertEqual(config.controls.haul_two_way_nav_panel_open_delay_seconds, 4.0)
+            self.assertEqual(
+                config.controls.haul_two_way_nav_panel_open_delay_seconds, 4.0
+            )
 
     def test_loads_control_room_update_check_override(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -654,10 +787,14 @@ title = ""
             base = "[paths]\n\n[controls]\n\n[runtime]\n\n[tts.piper]\n"
 
             _write_config(config_path, base + f"executable = '{executable}'\n")
-            with self.assertRaisesRegex(ConfigError, "needs both `executable` and `model`"):
+            with self.assertRaisesRegex(
+                ConfigError, "needs both `executable` and `model`"
+            ):
                 load_config(config_path)
 
-            _write_config(config_path, base + f"executable = '{executable}'\nmodel = '{model}'\n")
+            _write_config(
+                config_path, base + f"executable = '{executable}'\nmodel = '{model}'\n"
+            )
             with self.assertRaisesRegex(ConfigError, "tts.piper.model"):
                 load_config(config_path)
 
@@ -683,16 +820,24 @@ title = ""
             with self.assertRaisesRegex(ConfigError, "tts.piper.volume"):
                 load_config(config_path)
 
-            _write_config(config_path, base + "# tuned by hand\nvolume = 2\n\n[tts.phrases]\narrival = 'Here.'\n")
+            _write_config(
+                config_path,
+                base
+                + "# tuned by hand\nvolume = 2\n\n[tts.phrases]\narrival = 'Here.'\n",
+            )
             voice = load_config(config_path).tts.piper
             self.assertEqual((voice.volume, voice.length_scale), (2.0, None))
 
-            save_piper_voice(config_path, replace(voice, length_scale=0.85, noise_w_scale=0.6))
+            save_piper_voice(
+                config_path, replace(voice, length_scale=0.85, noise_w_scale=0.6)
+            )
 
             saved = config_path.read_text(encoding="utf-8")
             self.assertIn("# tuned by hand", saved)
             reloaded = load_config(config_path)
-            self.assertEqual(reloaded.tts.piper, replace(voice, length_scale=0.85, noise_w_scale=0.6))
+            self.assertEqual(
+                reloaded.tts.piper, replace(voice, length_scale=0.85, noise_w_scale=0.6)
+            )
             self.assertEqual(reloaded.tts.phrases["arrival"], "Here.")
 
     def test_rejects_omitted_runtime_platform_on_unsupported_host(self) -> None:
@@ -712,7 +857,9 @@ title = ""
 
             with patch(
                 "edcr.config.default_runtime_platform",
-                side_effect=ConfigError("Config value `runtime.platform` must be set explicitly on this host."),
+                side_effect=ConfigError(
+                    "Config value `runtime.platform` must be set explicitly on this host."
+                ),
             ):
                 with self.assertRaisesRegex(ConfigError, "runtime.platform"):
                     load_config(config_path)
@@ -802,7 +949,9 @@ command_delay_seconds = -0.1
 """.strip(),
             )
 
-            with self.assertRaisesRegex(ConfigError, "control_room.command_delay_seconds"):
+            with self.assertRaisesRegex(
+                ConfigError, "control_room.command_delay_seconds"
+            ):
                 load_config(config_path)
 
     def test_rejects_unknown_timing_distribution(self) -> None:
@@ -863,7 +1012,9 @@ status_refresh_seconds = -0.1
 """.strip(),
             )
 
-            with self.assertRaisesRegex(ConfigError, "control_room.status_refresh_seconds"):
+            with self.assertRaisesRegex(
+                ConfigError, "control_room.status_refresh_seconds"
+            ):
                 load_config(config_path)
 
     def test_rejects_non_positive_control_room_activity_log_limit(self) -> None:
@@ -883,7 +1034,9 @@ activity_log_max_lines = 0
 """.strip(),
             )
 
-            with self.assertRaisesRegex(ConfigError, "control_room.activity_log_max_lines"):
+            with self.assertRaisesRegex(
+                ConfigError, "control_room.activity_log_max_lines"
+            ):
                 load_config(config_path)
 
     def test_rejects_non_positive_market_critical_level_multiplier(self) -> None:
@@ -901,7 +1054,9 @@ market_critical_level_multiplier = 0
 """.strip(),
             )
 
-            with self.assertRaisesRegex(ConfigError, "market_critical_level_multiplier"):
+            with self.assertRaisesRegex(
+                ConfigError, "market_critical_level_multiplier"
+            ):
                 load_config(config_path)
 
     def test_rejects_market_buy_hold_segments_that_do_not_start_at_zero(self) -> None:
@@ -940,7 +1095,9 @@ function = "curveball"
 """.strip(),
             )
 
-            with self.assertRaisesRegex(ConfigError, "buy_hold_segments\\[0\\]\\.function"):
+            with self.assertRaisesRegex(
+                ConfigError, "buy_hold_segments\\[0\\]\\.function"
+            ):
                 load_config(config_path)
 
     def test_rejects_non_positive_market_buy_max_hold_seconds(self) -> None:
@@ -992,9 +1149,15 @@ multiplier = 0.8
             config = load_config(config_path)
 
             self.assertEqual(len(config.controls.market_buy_hold_segments), 3)
-            self.assertEqual(config.controls.market_buy_hold_segments[0].hold_seconds, 0.75)
-            self.assertEqual(config.controls.market_buy_hold_segments[1].seconds_per_ton, 0.02)
-            self.assertEqual(config.controls.market_buy_hold_segments[2].base_seconds, -1.5)
+            self.assertEqual(
+                config.controls.market_buy_hold_segments[0].hold_seconds, 0.75
+            )
+            self.assertEqual(
+                config.controls.market_buy_hold_segments[1].seconds_per_ton, 0.02
+            )
+            self.assertEqual(
+                config.controls.market_buy_hold_segments[2].base_seconds, -1.5
+            )
 
     def test_rejects_non_positive_market_buy_hold_segment_log_multiplier(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -1013,7 +1176,9 @@ multiplier = 0
 """.strip(),
             )
 
-            with self.assertRaisesRegex(ConfigError, "buy_hold_segments\\[0\\]\\.multiplier"):
+            with self.assertRaisesRegex(
+                ConfigError, "buy_hold_segments\\[0\\]\\.multiplier"
+            ):
                 load_config(config_path)
 
     def test_rejects_non_positive_market_sell_quantity_restore_taps(self) -> None:
@@ -1031,7 +1196,9 @@ sell_quantity_restore_taps = 0
 """.strip(),
             )
 
-            with self.assertRaisesRegex(ConfigError, "market_sell_quantity_restore_taps"):
+            with self.assertRaisesRegex(
+                ConfigError, "market_sell_quantity_restore_taps"
+            ):
                 load_config(config_path)
 
     def test_ignores_legacy_screen_table(self) -> None:
@@ -1116,4 +1283,3 @@ history_limit = true
 
             with self.assertRaisesRegex(ConfigError, "history_limit"):
                 load_config(config_path)
-

@@ -123,7 +123,9 @@ def _market_item_index(sorted_items: list[tuple[str, str]], target: str) -> int:
             return i
     sample = [name for _, name in sorted_items[:5]]
     suffix = "..." if len(sorted_items) > 5 else ""
-    raise ValueError(f"'{target}' not found in market list (first items: {sample}{suffix})")
+    raise ValueError(
+        f"'{target}' not found in market list (first items: {sample}{suffix})"
+    )
 
 
 def _is_market_event(event: dict[str, object], event_type: str, target: str) -> bool:
@@ -162,7 +164,10 @@ def _read_last_docked_state(journal_dir: Path) -> dict[str, object] | None:
             event = json.loads(line)
             if event.get("event") == "Docked":
                 return event
-            if event.get("event") in {"Location", "CarrierJump"} and event.get("Docked") is True:
+            if (
+                event.get("event") in {"Location", "CarrierJump"}
+                and event.get("Docked") is True
+            ):
                 return event
         except json.JSONDecodeError:
             continue
@@ -173,7 +178,14 @@ def _read_latest_position_state(journal_dir: Path) -> dict[str, object] | None:
     journal_files = sorted(journal_dir.glob("Journal.*.log"))
     if not journal_files:
         return None
-    position_event_types = {"Docked", "Undocked", "SupercruiseEntry", "SupercruiseExit", "Location", "FSDJump"}
+    position_event_types = {
+        "Docked",
+        "Undocked",
+        "SupercruiseEntry",
+        "SupercruiseExit",
+        "Location",
+        "FSDJump",
+    }
     for journal_file in reversed(journal_files):
         try:
             lines = journal_file.read_text(encoding="utf-8").splitlines()
@@ -315,7 +327,9 @@ def _find_market_item(items: list[dict], target: str, side: str) -> dict | None:
     return None
 
 
-def read_buy_affordability(journal_dir: Path, item: dict) -> tuple[int, int | float] | None:
+def read_buy_affordability(
+    journal_dir: Path, item: dict
+) -> tuple[int, int | float] | None:
     """Read a usable balance and unit price, or leave affordability unknown."""
     try:
         status = read_status(journal_dir)
@@ -325,16 +339,30 @@ def read_buy_affordability(journal_dir: Path, item: dict) -> tuple[int, int | fl
     price = item.get("BuyPrice")
     if isinstance(balance, bool) or not isinstance(balance, int) or balance < 0:
         return None
-    if isinstance(price, bool) or not isinstance(price, (int, float)) or not isfinite(price) or price <= 0:
+    if (
+        isinstance(price, bool)
+        or not isinstance(price, (int, float))
+        or not isfinite(price)
+        or price <= 0
+    ):
         return None
     return balance, price
 
 
-def unaffordable_top_up(market_path: Path, target: str) -> tuple[int, int | float] | None:
+def unaffordable_top_up(
+    market_path: Path, target: str
+) -> tuple[int, int | float] | None:
     try:
         data = json.loads(market_path.read_text(encoding="utf-8"))
         items = data.get("Items", [])
-        item = next((item for item in items if isinstance(item, dict) and cargo_item_matches_commodity(item, target)), None)
+        item = next(
+            (
+                item
+                for item in items
+                if isinstance(item, dict) and cargo_item_matches_commodity(item, target)
+            ),
+            None,
+        )
     except (OSError, ValueError, TypeError, AttributeError):
         return None
     if item is None:
@@ -351,7 +379,11 @@ def _read_buy_quantity_limit(
 ) -> tuple[int | None, str]:
     available_space = _read_available_cargo_space(journal_dir)
     stock = item.get("Stock", 0)
-    stock_units = int(stock) if isinstance(stock, (int, float)) and not isinstance(stock, bool) else None
+    stock_units = (
+        int(stock)
+        if isinstance(stock, (int, float)) and not isinstance(stock, bool)
+        else None
+    )
     if stock_units is not None:
         stock_units = max(0, stock_units)
 
@@ -493,10 +525,14 @@ def _read_market_status(
         sleeper(min(0.1, remaining))
 
 
-def _market_docked_failure(status: ShipStatus | None, side: str) -> RoutineResult | None:
+def _market_docked_failure(
+    status: ShipStatus | None, side: str
+) -> RoutineResult | None:
     action = "MarketBuy" if side == "buy" else "MarketSell"
     if status is None:
-        return _market_error(action, f"cannot confirm docked during {side}: Status.json unavailable")
+        return _market_error(
+            action, f"cannot confirm docked during {side}: Status.json unavailable"
+        )
     if not status.flags.docked:
         return _market_error(action, f"undocked during {side}")
     return None
@@ -521,7 +557,9 @@ def _open_commodities_market(
         progress_fn=progress_fn,
     )
     if dispatch.status != "ok":
-        return RoutineResult(action="UI_Back", dispatch=dispatch, details={"phase": "reset"})
+        return RoutineResult(
+            action="UI_Back", dispatch=dispatch, details={"phase": "reset"}
+        )
 
     progress_fn("Navigating to commodities market...")
 
@@ -529,21 +567,32 @@ def _open_commodities_market(
     # unchanged docked-menu focus, and never navigate until services is confirmed.
     for attempt in range(3):
         if attempt:
-            status = _read_market_status(read_status_fn, time_fn=time_fn, sleeper=sleeper)
+            status = _read_market_status(
+                read_status_fn, time_fn=time_fn, sleeper=sleeper
+            )
             failure = _market_docked_failure(status, side)
             if failure is not None:
                 return failure
             if status.gui_focus == 5:
                 break
             if status.gui_focus != 0:
-                return _market_error("UI_Select", f"Starport Services did not open (GuiFocus {status.gui_focus})")
+                return _market_error(
+                    "UI_Select",
+                    f"Starport Services did not open (GuiFocus {status.gui_focus})",
+                )
         progress_fn("  UI_Select (enter station services)")
         dispatch = controls.ui_select()
         if dispatch.status != "ok":
-            return RoutineResult(action=dispatch.action, dispatch=dispatch, details={"phase": "navigate_to_market"})
+            return RoutineResult(
+                action=dispatch.action,
+                dispatch=dispatch,
+                details={"phase": "navigate_to_market"},
+            )
         deadline = time_fn() + 10.0
         while True:
-            status = _read_market_status(read_status_fn, time_fn=time_fn, sleeper=sleeper)
+            status = _read_market_status(
+                read_status_fn, time_fn=time_fn, sleeper=sleeper
+            )
             failure = _market_docked_failure(status, side)
             if failure is not None:
                 return failure
@@ -556,7 +605,10 @@ def _open_commodities_market(
         if status.gui_focus == 5:
             break
         if status.gui_focus != 0 or attempt == 2:
-            return _market_error("UI_Select", f"Starport Services did not open (GuiFocus {status.gui_focus})")
+            return _market_error(
+                "UI_Select",
+                f"Starport Services did not open (GuiFocus {status.gui_focus})",
+            )
 
     # Focus identifies services, not which page is open. Let its list populate;
     # Market.json's station check still verifies the market after navigation.
@@ -566,7 +618,9 @@ def _open_commodities_market(
     if failure is not None:
         return failure
     if status.gui_focus != 5:
-        return _market_error("UI_Select", f"Starport Services did not open (GuiFocus {status.gui_focus})")
+        return _market_error(
+            "UI_Select", f"Starport Services did not open (GuiFocus {status.gui_focus})"
+        )
 
     for fn, label, delay in [
         (controls.ui_down, "UI_Down (to commodities market)", nav_delay_s),
@@ -575,7 +629,11 @@ def _open_commodities_market(
         progress_fn(f"  {label}")
         dispatch = fn()
         if dispatch.status != "ok":
-            return RoutineResult(action=dispatch.action, dispatch=dispatch, details={"phase": "navigate_to_market"})
+            return RoutineResult(
+                action=dispatch.action,
+                dispatch=dispatch,
+                details={"phase": "navigate_to_market"},
+            )
         if delay > 0:
             sleeper(delay)
 
@@ -667,7 +725,9 @@ def market_buy(
     buy_hold_segments: tuple[MarketBuyHoldSegmentConfig, ...] = (
         MarketBuyHoldSegmentConfig(start=0, function="flat", hold_seconds=3.0),
         MarketBuyHoldSegmentConfig(start=100, function="flat", hold_seconds=5.0),
-        MarketBuyHoldSegmentConfig(start=301, function="log", base_seconds=-12.5627, multiplier=3.0756),
+        MarketBuyHoldSegmentConfig(
+            start=301, function="log", base_seconds=-12.5627, multiplier=3.0756
+        ),
     ),
     trade_timeout_s: float = 30.0,
     skip_station_check: bool = False,
@@ -679,15 +739,26 @@ def market_buy(
     critical_level_multiplier: float = 10.0,
 ) -> RoutineResult:
     return _market_trade(
-        controls, watcher,
-        market_path=market_path, read_status_fn=read_status_fn, target=target, amount=amount, side="buy",
-        step_delay_s=step_delay_s, nav_delay_s=nav_delay_s, max_hold_s=max_hold_s,
+        controls,
+        watcher,
+        market_path=market_path,
+        read_status_fn=read_status_fn,
+        target=target,
+        amount=amount,
+        side="buy",
+        step_delay_s=step_delay_s,
+        nav_delay_s=nav_delay_s,
+        max_hold_s=max_hold_s,
         buy_hold_segments=buy_hold_segments,
         sell_quantity_restore_taps=0,
         sell_quantity_restore_tap_delay_s=0.0,
-        trade_timeout_s=trade_timeout_s, skip_station_check=skip_station_check,
+        trade_timeout_s=trade_timeout_s,
+        skip_station_check=skip_station_check,
         max_attempts=max_attempts,
-        time_fn=time_fn, sleeper=sleeper, progress_fn=progress_fn, announce_fn=announce_fn,
+        time_fn=time_fn,
+        sleeper=sleeper,
+        progress_fn=progress_fn,
+        announce_fn=announce_fn,
         critical_level_multiplier=critical_level_multiplier,
     )
 
@@ -706,7 +777,9 @@ def market_sell(
     buy_hold_segments: tuple[MarketBuyHoldSegmentConfig, ...] = (
         MarketBuyHoldSegmentConfig(start=0, function="flat", hold_seconds=3.0),
         MarketBuyHoldSegmentConfig(start=100, function="flat", hold_seconds=5.0),
-        MarketBuyHoldSegmentConfig(start=301, function="log", base_seconds=-12.5627, multiplier=3.0756),
+        MarketBuyHoldSegmentConfig(
+            start=301, function="log", base_seconds=-12.5627, multiplier=3.0756
+        ),
     ),
     sell_quantity_restore_taps: int = 5,
     sell_quantity_restore_tap_delay_s: float = 0.05,
@@ -720,15 +793,26 @@ def market_sell(
     critical_level_multiplier: float = 10.0,
 ) -> RoutineResult:
     return _market_trade(
-        controls, watcher,
-        market_path=market_path, read_status_fn=read_status_fn, target=target, amount=amount, side="sell",
-        step_delay_s=step_delay_s, nav_delay_s=nav_delay_s, max_hold_s=max_hold_s,
+        controls,
+        watcher,
+        market_path=market_path,
+        read_status_fn=read_status_fn,
+        target=target,
+        amount=amount,
+        side="sell",
+        step_delay_s=step_delay_s,
+        nav_delay_s=nav_delay_s,
+        max_hold_s=max_hold_s,
         buy_hold_segments=buy_hold_segments,
         sell_quantity_restore_taps=sell_quantity_restore_taps,
         sell_quantity_restore_tap_delay_s=sell_quantity_restore_tap_delay_s,
-        trade_timeout_s=trade_timeout_s, skip_station_check=skip_station_check,
+        trade_timeout_s=trade_timeout_s,
+        skip_station_check=skip_station_check,
         max_attempts=max_attempts,
-        time_fn=time_fn, sleeper=sleeper, progress_fn=progress_fn, announce_fn=announce_fn,
+        time_fn=time_fn,
+        sleeper=sleeper,
+        progress_fn=progress_fn,
+        announce_fn=announce_fn,
         critical_level_multiplier=critical_level_multiplier,
     )
 
@@ -763,13 +847,14 @@ def _market_trade(
 
     last_failure: RoutineResult | None = None
     for attempt in range(1, max_attempts + 1):
-        failure = _market_docked_failure(_read_market_status(read_status_fn, time_fn=time_fn, sleeper=sleeper), side)
+        failure = _market_docked_failure(
+            _read_market_status(read_status_fn, time_fn=time_fn, sleeper=sleeper), side
+        )
         if failure is not None:
             return failure
         if attempt > 1:
             progress_fn(
-                f"Retrying {side} of '{target}' "
-                f"(attempt {attempt}/{max_attempts})..."
+                f"Retrying {side} of '{target}' (attempt {attempt}/{max_attempts})..."
             )
             # Bail out of any lingering dialog/list back to station services
             for _ in range(4):
@@ -778,15 +863,26 @@ def _market_trade(
                     sleeper(nav_delay_s)
 
         result = _market_trade_attempt(
-            controls, watcher,
-            market_path=market_path, read_status_fn=read_status_fn, target=target, amount=amount, side=side,
+            controls,
+            watcher,
+            market_path=market_path,
+            read_status_fn=read_status_fn,
+            target=target,
+            amount=amount,
+            side=side,
             event_type=event_type,
-            step_delay_s=step_delay_s, nav_delay_s=nav_delay_s, max_hold_s=max_hold_s,
+            step_delay_s=step_delay_s,
+            nav_delay_s=nav_delay_s,
+            max_hold_s=max_hold_s,
             buy_hold_segments=buy_hold_segments,
             sell_quantity_restore_taps=sell_quantity_restore_taps,
             sell_quantity_restore_tap_delay_s=sell_quantity_restore_tap_delay_s,
-            trade_timeout_s=trade_timeout_s, skip_station_check=skip_station_check,
-            time_fn=time_fn, sleeper=sleeper, progress_fn=progress_fn, announce_fn=announce_fn,
+            trade_timeout_s=trade_timeout_s,
+            skip_station_check=skip_station_check,
+            time_fn=time_fn,
+            sleeper=sleeper,
+            progress_fn=progress_fn,
+            announce_fn=announce_fn,
             critical_level_multiplier=critical_level_multiplier,
         )
 
@@ -841,7 +937,9 @@ def _market_trade_attempt(
     if side == "sell":
         docked, reason = _is_currently_docked(market_path.parent)
         if not docked:
-            return _market_error(event_type, f"sell requires an in-station start: {reason}")
+            return _market_error(
+                event_type, f"sell requires an in-station start: {reason}"
+            )
 
     # The game writes Market.json when the market screen opens. Right after docking the station
     # services screen can still be loading, so the presses that open the market get lost and
@@ -849,7 +947,9 @@ def _market_trade_attempt(
     _ATTEMPTS = 3
     data: dict = {}
     for attempt in range(1, _ATTEMPTS + 1):
-        failure = _market_docked_failure(_read_market_status(read_status_fn, time_fn=time_fn, sleeper=sleeper), side)
+        failure = _market_docked_failure(
+            _read_market_status(read_status_fn, time_fn=time_fn, sleeper=sleeper), side
+        )
         if failure is not None:
             return failure
         navigation_failure = _open_commodities_market(
@@ -864,7 +964,9 @@ def _market_trade_attempt(
         )
         if navigation_failure is not None:
             return navigation_failure
-        failure = _market_docked_failure(_read_market_status(read_status_fn, time_fn=time_fn, sleeper=sleeper), side)
+        failure = _market_docked_failure(
+            _read_market_status(read_status_fn, time_fn=time_fn, sleeper=sleeper), side
+        )
         if failure is not None:
             return failure
         if skip_station_check:
@@ -878,7 +980,9 @@ def _market_trade_attempt(
         if fail_reason is None:
             break
         if attempt < _ATTEMPTS:
-            progress_fn(f"Station check failed (attempt {attempt}/{_ATTEMPTS}): {fail_reason}")
+            progress_fn(
+                f"Station check failed (attempt {attempt}/{_ATTEMPTS}): {fail_reason}"
+            )
             progress_fn("  Market may not have opened; backing out to open it again...")
         else:
             return _market_error_with_back_out(
@@ -897,7 +1001,9 @@ def _market_trade_attempt(
     sorted_items = (
         _market_buy_list(items)
         if side == "buy"
-        else _market_sell_list_for_cargo(items, _read_cargo_inventory(market_path.parent), item)
+        else _market_sell_list_for_cargo(
+            items, _read_cargo_inventory(market_path.parent), item
+        )
     )
     try:
         item_index = _market_item_index(sorted_items, target)
@@ -922,7 +1028,9 @@ def _market_trade_attempt(
             phase="resolve_target",
         )
 
-    progress_fn(f"Target '{target}' at position {item_index} in {side} list ({len(sorted_items)} items)")
+    progress_fn(
+        f"Target '{target}' at position {item_index} in {side} list ({len(sorted_items)} items)"
+    )
     _report_market_level(
         item,
         journal_dir=market_path.parent,
@@ -937,14 +1045,22 @@ def _market_trade_attempt(
         progress_fn("  UI_Down (BUY -> SELL tab)")
         dispatch = controls.ui_down()
         if dispatch.status != "ok":
-            return RoutineResult(action="UI_Down", dispatch=dispatch, details={"phase": "navigate_to_sell_tab"})
+            return RoutineResult(
+                action="UI_Down",
+                dispatch=dispatch,
+                details={"phase": "navigate_to_sell_tab"},
+            )
         if nav_delay_s > 0:
             sleeper(nav_delay_s)
 
         progress_fn("  UI_Select (enter SELL tab)")
         dispatch = controls.ui_select()
         if dispatch.status != "ok":
-            return RoutineResult(action="UI_Select", dispatch=dispatch, details={"phase": "navigate_to_sell_tab"})
+            return RoutineResult(
+                action="UI_Select",
+                dispatch=dispatch,
+                details={"phase": "navigate_to_sell_tab"},
+            )
         if step_delay_s > 0:
             sleeper(step_delay_s)
 
@@ -952,7 +1068,9 @@ def _market_trade_attempt(
     progress_fn("  UI_Right (enter commodity list)")
     dispatch = controls.ui_right()
     if dispatch.status != "ok":
-        return RoutineResult(action="UI_Right", dispatch=dispatch, details={"phase": "enter_list"})
+        return RoutineResult(
+            action="UI_Right", dispatch=dispatch, details={"phase": "enter_list"}
+        )
     if step_delay_s > 0:
         sleeper(step_delay_s)
 
@@ -962,7 +1080,11 @@ def _market_trade_attempt(
         for _ in range(item_index):
             dispatch = controls.ui_down()
             if dispatch.status != "ok":
-                return RoutineResult(action="UI_Down", dispatch=dispatch, details={"phase": "navigate_to_item"})
+                return RoutineResult(
+                    action="UI_Down",
+                    dispatch=dispatch,
+                    details={"phase": "navigate_to_item"},
+                )
             if nav_delay_s > 0:
                 sleeper(nav_delay_s)
 
@@ -970,7 +1092,9 @@ def _market_trade_attempt(
     progress_fn(f"  UI_Select (open '{target}' dialog)")
     dispatch = controls.ui_select()
     if dispatch.status != "ok":
-        return RoutineResult(action="UI_Select", dispatch=dispatch, details={"phase": "select_item"})
+        return RoutineResult(
+            action="UI_Select", dispatch=dispatch, details={"phase": "select_item"}
+        )
     if step_delay_s > 0:
         sleeper(step_delay_s)
 
@@ -995,20 +1119,33 @@ def _market_trade_attempt(
     if side == "buy":
         if amount == "MAX":
             hold_s = max_hold_s
-            buy_limit, buy_limit_reason = _read_buy_quantity_limit(market_path.parent, item)
+            buy_limit, buy_limit_reason = _read_buy_quantity_limit(
+                market_path.parent, item
+            )
             expected_count = buy_limit
             if buy_limit == 0:
-                progress_fn(f"Warning: no units available to buy ({buy_limit_reason}); continuing with current load.")
+                progress_fn(
+                    f"Warning: no units available to buy ({buy_limit_reason}); continuing with current load."
+                )
                 announce_fn(
                     AnnouncementId.MARKET_BUY_NONE_AVAILABLE,
                     commodity_name=_market_localised(item, "Name"),
                 )
                 back_dispatch = _market_back_out_to_station_menu(
-                    controls, step_delay_s=step_delay_s, sleeper=sleeper, progress_fn=progress_fn,
+                    controls,
+                    step_delay_s=step_delay_s,
+                    sleeper=sleeper,
+                    progress_fn=progress_fn,
                 )
                 return RoutineResult(
-                    action=event_type, dispatch=back_dispatch,
-                    details={"target": target, "amount": str(amount), "side": side, "expected_count": 0},
+                    action=event_type,
+                    dispatch=back_dispatch,
+                    details={
+                        "target": target,
+                        "amount": str(amount),
+                        "side": side,
+                        "expected_count": 0,
+                    },
                 )
             if buy_limit is not None:
                 hold_s, hold_detail = _buy_hold_duration_for_quantity(
@@ -1028,7 +1165,11 @@ def _market_trade_attempt(
                 )
             qty_dispatch = controls.ui_right(hold_s=hold_s)
             if qty_dispatch.status != "ok":
-                return RoutineResult(action="UI_Right", dispatch=qty_dispatch, details={"phase": "set_quantity"})
+                return RoutineResult(
+                    action="UI_Right",
+                    dispatch=qty_dispatch,
+                    details={"phase": "set_quantity"},
+                )
         else:
             qty = int(amount)
             expected_count = qty
@@ -1037,7 +1178,11 @@ def _market_trade_attempt(
             for _ in range(qty):
                 qty_dispatch = controls.ui_right()
                 if qty_dispatch.status != "ok":
-                    return RoutineResult(action="UI_Right", dispatch=qty_dispatch, details={"phase": "set_quantity"})
+                    return RoutineResult(
+                        action="UI_Right",
+                        dispatch=qty_dispatch,
+                        details={"phase": "set_quantity"},
+                    )
                 if step_delay_s > 0:
                     sleeper(step_delay_s)
             if qty_dispatch is None:
@@ -1057,7 +1202,10 @@ def _market_trade_attempt(
                         dispatch=qty_dispatch,
                         details={"phase": "set_quantity"},
                     )
-                if sell_quantity_restore_tap_delay_s > 0 and tap_index < sell_quantity_restore_taps - 1:
+                if (
+                    sell_quantity_restore_tap_delay_s > 0
+                    and tap_index < sell_quantity_restore_taps - 1
+                ):
                     sleeper(sell_quantity_restore_tap_delay_s)
         else:
             qty = int(amount)
@@ -1083,14 +1231,18 @@ def _market_trade_attempt(
     progress_fn(f"  UI_Down (to {confirm_label} button)")
     dispatch = controls.ui_down()
     if dispatch.status != "ok":
-        return RoutineResult(action="UI_Down", dispatch=dispatch, details={"phase": "confirm"})
+        return RoutineResult(
+            action="UI_Down", dispatch=dispatch, details={"phase": "confirm"}
+        )
     if nav_delay_s > 0:
         sleeper(nav_delay_s)
 
     progress_fn(f"  UI_Select (confirm {confirm_label})")
     trade_dispatch = controls.ui_select()
     if trade_dispatch.status != "ok":
-        return RoutineResult(action="UI_Select", dispatch=trade_dispatch, details={"phase": "confirm"})
+        return RoutineResult(
+            action="UI_Select", dispatch=trade_dispatch, details={"phase": "confirm"}
+        )
 
     # Wait for journal confirmation
     progress_fn(f"Waiting for {event_type} event (timeout {trade_timeout_s:.0f}s)...")
@@ -1193,7 +1345,11 @@ def _market_trade_attempt(
         dispatch=trade_dispatch,
         trigger_event=trade_event,
         details={
-            "target": target, "amount": str(amount), "side": side,
-            **({"expected_count": expected_count} if expected_count is not None else {}),
+            "target": target,
+            "amount": str(amount),
+            "side": side,
+            **(
+                {"expected_count": expected_count} if expected_count is not None else {}
+            ),
         },
     )

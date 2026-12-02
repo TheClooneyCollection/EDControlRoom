@@ -6,7 +6,9 @@ from edcr.timing import TimingChannelConfig, TimingConfig, TimingSampler
 
 
 def _config(*, enabled: bool = True) -> TimingConfig:
-    channel = TimingChannelConfig(sigma=0.2, min_factor=0.8, max_factor=1.3, min_seconds=0.02)
+    channel = TimingChannelConfig(
+        sigma=0.2, min_factor=0.8, max_factor=1.3, min_seconds=0.02
+    )
     return TimingConfig(
         enabled=enabled,
         distribution="log_normal",
@@ -36,15 +38,34 @@ class TimingSamplerTests(unittest.TestCase):
 
     def test_legacy_factors_cannot_shorten_any_channel(self) -> None:
         for minimum, maximum in ((0.65, 1.75), (0.8, 0.9), (1.1, 1.3)):
-            channel = TimingChannelConfig(sigma=0.2, min_factor=minimum, max_factor=maximum, min_seconds=0.02)
+            channel = TimingChannelConfig(
+                sigma=0.2, min_factor=minimum, max_factor=maximum, min_seconds=0.02
+            )
             sampler = TimingSampler(
-                TimingConfig(enabled=True, distribution="log_normal", delay=channel, hold=channel, typing=channel),
+                TimingConfig(
+                    enabled=True,
+                    distribution="log_normal",
+                    delay=channel,
+                    hold=channel,
+                    typing=channel,
+                ),
                 normal_sampler=lambda mu, sigma: -10.0,
             )
-            for sample in (sampler.sample_delay, sampler.sample_hold, sampler.sample_typing_delay):
+            for sample in (
+                sampler.sample_delay,
+                sampler.sample_hold,
+                sampler.sample_typing_delay,
+            ):
                 for seconds in (0.01, 0.1, 3.0):
-                    with self.subTest(minimum=minimum, maximum=maximum, channel=sample.__name__, seconds=seconds):
-                        self.assertAlmostEqual(sample(seconds), max(0.02, seconds * max(1.0, minimum)))
+                    with self.subTest(
+                        minimum=minimum,
+                        maximum=maximum,
+                        channel=sample.__name__,
+                        seconds=seconds,
+                    ):
+                        self.assertAlmostEqual(
+                            sample(seconds), max(0.02, seconds * max(1.0, minimum))
+                        )
                 self.assertEqual(sample(0.0), 0.0)
                 self.assertEqual(sample(-0.1), 0.0)
 

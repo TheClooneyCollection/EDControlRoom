@@ -5,7 +5,9 @@ from pathlib import Path
 from edcr.actions import ActionDispatchResult
 from edcr.binding_lookup import NormalizedBinding
 
-_OK = ActionDispatchResult(action="ok", status="ok", binding=NormalizedBinding(key="x", modifier=None))
+_OK = ActionDispatchResult(
+    action="ok", status="ok", binding=NormalizedBinding(key="x", modifier=None)
+)
 
 
 class FakeShipControls:
@@ -21,30 +23,46 @@ class FakeShipControls:
         self._jump_result = jump_result or set_speed_zero_result
         self._supercruise_result = supercruise_result
 
-    def _dispatch(self, action: str, repeat: int, hold_s: float) -> ActionDispatchResult:
+    def _dispatch(
+        self, action: str, repeat: int, hold_s: float
+    ) -> ActionDispatchResult:
         self.calls.append({"action": action, "repeat": repeat, "hold_s": hold_s})
         return self._set_speed_zero_result
 
-    def set_speed_zero(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
-        self.calls.append({"action": "SetSpeedZero", "repeat": repeat, "hold_s": hold_s})
+    def set_speed_zero(
+        self, repeat: int = 1, hold_s: float = 0.0
+    ) -> ActionDispatchResult:
+        self.calls.append(
+            {"action": "SetSpeedZero", "repeat": repeat, "hold_s": hold_s}
+        )
         return self._set_speed_zero_result
 
-    def set_speed_full(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
+    def set_speed_full(
+        self, repeat: int = 1, hold_s: float = 0.0
+    ) -> ActionDispatchResult:
         self.calls.append({"action": "SetSpeed100", "repeat": repeat, "hold_s": hold_s})
         return self._set_speed_zero_result
 
-    def deploy_hardpoint_toggle(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
+    def deploy_hardpoint_toggle(
+        self, repeat: int = 1, hold_s: float = 0.0
+    ) -> ActionDispatchResult:
         return self._dispatch("DeployHardpointToggle", repeat, hold_s)
 
-    def hyper_super_combination(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
-        self.calls.append({"action": "HyperSuperCombination", "repeat": repeat, "hold_s": hold_s})
+    def hyper_super_combination(
+        self, repeat: int = 1, hold_s: float = 0.0
+    ) -> ActionDispatchResult:
+        self.calls.append(
+            {"action": "HyperSuperCombination", "repeat": repeat, "hold_s": hold_s}
+        )
         return self._jump_result
 
     def supercruise(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
         self.calls.append({"action": "Supercruise", "repeat": repeat, "hold_s": hold_s})
         return self._supercruise_result or self._set_speed_zero_result
 
-    def head_look_reset(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
+    def head_look_reset(
+        self, repeat: int = 1, hold_s: float = 0.0
+    ) -> ActionDispatchResult:
         return self._dispatch("HeadLookReset", repeat, hold_s)
 
     def ui_up(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
@@ -65,19 +83,27 @@ class FakeShipControls:
     def ui_left(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
         return self._dispatch("UI_Left", repeat, hold_s)
 
-    def focus_left_panel(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
+    def focus_left_panel(
+        self, repeat: int = 1, hold_s: float = 0.0
+    ) -> ActionDispatchResult:
         return self._dispatch("FocusLeftPanel", repeat, hold_s)
 
-    def cycle_next_panel(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
+    def cycle_next_panel(
+        self, repeat: int = 1, hold_s: float = 0.0
+    ) -> ActionDispatchResult:
         return self._dispatch("CycleNextPanel", repeat, hold_s)
 
-    def cycle_previous_panel(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
+    def cycle_previous_panel(
+        self, repeat: int = 1, hold_s: float = 0.0
+    ) -> ActionDispatchResult:
         return self._dispatch("CyclePreviousPanel", repeat, hold_s)
 
     def boost(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
         return self._dispatch("UseBoostJuice", repeat, hold_s)
 
-    def galaxy_map_open(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
+    def galaxy_map_open(
+        self, repeat: int = 1, hold_s: float = 0.0
+    ) -> ActionDispatchResult:
         return self._dispatch("GalaxyMapOpen", repeat, hold_s)
 
     def cam_zoom_in(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
@@ -98,13 +124,15 @@ class FakeShipControls:
         hold_s: float | None = None,
     ) -> ActionDispatchResult:
         planned_hold_s = 0.0 if hold_s is None else hold_s
-        self.calls.append({
-            "action": f"raw:{key}",
-            "key": key,
-            "modifier": modifier,
-            "repeat": repeat,
-            "hold_s": planned_hold_s,
-        })
+        self.calls.append(
+            {
+                "action": f"raw:{key}",
+                "key": key,
+                "modifier": modifier,
+                "repeat": repeat,
+                "hold_s": planned_hold_s,
+            }
+        )
         return _OK
 
 

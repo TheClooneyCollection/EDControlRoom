@@ -3,6 +3,7 @@
 `HubLinkSession.receive` turns one frame from a peer into the frames to send back, with no I/O,
 so the websocket glue in the server stays thin and tests drive sessions directly.
 """
+
 from __future__ import annotations
 
 import sqlite3
@@ -15,7 +16,13 @@ from edcr.eddn.store import EddnStore
 from edcr.hub.history import CentralHistory, HubRuns
 from edcr.hub.peer import NodeHello, iso_utc
 from edcr.hub.protocol import (
-    ITEM_HAUL_RUN, ITEM_JOURNAL_EVENTS, ITEM_MARKET, ITEM_STATION_FACTS, LinkReply, decode_update, response_frame,
+    ITEM_HAUL_RUN,
+    ITEM_JOURNAL_EVENTS,
+    ITEM_MARKET,
+    ITEM_STATION_FACTS,
+    LinkReply,
+    decode_update,
+    response_frame,
 )
 from edcr.hub.relay import RELAY_FRAMES, HubRelay
 from edcr.hub.voice import CALLOUT_FRAME, HubVoice
@@ -55,7 +62,13 @@ class NodeRegistry:
         self._now = now
         self._lock = threading.Lock()
         self._nodes: dict[str, _Node] = {
-            local.node_id: _Node(local, local=True, connected=True, connected_since=now(), last_contact=None),
+            local.node_id: _Node(
+                local,
+                local=True,
+                connected=True,
+                connected_since=now(),
+                last_contact=None,
+            ),
         }
 
     def connect(self, hello: NodeHello) -> int:
@@ -63,8 +76,14 @@ class NodeRegistry:
             node = self._nodes.get(hello.node_id)
             generation = node.generation + 1 if node is not None else 1
             at = self._now()
-            self._nodes[hello.node_id] = _Node(hello, local=False, connected=True, connected_since=at,
-                                               last_contact=at, generation=generation)
+            self._nodes[hello.node_id] = _Node(
+                hello,
+                local=False,
+                connected=True,
+                connected_since=at,
+                last_contact=at,
+                generation=generation,
+            )
             return generation
 
     def set_state(self, node_id: str, state: dict[str, Any]) -> None:
@@ -91,7 +110,10 @@ class NodeRegistry:
 
     def nodes(self) -> list[dict[str, Any]]:
         with self._lock:
-            nodes = sorted(self._nodes.values(), key=lambda node: (not node.local, node.hello.name.casefold()))
+            nodes = sorted(
+                self._nodes.values(),
+                key=lambda node: (not node.local, node.hello.name.casefold()),
+            )
             now = self._now()
             return [
                 {
@@ -102,7 +124,9 @@ class NodeRegistry:
                     "connected": node.connected,
                     "connected_since": iso_utc(node.connected_since),
                     # The local node is this process, so it is always in contact.
-                    "last_contact_at": iso_utc(now if node.local else node.last_contact),
+                    "last_contact_at": iso_utc(
+                        now if node.local else node.last_contact
+                    ),
                     "state": node.state if node.connected else None,
                 }
                 for node in nodes
@@ -112,12 +136,18 @@ class NodeRegistry:
         """The ship a node last reported, kept after it goes offline (None before its first report)."""
         with self._lock:
             node = self._nodes.get(node_id)
-            ship = node.state.get("ship") if node is not None and node.state is not None else None
+            ship = (
+                node.state.get("ship")
+                if node is not None and node.state is not None
+                else None
+            )
             return ship if isinstance(ship, dict) else None
 
     def connected_peers(self) -> int:
         with self._lock:
-            return sum(1 for node in self._nodes.values() if node.connected and not node.local)
+            return sum(
+                1 for node in self._nodes.values() if node.connected and not node.local
+            )
 
 
 @dataclass(frozen=True)
@@ -175,7 +205,11 @@ class HubLinkSession:
             return self._refuse("frames must be JSON objects")
         kind = frame.get("type")
         if self.hello is None:
-            return self._hello(frame) if kind == "hello" else self._refuse("say hello first")
+            return (
+                self._hello(frame)
+                if kind == "hello"
+                else self._refuse("say hello first")
+            )
         self._registry.touch(self.hello.node_id)
         if kind == "ping":
             return [{"type": "pong"}]
@@ -208,14 +242,28 @@ class HubLinkSession:
             return self._refuse("hello needs a node_id")
         local = self._registry.local
         if node_id == local.node_id:
-            return self._refuse("this peer has the hub's own node id; delete the copied node id file on the peer")
-        self.hello = NodeHello(node_id=node_id, name=str(frame.get("name") or node_id),
-                               version=str(frame.get("version") or ""))
+            return self._refuse(
+                "this peer has the hub's own node id; delete the copied node id file on the peer"
+            )
+        self.hello = NodeHello(
+            node_id=node_id,
+            name=str(frame.get("name") or node_id),
+            version=str(frame.get("version") or ""),
+        )
         self._generation = self._registry.connect(self.hello)
-        self._log(f"Peer {self.label} connected (node {node_id}, version {self.hello.version or '?'})")
+        self._log(
+            f"Peer {self.label} connected (node {node_id}, version {self.hello.version or '?'})"
+        )
         self._relay.attach(self.hello, self._generation, self._send)
         self._linked(node_id)
-        return [{"type": "welcome", "node_id": local.node_id, "name": local.name, "version": local.version}]
+        return [
+            {
+                "type": "welcome",
+                "node_id": local.node_id,
+                "name": local.name,
+                "version": local.version,
+            }
+        ]
 
     def _refuse(self, detail: str) -> list[dict[str, Any]]:
         self.closed = True
@@ -228,7 +276,9 @@ class HubLinkSession:
         except BadItem as exc:
             self._log(f"Peer {self.label}: dropped outbox item {seq}: {exc}")
             return {"type": "ack", "seq": seq, "error": str(exc)}
-        except Exception as exc:  # Kept on the peer and sent again on its next connection.
+        except (
+            Exception
+        ) as exc:  # Kept on the peer and sent again on its next connection.
             self._log(f"Peer {self.label}: could not store outbox item {seq}: {exc}")
             return {"type": "nack", "seq": seq, "error": str(exc)}
         return {"type": "ack", "seq": seq}
@@ -237,7 +287,10 @@ class HubLinkSession:
         request_id = str(frame.get("id"))
         handler = self._handlers.get(str(frame.get("kind")))
         if handler is None:
-            return response_frame(request_id, LinkReply(404, {"detail": f"unknown request {frame.get('kind')!r}"}))
+            return response_frame(
+                request_id,
+                LinkReply(404, {"detail": f"unknown request {frame.get('kind')!r}"}),
+            )
         try:
             reply = handler(frame.get("body"))
         except Exception as exc:  # One failed answer must not end the link.
@@ -246,8 +299,13 @@ class HubLinkSession:
         return response_frame(request_id, reply)
 
 
-def store_link_item(store: EddnStore, runs: HubRuns, journal: JournalStore,
-                    record_market: Callable[[MarketSnapshot], None], log: Callable[[str], None]) -> ItemSink:
+def store_link_item(
+    store: EddnStore,
+    runs: HubRuns,
+    journal: JournalStore,
+    record_market: Callable[[MarketSnapshot], None],
+    log: Callable[[str], None],
+) -> ItemSink:
     """Write a peer's market snapshots and station facts into the hub's store, newest wins, its
     haul runs into the central history, once per run key and node, and its journal lines into the
     journal store under its node id. `record_market` also lists each market on the hub's Markets
@@ -266,7 +324,9 @@ def store_link_item(store: EddnStore, runs: HubRuns, journal: JournalStore,
             except ValueError as exc:
                 raise BadItem(str(exc)) from exc
             if added:
-                log(f"Haul history: run from {node.name} ({body.get('status')}, ended {body.get('ended_at')})")
+                log(
+                    f"Haul history: run from {node.name} ({body.get('status')}, ended {body.get('ended_at')})"
+                )
             return
         if kind == ITEM_MARKET:
             snapshot = snapshot_from_entry(body)
@@ -275,7 +335,9 @@ def store_link_item(store: EddnStore, runs: HubRuns, journal: JournalStore,
             result = import_markets(store, (snapshot,))
             record_market(snapshot)
             if result:
-                log(f"Market DB peer market {snapshot.station}: {'written' if result[0].written else 'already in the DB'}")
+                log(
+                    f"Market DB peer market {snapshot.station}: {'written' if result[0].written else 'already in the DB'}"
+                )
             return
         if kind == ITEM_STATION_FACTS:
             update = decode_update(body)
@@ -283,7 +345,9 @@ def store_link_item(store: EddnStore, runs: HubRuns, journal: JournalStore,
                 raise BadItem("not a station or system fact")
             try:
                 store.save([update])
-            except sqlite3.InterfaceError as exc:  # Wrongly typed values can never be stored.
+            except (
+                sqlite3.InterfaceError
+            ) as exc:  # Wrongly typed values can never be stored.
                 raise BadItem(str(exc)) from exc
             return
         # A newer peer's kind: kept on the peer until this hub is updated, never dropped.

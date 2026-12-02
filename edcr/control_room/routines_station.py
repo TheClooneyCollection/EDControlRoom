@@ -1,4 +1,5 @@
 """Station routine launchers (dock, undock)."""
+
 from __future__ import annotations
 
 from edcr.control_room.interfaces import RoutineHost
@@ -22,7 +23,11 @@ def cmd_dock(app: RoutineHost, *, skip_delay: bool = False) -> None:
     supercruise_exit_settle = app._config.controls.dock_supercruise_exit_settle_seconds
     watcher = app._make_watcher()
 
-    label = "dock (waiting for supercruise exit)" if wait_for_scx else "dock (already in space)"
+    label = (
+        "dock (waiting for supercruise exit)"
+        if wait_for_scx
+        else "dock (already in space)"
+    )
     app._start_delayed_routine(
         description=label,
         start_message=f"Starting {label}, auto-refuel/repair on...",

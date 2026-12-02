@@ -202,7 +202,9 @@ class PiperSpeechBackend:
 
     def _synthesize(self, line: str) -> str:
         if self._process is None or self._process.poll() is not None:
-            self._process = self._start_process(piper_command(self._voice, output_dir=self._output_dir))
+            self._process = self._start_process(
+                piper_command(self._voice, output_dir=self._output_dir)
+            )
         # piper-tts reads one utterance per stdin line and logs `Wrote <path>` to stderr once the wav is complete.
         wav_path = ""
         try:
@@ -247,10 +249,16 @@ def piper_model_defaults(model: Path) -> dict[str, float]:
     """The values piper uses for unset tuning keys: the model's `inference` block, then piper's fallbacks."""
     defaults = dict(_PIPER_BASE_DEFAULTS)
     try:
-        inference = json.loads(Path(f"{model}.json").read_text(encoding="utf-8")).get("inference", {})
+        inference = json.loads(Path(f"{model}.json").read_text(encoding="utf-8")).get(
+            "inference", {}
+        )
     except (OSError, ValueError, AttributeError):
         return defaults
-    for key, model_key in (("length_scale", "length_scale"), ("noise_scale", "noise_scale"), ("noise_w_scale", "noise_w")):
+    for key, model_key in (
+        ("length_scale", "length_scale"),
+        ("noise_scale", "noise_scale"),
+        ("noise_w_scale", "noise_w"),
+    ):
         value = inference.get(model_key) if isinstance(inference, dict) else None
         if isinstance(value, (int, float)) and not isinstance(value, bool):
             defaults[key] = float(value)
@@ -291,20 +299,35 @@ def _wav_player(platform_name: str) -> Callable[[str], object] | None:
         import winsound
 
         return lambda wav_path: winsound.PlaySound(wav_path, winsound.SND_FILENAME)
-    player = next((name for name in _WAV_PLAYERS.get(platform_name, ()) if which(name)), None)
+    player = next(
+        (name for name in _WAV_PLAYERS.get(platform_name, ()) if which(name)), None
+    )
     if player is None:
         return None
-    env = audio_env(os.environ, runtime_dir_exists=os.path.isdir) if platform_name == "linux" else None
+    env = (
+        audio_env(os.environ, runtime_dir_exists=os.path.isdir)
+        if platform_name == "linux"
+        else None
+    )
 
     def play(wav_path: str) -> None:
-        result = subprocess.run([player, wav_path], check=False, capture_output=True, text=True, env=env)
+        result = subprocess.run(
+            [player, wav_path], check=False, capture_output=True, text=True, env=env
+        )
         if result.returncode != 0:
-            logger.warning("TTS playback failed (%s exit %s): %s", player, result.returncode, result.stderr.strip())
+            logger.warning(
+                "TTS playback failed (%s exit %s): %s",
+                player,
+                result.returncode,
+                result.stderr.strip(),
+            )
 
     return play
 
 
-def audio_env(environ: Mapping[str, str], *, runtime_dir_exists: Callable[[str], bool]) -> dict[str, str]:
+def audio_env(
+    environ: Mapping[str, str], *, runtime_dir_exists: Callable[[str], bool]
+) -> dict[str, str]:
     """PipeWire and PulseAudio clients find the sound server through XDG_RUNTIME_DIR, which
     processes started outside a login session (systemd-run scopes, some ssh/tmux setups) lack."""
     env = dict(environ)
@@ -315,7 +338,9 @@ def audio_env(environ: Mapping[str, str], *, runtime_dir_exists: Callable[[str],
     return env
 
 
-def build_speech_backend(platform_name: str, piper: PiperVoiceConfig | None) -> SpeechBackend:
+def build_speech_backend(
+    platform_name: str, piper: PiperVoiceConfig | None
+) -> SpeechBackend:
     platform_name = platform_name.lower()
     if piper is not None and (play := _wav_player(platform_name)) is not None:
         return PiperSpeechBackend(piper, start_process=_start_piper_process, play=play)
@@ -356,7 +381,9 @@ class QueuedSpeaker:
                 and any(queued.collapse_key == collapse_key for queued in self._pending)
             ):
                 self._pending = deque(
-                    queued for queued in self._pending if queued.collapse_key != collapse_key
+                    queued
+                    for queued in self._pending
+                    if queued.collapse_key != collapse_key
                 )
             while len(self._pending) >= self._max_backlog:
                 self._pending.popleft()
@@ -405,7 +432,11 @@ class TTSAnnouncer:
         self._last_text = ""
         # Set while the hub voices this node's callouts instead (`edcr.hub.voice`); `say` still speaks.
         self.muted = False
-        selected_backend = backend if backend is not None else build_speech_backend(platform_name, config.piper)
+        selected_backend = (
+            backend
+            if backend is not None
+            else build_speech_backend(platform_name, config.piper)
+        )
         self._backend = selected_backend
         if config.enabled and not isinstance(selected_backend, NullSpeechBackend):
             self._speaker = QueuedSpeaker(selected_backend)
@@ -417,7 +448,11 @@ class TTSAnnouncer:
     @property
     def piper_voice(self) -> PiperVoiceConfig | None:
         """The live Piper voice, or None when speech runs through another backend."""
-        return self._backend.voice if isinstance(self._backend, PiperSpeechBackend) else None
+        return (
+            self._backend.voice
+            if isinstance(self._backend, PiperSpeechBackend)
+            else None
+        )
 
     def configure_piper(self, voice: PiperVoiceConfig) -> bool:
         if not isinstance(self._backend, PiperSpeechBackend):
@@ -460,16 +495,19 @@ class TTSAnnouncer:
         text = str(name).strip() if name is not None else ""
         self._commander_name = text or None
 
-    def render_announcement(self, message_id: AnnouncementId, /, **values: object) -> str | None:
+    def render_announcement(
+        self, message_id: AnnouncementId, /, **values: object
+    ) -> str | None:
         """The line to publish and speak; None for a disabled message, so pages and the hub skip it too."""
         template = self._phrases.get(message_id)
         if not template or message_id in self._disabled:
             return None
         normalized_values = {
-            key: normalize_tts_value(key, value)
-            for key, value in values.items()
+            key: normalize_tts_value(key, value) for key, value in values.items()
         }
-        rendered = template.format(title=self._resolve_title(), **normalized_values).strip()
+        rendered = template.format(
+            title=self._resolve_title(), **normalized_values
+        ).strip()
         if not rendered or rendered == self._last_text:
             return None
         return rendered

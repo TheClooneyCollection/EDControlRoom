@@ -21,7 +21,9 @@ class _FakeControls:
         self._result_payload = result_payload
 
     def set_speed_zero(self, repeat: int = 1, hold_s: float = 0.0):
-        self.calls.append({"action": "SetSpeedZero", "repeat": repeat, "hold_s": hold_s})
+        self.calls.append(
+            {"action": "SetSpeedZero", "repeat": repeat, "hold_s": hold_s}
+        )
 
         class _Result:
             def __init__(self, payload: dict[str, object]) -> None:
@@ -34,7 +36,9 @@ class _FakeControls:
         return _Result(self._result_payload)
 
     def hyper_super_combination(self, repeat: int = 1, hold_s: float = 0.0):
-        self.calls.append({"action": "HyperSuperCombination", "repeat": repeat, "hold_s": hold_s})
+        self.calls.append(
+            {"action": "HyperSuperCombination", "repeat": repeat, "hold_s": hold_s}
+        )
 
         class _Result:
             def __init__(self, payload: dict[str, object]) -> None:
@@ -47,7 +51,9 @@ class _FakeControls:
         return _Result(self._result_payload)
 
     def focus_left_panel(self, repeat: int = 1, hold_s: float = 0.0):
-        self.calls.append({"action": "FocusLeftPanel", "repeat": repeat, "hold_s": hold_s})
+        self.calls.append(
+            {"action": "FocusLeftPanel", "repeat": repeat, "hold_s": hold_s}
+        )
         return self.set_speed_zero(repeat=repeat, hold_s=hold_s)
 
     def ui_back(self, repeat: int = 1, hold_s: float = 0.0):
@@ -55,11 +61,15 @@ class _FakeControls:
         return self.set_speed_zero(repeat=repeat, hold_s=hold_s)
 
     def cycle_next_panel(self, repeat: int = 1, hold_s: float = 0.0):
-        self.calls.append({"action": "CycleNextPanel", "repeat": repeat, "hold_s": hold_s})
+        self.calls.append(
+            {"action": "CycleNextPanel", "repeat": repeat, "hold_s": hold_s}
+        )
         return self.set_speed_zero(repeat=repeat, hold_s=hold_s)
 
     def cycle_previous_panel(self, repeat: int = 1, hold_s: float = 0.0):
-        self.calls.append({"action": "CyclePreviousPanel", "repeat": repeat, "hold_s": hold_s})
+        self.calls.append(
+            {"action": "CyclePreviousPanel", "repeat": repeat, "hold_s": hold_s}
+        )
         return self.set_speed_zero(repeat=repeat, hold_s=hold_s)
 
     def ui_up(self, repeat: int = 1, hold_s: float = 0.0):
@@ -127,22 +137,36 @@ class RunRoutineCliTests(unittest.TestCase):
             },
         )()
 
-        with patch("tools.run_routine.load_config_with_fallback", return_value=loaded), patch(
-            "tools.run_routine.build_runtime_context",
-            return_value=runtime,
-        ), patch(
-            "tools.run_routine.ShipControls.from_binding_lookup",
-            return_value=fake_controls,
-        ), patch(
-            "tools.run_routine.JournalWatcher",
-            return_value=type("_Watcher", (), {"watch": lambda self: iter(())})(),
-        ), patch(
-            "tools.run_routine.auto_zero_throttle_on_arrival",
-            return_value=fake_result,
-        ) as auto_zero_mock, patch("sys.stdout", new_callable=io.StringIO) as stdout, patch(
-            "sys.stderr", new_callable=io.StringIO
-        ) as stderr:
-            with patch("sys.argv", ["tools/run_routine.py", "--routine", "auto_zero_throttle_on_arrival", "--json"]):
+        with (
+            patch("tools.run_routine.load_config_with_fallback", return_value=loaded),
+            patch(
+                "tools.run_routine.build_runtime_context",
+                return_value=runtime,
+            ),
+            patch(
+                "tools.run_routine.ShipControls.from_binding_lookup",
+                return_value=fake_controls,
+            ),
+            patch(
+                "tools.run_routine.JournalWatcher",
+                return_value=type("_Watcher", (), {"watch": lambda self: iter(())})(),
+            ),
+            patch(
+                "tools.run_routine.auto_zero_throttle_on_arrival",
+                return_value=fake_result,
+            ) as auto_zero_mock,
+            patch("sys.stdout", new_callable=io.StringIO) as stdout,
+            patch("sys.stderr", new_callable=io.StringIO) as stderr,
+        ):
+            with patch(
+                "sys.argv",
+                [
+                    "tools/run_routine.py",
+                    "--routine",
+                    "auto_zero_throttle_on_arrival",
+                    "--json",
+                ],
+            ):
                 exit_code = run_routine.main()
 
         self.assertEqual(exit_code, 0)
@@ -209,31 +233,48 @@ class RunRoutineCliTests(unittest.TestCase):
             },
         )()
 
-        with patch("tools.run_routine.load_config_with_fallback", return_value=loaded), patch(
-            "tools.run_routine.build_runtime_context",
-            return_value=runtime,
-        ) as build_runtime_context_mock, patch(
-            "tools.run_routine.ShipControls.from_binding_lookup",
-            return_value=fake_controls,
-        ), patch(
-            "tools.run_routine.JournalWatcher",
-            return_value=type("_Watcher", (), {"watch": lambda self: iter(()), "poll": lambda self: []})(),
-        ), patch(
-            "tools.run_routine.jump",
-            return_value=fake_result,
-        ) as jump_mock, patch("sys.stdout", new_callable=io.StringIO) as stdout, patch(
-            "sys.stderr", new_callable=io.StringIO
-        ) as stderr:
-            with patch("sys.argv", ["tools/run_routine.py", "--routine", "jump", "--json"]):
+        with (
+            patch("tools.run_routine.load_config_with_fallback", return_value=loaded),
+            patch(
+                "tools.run_routine.build_runtime_context",
+                return_value=runtime,
+            ) as build_runtime_context_mock,
+            patch(
+                "tools.run_routine.ShipControls.from_binding_lookup",
+                return_value=fake_controls,
+            ),
+            patch(
+                "tools.run_routine.JournalWatcher",
+                return_value=type(
+                    "_Watcher",
+                    (),
+                    {"watch": lambda self: iter(()), "poll": lambda self: []},
+                )(),
+            ),
+            patch(
+                "tools.run_routine.jump",
+                return_value=fake_result,
+            ) as jump_mock,
+            patch("sys.stdout", new_callable=io.StringIO) as stdout,
+            patch("sys.stderr", new_callable=io.StringIO) as stderr,
+        ):
+            with patch(
+                "sys.argv", ["tools/run_routine.py", "--routine", "jump", "--json"]
+            ):
                 exit_code = run_routine.main()
 
         self.assertEqual(exit_code, 0)
-        build_runtime_context_mock.assert_called_once_with(loaded.config, actions=["SetSpeedZero", "HyperSuperCombination", "DeployHardpointToggle"])
+        build_runtime_context_mock.assert_called_once_with(
+            loaded.config,
+            actions=["SetSpeedZero", "HyperSuperCombination", "DeployHardpointToggle"],
+        )
         jump_mock.assert_called_once()
         payload = json.loads(stdout.getvalue())
         self.assertEqual(payload["routine"], "jump")
         self.assertEqual(payload["result"]["trigger_event"]["event"], "FSDJump")
-        self.assertEqual(payload["result"]["details"]["followup_action"], "SetSpeedZero")
+        self.assertEqual(
+            payload["result"]["details"]["followup_action"], "SetSpeedZero"
+        )
         self.assertIn("  HyperSuperCombination -> left_shift+j", stderr.getvalue())
         self.assertIn("  SetSpeedZero -> x", stderr.getvalue())
         self.assertIsNone(payload["event_log_path"])
@@ -289,22 +330,35 @@ class RunRoutineCliTests(unittest.TestCase):
             },
         )()
 
-        with patch("tools.run_routine.load_config_with_fallback", return_value=loaded), patch(
-            "tools.run_routine.build_runtime_context",
-            return_value=runtime,
-        ), patch(
-            "tools.run_routine.ShipControls.from_binding_lookup",
-            return_value=fake_controls,
-        ), patch(
-            "tools.run_routine.JournalWatcher",
-            return_value=type("_Watcher", (), {"watch": lambda self: iter(()), "poll": lambda self: []})(),
-        ), patch(
-            "tools.run_routine.station_refuel_menu",
-            return_value=fake_result,
-        ) as station_refuel_menu_mock, patch("sys.stdout", new_callable=io.StringIO) as stdout, patch(
-            "sys.stderr", new_callable=io.StringIO
-        ) as stderr:
-            with patch("sys.argv", ["tools/run_routine.py", "--routine", "station_refuel_menu", "--json"]):
+        with (
+            patch("tools.run_routine.load_config_with_fallback", return_value=loaded),
+            patch(
+                "tools.run_routine.build_runtime_context",
+                return_value=runtime,
+            ),
+            patch(
+                "tools.run_routine.ShipControls.from_binding_lookup",
+                return_value=fake_controls,
+            ),
+            patch(
+                "tools.run_routine.JournalWatcher",
+                return_value=type(
+                    "_Watcher",
+                    (),
+                    {"watch": lambda self: iter(()), "poll": lambda self: []},
+                )(),
+            ),
+            patch(
+                "tools.run_routine.station_refuel_menu",
+                return_value=fake_result,
+            ) as station_refuel_menu_mock,
+            patch("sys.stdout", new_callable=io.StringIO) as stdout,
+            patch("sys.stderr", new_callable=io.StringIO) as stderr,
+        ):
+            with patch(
+                "sys.argv",
+                ["tools/run_routine.py", "--routine", "station_refuel_menu", "--json"],
+            ):
                 exit_code = run_routine.main()
 
         self.assertEqual(exit_code, 0)
@@ -315,7 +369,10 @@ class RunRoutineCliTests(unittest.TestCase):
         self.assertIn("  UI_Up -> up", stderr.getvalue())
         self.assertIn("  UI_Select -> space", stderr.getvalue())
         self.assertIn("  UI_Down -> down", stderr.getvalue())
-        self.assertIn(f"Watching {runtime.journal.effective_path} for Docked events", stderr.getvalue())
+        self.assertIn(
+            f"Watching {runtime.journal.effective_path} for Docked events",
+            stderr.getvalue(),
+        )
 
     def test_main_runs_dock_routine_and_emits_json(self) -> None:
         fake_controls = _FakeControls({"action": "SetSpeedZero", "status": "ok"})
@@ -380,28 +437,48 @@ class RunRoutineCliTests(unittest.TestCase):
                 "dispatch": fake_controls.set_speed_zero(),
                 "wait_s": 3.0,
                 "trigger_event": {"event": "Docked"},
-                "details": {"auto_refuel": True, "followup_action": "station_refuel_menu"},
+                "details": {
+                    "auto_refuel": True,
+                    "followup_action": "station_refuel_menu",
+                },
             },
         )()
 
-        with patch("tools.run_routine.load_config_with_fallback", return_value=loaded), patch(
-            "tools.run_routine.build_runtime_context",
-            return_value=runtime,
-        ) as build_runtime_context_mock, patch(
-            "tools.run_routine.ShipControls.from_binding_lookup",
-            return_value=fake_controls,
-        ), patch(
-            "tools.run_routine.JournalWatcher",
-            return_value=type("_Watcher", (), {"watch": lambda self: iter(()), "poll": lambda self: []})(),
-        ), patch(
-            "tools.run_routine.dock",
-            return_value=fake_result,
-        ) as dock_mock, patch("sys.stdout", new_callable=io.StringIO) as stdout, patch(
-            "sys.stderr", new_callable=io.StringIO
-        ) as stderr:
+        with (
+            patch("tools.run_routine.load_config_with_fallback", return_value=loaded),
+            patch(
+                "tools.run_routine.build_runtime_context",
+                return_value=runtime,
+            ) as build_runtime_context_mock,
+            patch(
+                "tools.run_routine.ShipControls.from_binding_lookup",
+                return_value=fake_controls,
+            ),
+            patch(
+                "tools.run_routine.JournalWatcher",
+                return_value=type(
+                    "_Watcher",
+                    (),
+                    {"watch": lambda self: iter(()), "poll": lambda self: []},
+                )(),
+            ),
+            patch(
+                "tools.run_routine.dock",
+                return_value=fake_result,
+            ) as dock_mock,
+            patch("sys.stdout", new_callable=io.StringIO) as stdout,
+            patch("sys.stderr", new_callable=io.StringIO) as stderr,
+        ):
             with patch(
                 "sys.argv",
-                ["tools/run_routine.py", "--routine", "dock", "--skip-supercruise-exit", "--auto-refuel", "--json"],
+                [
+                    "tools/run_routine.py",
+                    "--routine",
+                    "dock",
+                    "--skip-supercruise-exit",
+                    "--auto-refuel",
+                    "--json",
+                ],
             ):
                 exit_code = run_routine.main()
 
@@ -427,7 +504,9 @@ class RunRoutineCliTests(unittest.TestCase):
         self.assertEqual(payload["routine"], "dock")
         self.assertEqual(payload["skip_supercruise_exit"], True)
         self.assertEqual(payload["auto_refuel"], True)
-        self.assertEqual(payload["result"]["details"]["followup_action"], "station_refuel_menu")
+        self.assertEqual(
+            payload["result"]["details"]["followup_action"], "station_refuel_menu"
+        )
         self.assertIn(
             f"Watching {runtime.journal.effective_path} for approach and docking events",
             stderr.getvalue(),
@@ -493,24 +572,37 @@ class RunRoutineCliTests(unittest.TestCase):
                 )(),
                 log_path,
             )
-            with patch("tools.run_routine.load_config_with_fallback", return_value=loaded), patch(
-                "tools.run_routine.build_runtime_context",
-                return_value=runtime,
-            ), patch(
-                "tools.run_routine.ShipControls.from_binding_lookup",
-                return_value=fake_controls,
-            ), patch(
-                "tools.run_routine.JournalWatcher",
-                return_value=type("_InnerWatcher", (), {"watch": lambda self: iter(()), "poll": lambda self: []})(),
-            ), patch(
-                "tools.run_routine.LoggingJournalWatcher",
-                return_value=watcher,
-            ), patch(
-                "tools.run_routine.auto_zero_throttle_on_arrival",
-                return_value=fake_result,
-            ), patch("sys.stdout", new_callable=io.StringIO) as stdout, patch(
-                "sys.stderr", new_callable=io.StringIO
-            ) as stderr:
+            with (
+                patch(
+                    "tools.run_routine.load_config_with_fallback", return_value=loaded
+                ),
+                patch(
+                    "tools.run_routine.build_runtime_context",
+                    return_value=runtime,
+                ),
+                patch(
+                    "tools.run_routine.ShipControls.from_binding_lookup",
+                    return_value=fake_controls,
+                ),
+                patch(
+                    "tools.run_routine.JournalWatcher",
+                    return_value=type(
+                        "_InnerWatcher",
+                        (),
+                        {"watch": lambda self: iter(()), "poll": lambda self: []},
+                    )(),
+                ),
+                patch(
+                    "tools.run_routine.LoggingJournalWatcher",
+                    return_value=watcher,
+                ),
+                patch(
+                    "tools.run_routine.auto_zero_throttle_on_arrival",
+                    return_value=fake_result,
+                ),
+                patch("sys.stdout", new_callable=io.StringIO) as stdout,
+                patch("sys.stderr", new_callable=io.StringIO) as stderr,
+            ):
                 with patch(
                     "sys.argv",
                     [
@@ -545,7 +637,9 @@ class RunRoutineCliTests(unittest.TestCase):
                     (),
                     {
                         "effective_path": None,
-                        "cli_source_status": staticmethod(lambda: "auto_detect_not_found"),
+                        "cli_source_status": staticmethod(
+                            lambda: "auto_detect_not_found"
+                        ),
                     },
                 )(),
                 "bindings": type(
@@ -565,13 +659,19 @@ class RunRoutineCliTests(unittest.TestCase):
             },
         )()
 
-        with patch("tools.run_routine.load_config_with_fallback", return_value=loaded), patch(
-            "tools.run_routine.build_runtime_context",
-            return_value=runtime,
-        ), patch("sys.stdout", new_callable=io.StringIO), patch(
-            "sys.stderr", new_callable=io.StringIO
-        ) as stderr:
-            with patch("sys.argv", ["tools/run_routine.py", "--routine", "auto_zero_throttle_on_arrival"]):
+        with (
+            patch("tools.run_routine.load_config_with_fallback", return_value=loaded),
+            patch(
+                "tools.run_routine.build_runtime_context",
+                return_value=runtime,
+            ),
+            patch("sys.stdout", new_callable=io.StringIO),
+            patch("sys.stderr", new_callable=io.StringIO) as stderr,
+        ):
+            with patch(
+                "sys.argv",
+                ["tools/run_routine.py", "--routine", "auto_zero_throttle_on_arrival"],
+            ):
                 exit_code = run_routine.main()
 
         self.assertEqual(exit_code, 2)
@@ -613,19 +713,27 @@ class RunRoutineCliTests(unittest.TestCase):
             },
         )()
 
-        with patch("tools.run_routine.load_config_with_fallback", return_value=loaded), patch(
-            "tools.run_routine.build_runtime_context",
-            return_value=runtime,
-        ), patch(
-            "tools.run_routine.ShipControls.from_binding_lookup",
-            return_value=fake_controls,
-        ), patch(
-            "tools.run_routine.auto_zero_throttle_on_arrival",
-            side_effect=KeyboardInterrupt,
-        ), patch("sys.stdout", new_callable=io.StringIO), patch(
-            "sys.stderr", new_callable=io.StringIO
-        ) as stderr:
-            with patch("sys.argv", ["tools/run_routine.py", "--routine", "auto_zero_throttle_on_arrival"]):
+        with (
+            patch("tools.run_routine.load_config_with_fallback", return_value=loaded),
+            patch(
+                "tools.run_routine.build_runtime_context",
+                return_value=runtime,
+            ),
+            patch(
+                "tools.run_routine.ShipControls.from_binding_lookup",
+                return_value=fake_controls,
+            ),
+            patch(
+                "tools.run_routine.auto_zero_throttle_on_arrival",
+                side_effect=KeyboardInterrupt,
+            ),
+            patch("sys.stdout", new_callable=io.StringIO),
+            patch("sys.stderr", new_callable=io.StringIO) as stderr,
+        ):
+            with patch(
+                "sys.argv",
+                ["tools/run_routine.py", "--routine", "auto_zero_throttle_on_arrival"],
+            ):
                 exit_code = run_routine.main()
 
         self.assertEqual(exit_code, 130)

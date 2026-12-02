@@ -23,7 +23,10 @@ from edcr.control_room.protocol import (
     ActivityLogEntry,
     build_activity_log_entry,
 )
-from edcr.control_room.protocol.events import ActivityLogAppendedEvent, AnnouncementEvent
+from edcr.control_room.protocol.events import (
+    ActivityLogAppendedEvent,
+    AnnouncementEvent,
+)
 from edcr.control_room.protocol.sink import ControlRoomEventSink
 from edcr.control_room_state import CommandHistoryEntry
 from tests.fakes import write_text_plain
@@ -34,8 +37,16 @@ from edcr.tts import AnnouncementId
 
 
 def _make_timing_config() -> TimingConfig:
-    channel = TimingChannelConfig(sigma=0.0, min_factor=1.0, max_factor=1.0, min_seconds=0.0)
-    return TimingConfig(enabled=False, distribution="log_normal", delay=channel, hold=channel, typing=channel)
+    channel = TimingChannelConfig(
+        sigma=0.0, min_factor=1.0, max_factor=1.0, min_seconds=0.0
+    )
+    return TimingConfig(
+        enabled=False,
+        distribution="log_normal",
+        delay=channel,
+        hold=channel,
+        typing=channel,
+    )
 
 
 def _make_config(journal_dir: Path) -> AppConfig:
@@ -62,8 +73,12 @@ def _make_config(journal_dir: Path) -> AppConfig:
             market_buy_max_hold_seconds=10.0,
             market_buy_hold_segments=(
                 MarketBuyHoldSegmentConfig(start=0, function="flat", hold_seconds=1.0),
-                MarketBuyHoldSegmentConfig(start=100, function="linear", seconds_per_ton=0.01),
-                MarketBuyHoldSegmentConfig(start=301, function="log", base_seconds=-4.25, multiplier=1.1829),
+                MarketBuyHoldSegmentConfig(
+                    start=100, function="linear", seconds_per_ton=0.01
+                ),
+                MarketBuyHoldSegmentConfig(
+                    start=301, function="log", base_seconds=-4.25, multiplier=1.1829
+                ),
             ),
             market_sell_quantity_restore_taps=5,
             market_sell_quantity_restore_tap_delay_seconds=0.05,
@@ -95,9 +110,22 @@ def _make_config(journal_dir: Path) -> AppConfig:
 
 def _make_context(journal_dir: Path) -> RuntimeContext:
     resolved = ResolvedPath(
-        configured={"path": str(journal_dir), "status": "ok", "reason": "test journal dir"},
-        auto_detected={"path": str(journal_dir), "status": "ok", "reason": "test journal dir"},
-        effective={"path": str(journal_dir), "status": "ok", "source": "configured", "reason": "test journal dir"},
+        configured={
+            "path": str(journal_dir),
+            "status": "ok",
+            "reason": "test journal dir",
+        },
+        auto_detected={
+            "path": str(journal_dir),
+            "status": "ok",
+            "reason": "test journal dir",
+        },
+        effective={
+            "path": str(journal_dir),
+            "status": "ok",
+            "source": "configured",
+            "reason": "test journal dir",
+        },
     )
     return RuntimeContext(
         config=_make_config(journal_dir),
@@ -190,7 +218,9 @@ class _KeyEventStub:
 
 
 class _RenderHarnessApp(_ProtocolHarnessApp):
-    def __init__(self, ctx: RuntimeContext, *, backend: ControlRoomBackend | None = None) -> None:
+    def __init__(
+        self, ctx: RuntimeContext, *, backend: ControlRoomBackend | None = None
+    ) -> None:
         self._status_widget = _StaticWidgetStub()
         self._haul_widget = _StaticWidgetStub()
         self._market_widget = _StaticWidgetStub()
@@ -304,7 +334,9 @@ class _BackendStub(ControlRoomBackend):
     def handle_haul_confirm_prompt(self, value: str) -> None:
         return None
 
-    def load_trade_route(self, route: TradeRoute, *, raw_command: str | None = None) -> None:
+    def load_trade_route(
+        self, route: TradeRoute, *, raw_command: str | None = None
+    ) -> None:
         return None
 
 
@@ -330,7 +362,9 @@ class _IntentRecorderBackend(_BackendStub):
     ) -> None:
         self.dispatched_hauls.append((params, skip_delay, raw_command))
 
-    def load_trade_route(self, route: TradeRoute, *, raw_command: str | None = None) -> None:
+    def load_trade_route(
+        self, route: TradeRoute, *, raw_command: str | None = None
+    ) -> None:
         self.loaded_trade_routes.append((route, raw_command))
 
 
@@ -374,9 +408,13 @@ class _ExecutionRecorder:
         skip_delay: bool = False,
         raw_command: str | None = None,
     ) -> None:
-        self.dispatched_travels.append((system, station, manual_landing, skip_delay, raw_command))
+        self.dispatched_travels.append(
+            (system, station, manual_landing, skip_delay, raw_command)
+        )
 
-    def load_trade_route(self, route: TradeRoute, *, raw_command: str | None = None) -> None:
+    def load_trade_route(
+        self, route: TradeRoute, *, raw_command: str | None = None
+    ) -> None:
         return None
 
     def handle_haul_prompt(self, value: str) -> None:
@@ -406,7 +444,9 @@ class _SinkRecorder(ControlRoomEventSink):
 
 
 class ControlRoomProtocolSnapshotTests(unittest.TestCase):
-    def test_build_activity_log_entry_preserves_markup_for_remote_rendering(self) -> None:
+    def test_build_activity_log_entry_preserves_markup_for_remote_rendering(
+        self,
+    ) -> None:
         entry = build_activity_log_entry("[green]Connected.[/]")
 
         self.assertEqual(entry.message_text, "[green]Connected.[/]")
@@ -423,7 +463,9 @@ class ControlRoomProtocolSnapshotTests(unittest.TestCase):
         entry = self.app._protocol_activity_log[0]
         self.assertEqual(entry.message_text, "[yellow]Docked at Jameson Memorial[/]")
 
-    def test_announce_tts_records_protocol_announcement_event_even_when_local_tts_disabled(self) -> None:
+    def test_announce_tts_records_protocol_announcement_event_even_when_local_tts_disabled(
+        self,
+    ) -> None:
         self.app._announce_tts(AnnouncementId.ARRIVAL, system_name="Sol")
 
         self.assertEqual(len(self.app._protocol_announcements), 1)
@@ -573,7 +615,9 @@ class ControlRoomProtocolSnapshotTests(unittest.TestCase):
         self.assertTrue(event.prevented)
         self.assertFalse(app._trade_route_picker_open)
         self.assertEqual(execution.dispatched_commands, [("haul route 2", None)])
-        self.assertEqual(app._saved_state.selected_trade_route.from_station, "Savitskaya Orbital")
+        self.assertEqual(
+            app._saved_state.selected_trade_route.from_station, "Savitskaya Orbital"
+        )
 
     def test_trade_route_picker_escape_closes_without_dispatch(self) -> None:
         backend = _IntentRecorderBackend()
@@ -584,7 +628,13 @@ class ControlRoomProtocolSnapshotTests(unittest.TestCase):
         )
         app._dependencies = replace(app._dependencies, execution=execution)
         app._trade_routes.routes = [
-            TradeRoute(index=1, from_station="A", from_system="B", to_station="C", to_system="D")
+            TradeRoute(
+                index=1,
+                from_station="A",
+                from_system="B",
+                to_station="C",
+                to_system="D",
+            )
         ]
         app._selected_trade_route_index = 1
         app._trade_route_picker_open = True
@@ -596,7 +646,9 @@ class ControlRoomProtocolSnapshotTests(unittest.TestCase):
         self.assertFalse(app._trade_route_picker_open)
         self.assertEqual(backend.dispatched_commands, [])
 
-    def test_trade_route_picker_d_sets_destination_to_first_station_system(self) -> None:
+    def test_trade_route_picker_d_sets_destination_to_first_station_system(
+        self,
+    ) -> None:
         backend = _IntentRecorderBackend()
         execution = _ExecutionRecorder()
         app = _RenderHarnessApp(
@@ -623,7 +675,9 @@ class ControlRoomProtocolSnapshotTests(unittest.TestCase):
         self.assertTrue(event.prevented)
         self.assertFalse(app._trade_route_picker_open)
         self.assertEqual(execution.dispatched_commands, [("dest TSONGORIS", None)])
-        self.assertEqual(app._saved_state.selected_trade_route.from_station, "Savitskaya Orbital")
+        self.assertEqual(
+            app._saved_state.selected_trade_route.from_station, "Savitskaya Orbital"
+        )
 
     def test_trade_route_picker_t_starts_travel_to_first_station(self) -> None:
         backend = _IntentRecorderBackend()
@@ -653,9 +707,19 @@ class ControlRoomProtocolSnapshotTests(unittest.TestCase):
         self.assertFalse(app._trade_route_picker_open)
         self.assertEqual(
             execution.dispatched_travels,
-            [("TSONGORIS", "Savitskaya Orbital", False, False, "travel TSONGORIS / Savitskaya Orbital")],
+            [
+                (
+                    "TSONGORIS",
+                    "Savitskaya Orbital",
+                    False,
+                    False,
+                    "travel TSONGORIS / Savitskaya Orbital",
+                )
+            ],
         )
-        self.assertEqual(app._saved_state.selected_trade_route.from_station, "Savitskaya Orbital")
+        self.assertEqual(
+            app._saved_state.selected_trade_route.from_station, "Savitskaya Orbital"
+        )
 
     def test_replay_open_arrow_keys_move_local_selection(self) -> None:
         backend = _IntentRecorderBackend()
@@ -691,7 +755,11 @@ class ControlRoomProtocolSnapshotTests(unittest.TestCase):
         )
         app._dependencies = replace(app._dependencies, execution=execution)
         input_stub = _InputStub()
-        app.query_one = lambda selector, widget_type=None: input_stub if selector == "#cmd" else _RenderHarnessApp.query_one(app, selector, widget_type)  # type: ignore[method-assign]
+        app.query_one = lambda selector, widget_type=None: (
+            input_stub
+            if selector == "#cmd"
+            else _RenderHarnessApp.query_one(app, selector, widget_type)
+        )  # type: ignore[method-assign]
         app._dest_prompt_destination = "Sol"
 
         class _SubmittedEvent:
@@ -713,7 +781,11 @@ class ControlRoomProtocolSnapshotTests(unittest.TestCase):
         )
         app._dependencies = replace(app._dependencies, execution=execution)
         input_stub = _InputStub()
-        app.query_one = lambda selector, widget_type=None: input_stub if selector == "#cmd" else _RenderHarnessApp.query_one(app, selector, widget_type)  # type: ignore[method-assign]
+        app.query_one = lambda selector, widget_type=None: (
+            input_stub
+            if selector == "#cmd"
+            else _RenderHarnessApp.query_one(app, selector, widget_type)
+        )  # type: ignore[method-assign]
         app._dest_prompt_destination = "Sol"
         event = _KeyEventStub("enter")
 

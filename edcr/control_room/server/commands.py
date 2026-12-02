@@ -8,7 +8,9 @@ from edcr.routing.types import Route
 
 
 class ObserverSessionCommandHandler(Protocol):
-    def submit_input(self, raw_input: str, *, skip_delay: bool | None = None) -> bool: ...
+    def submit_input(
+        self, raw_input: str, *, skip_delay: bool | None = None
+    ) -> bool: ...
 
     def dispatch_destination(
         self,
@@ -46,7 +48,9 @@ class ObserverSessionCommandHandler(Protocol):
         raw_command: str | None = None,
     ) -> None: ...
 
-    def cancel_active_routine(self, *, stop_mode: RoutineStopMode = "toggle") -> None: ...
+    def cancel_active_routine(
+        self, *, stop_mode: RoutineStopMode = "toggle"
+    ) -> None: ...
 
 
 def trade_route_from_payload(payload: object) -> TradeRoute | None:
@@ -61,7 +65,10 @@ def trade_route_from_payload(payload: object) -> TradeRoute | None:
     from_system = payload.get("from_system")
     to_station = payload.get("to_station")
     to_system = payload.get("to_system")
-    if not all(isinstance(value, str) and value.strip() for value in (from_station, from_system, to_station, to_system)):
+    if not all(
+        isinstance(value, str) and value.strip()
+        for value in (from_station, from_system, to_station, to_system)
+    ):
         return None
     url_links_value = payload.get("url_links", ())
     if isinstance(url_links_value, list):

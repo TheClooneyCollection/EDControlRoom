@@ -21,7 +21,9 @@ class FakeInputController:
     def release_key(self, key: str, modifier: str | None = None) -> None:
         self.calls.append({"method": "release", "key": key, "modifier": modifier})
 
-    def tap_key(self, key: str, modifier: str | None = None, hold_s: float = 0.0) -> None:
+    def tap_key(
+        self, key: str, modifier: str | None = None, hold_s: float = 0.0
+    ) -> None:
         self.calls.append(
             {
                 "method": "tap",
@@ -40,7 +42,9 @@ class ActionDispatcherTests(unittest.TestCase):
         )
         input_controller = FakeInputController()
         sleep_calls: list[float] = []
-        dispatcher = ActionDispatcher(lookup, input_controller, repeat_delay_s=0.1, sleeper=sleep_calls.append)
+        dispatcher = ActionDispatcher(
+            lookup, input_controller, repeat_delay_s=0.1, sleeper=sleep_calls.append
+        )
 
         result = dispatcher.tap_action("YawLeftButton", repeat=2, hold_s=0.05)
 
@@ -59,7 +63,9 @@ class ActionDispatcherTests(unittest.TestCase):
         lookup = build_binding_lookup(bindings={}, actions=[])
         input_controller = FakeInputController()
         sleep_calls: list[float] = []
-        dispatcher = ActionDispatcher(lookup, input_controller, repeat_delay_s=0.2, sleeper=sleep_calls.append)
+        dispatcher = ActionDispatcher(
+            lookup, input_controller, repeat_delay_s=0.2, sleeper=sleep_calls.append
+        )
 
         result = dispatcher.tap_key("k", repeat=3, hold_s=0.05)
 
@@ -115,13 +121,13 @@ class ActionDispatcherTests(unittest.TestCase):
         self.assertEqual(
             events,
             [
-                ("down", shift_flags),   # left_shift keydown
-                ("down", shift_flags),   # a keydown
-                ("up", shift_flags),     # a keyup
-                ("up", 0),               # left_shift keyup
-                ("down", control_flags), # right_control keydown
-                ("down", control_flags), # a keydown
-                ("up", control_flags),   # a keyup
-                ("up", 0),               # right_control keyup
+                ("down", shift_flags),  # left_shift keydown
+                ("down", shift_flags),  # a keydown
+                ("up", shift_flags),  # a keyup
+                ("up", 0),  # left_shift keyup
+                ("down", control_flags),  # right_control keydown
+                ("down", control_flags),  # a keydown
+                ("up", control_flags),  # a keyup
+                ("up", 0),  # right_control keyup
             ],
         )

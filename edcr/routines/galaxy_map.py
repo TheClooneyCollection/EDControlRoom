@@ -11,7 +11,10 @@ from edcr.routines.callbacks import ProgressCallback
 
 
 def _route_destination_unset(result: RoutineResult) -> bool:
-    return result.details.get("phase") == "verify_route" and result.details.get("actual") is None
+    return (
+        result.details.get("phase") == "verify_route"
+        and result.details.get("actual") is None
+    )
 
 
 def set_gal_map_destination(
@@ -108,7 +111,9 @@ def _set_gal_map_destination_once(
     progress_fn("Opening galaxy map...")
     dispatch = controls.galaxy_map_open()
     if dispatch.status != "ok":
-        return RoutineResult(action="GalaxyMapOpen", dispatch=dispatch, details={"phase": "open"})
+        return RoutineResult(
+            action="GalaxyMapOpen", dispatch=dispatch, details={"phase": "open"}
+        )
 
     # Step 2: wait for map to be ready (OCR check or fixed settle)
     if open_check_fn is not None:
@@ -128,13 +133,19 @@ def _set_gal_map_destination_once(
     progress_fn("Navigating to search field...")
     dispatch = controls.ui_up()
     if dispatch.status != "ok":
-        return RoutineResult(action="UI_Up", dispatch=dispatch, details={"phase": "navigate_to_search"})
+        return RoutineResult(
+            action="UI_Up", dispatch=dispatch, details={"phase": "navigate_to_search"}
+        )
     if step_delay_s > 0:
         sleeper(step_delay_s)
 
     dispatch = controls.ui_select()
     if dispatch.status != "ok":
-        return RoutineResult(action="UI_Select", dispatch=dispatch, details={"phase": "navigate_to_search"})
+        return RoutineResult(
+            action="UI_Select",
+            dispatch=dispatch,
+            details={"phase": "navigate_to_search"},
+        )
     if step_delay_s > 0:
         sleeper(step_delay_s)
 
@@ -147,7 +158,9 @@ def _set_gal_map_destination_once(
     progress_fn(f"Committing search (Enter held {search_commit_hold_s:.1f}s)...")
     dispatch = controls.submit_text(hold_s=search_commit_hold_s)
     if dispatch.status != "ok":
-        return RoutineResult(action="Enter", dispatch=dispatch, details={"phase": "commit_search"})
+        return RoutineResult(
+            action="Enter", dispatch=dispatch, details={"phase": "commit_search"}
+        )
     if search_settle_s > 0:
         progress_fn(f"Waiting {search_settle_s:.1f}s for search results to populate...")
         sleeper(search_settle_s)
@@ -156,13 +169,17 @@ def _set_gal_map_destination_once(
     progress_fn("Selecting result...")
     dispatch = controls.ui_right()
     if dispatch.status != "ok":
-        return RoutineResult(action="UI_Right", dispatch=dispatch, details={"phase": "select_result"})
+        return RoutineResult(
+            action="UI_Right", dispatch=dispatch, details={"phase": "select_result"}
+        )
     if step_delay_s > 0:
         sleeper(step_delay_s)
 
     dispatch = controls.ui_select()
     if dispatch.status != "ok":
-        return RoutineResult(action="UI_Select", dispatch=dispatch, details={"phase": "select_result"})
+        return RoutineResult(
+            action="UI_Select", dispatch=dispatch, details={"phase": "select_result"}
+        )
     if map_settle_s > 0:
         progress_fn(
             f"Waiting {map_settle_s:.1f}s for search result details to load "
@@ -173,14 +190,18 @@ def _set_gal_map_destination_once(
     progress_fn("Zooming to plot route...")
     dispatch = controls.cam_zoom_in()
     if dispatch.status != "ok":
-        return RoutineResult(action="CamZoomIn", dispatch=dispatch, details={"phase": "prepare_plot"})
+        return RoutineResult(
+            action="CamZoomIn", dispatch=dispatch, details={"phase": "prepare_plot"}
+        )
     if step_delay_s > 0:
         sleeper(step_delay_s)
 
     progress_fn(f"Plotting route (UI_Select held {select_hold_s:.1f}s)...")
     plot_dispatch = controls.ui_select(hold_s=select_hold_s)
     if plot_dispatch.status != "ok":
-        return RoutineResult(action="UI_Select", dispatch=plot_dispatch, details={"phase": "plot_route"})
+        return RoutineResult(
+            action="UI_Select", dispatch=plot_dispatch, details={"phase": "plot_route"}
+        )
     if map_settle_s > 0:
         progress_fn(
             f"Waiting {map_settle_s:.1f}s for route plot to settle "

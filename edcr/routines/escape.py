@@ -23,7 +23,9 @@ def read_mass_locked(journal_dir: Path) -> bool | None:
     return None if status is None else status.flags.fsd_mass_locked
 
 
-def _read_mass_locked(journal_dir: Path, *, sleeper: Callable[[float], None]) -> bool | None:
+def _read_mass_locked(
+    journal_dir: Path, *, sleeper: Callable[[float], None]
+) -> bool | None:
     for attempt in range(MASS_LOCK_STATUS_READ_ATTEMPTS):
         mass_locked = read_mass_locked(journal_dir)
         if mass_locked is not None:
@@ -61,7 +63,9 @@ def escape_mass_lock(
     while True:
         mass_locked = _read_mass_locked(journal_dir, sleeper=sleeper)
         if mass_locked is None:
-            progress_fn("Warning: cannot read mass lock from Status.json; continuing without confirmation.")
+            progress_fn(
+                "Warning: cannot read mass lock from Status.json; continuing without confirmation."
+            )
             break
         if not mass_locked:
             # A single clear read once let the FSD engage while still mass locked, so confirm it.

@@ -13,7 +13,9 @@ class LinuxGamePaths(GamePaths):
             Path("~/.var/app/com.valvesoftware.Steam/.local/share/Steam").expanduser(),
         ]
 
-    def _find_first_directory_match(self, patterns: list[str]) -> tuple[Path | None, dict[str, object]]:
+    def _find_first_directory_match(
+        self, patterns: list[str]
+    ) -> tuple[Path | None, dict[str, object]]:
         searched_roots: list[str] = []
         candidates: list[Path] = []
 
@@ -26,7 +28,11 @@ class LinuxGamePaths(GamePaths):
 
         candidates = sorted(set(candidates), key=lambda path: str(path))
         selected = candidates[0] if candidates else None
-        reason = "found candidate directory" if selected else "no matching directories found under Steam roots"
+        reason = (
+            "found candidate directory"
+            if selected
+            else "no matching directories found under Steam roots"
+        )
         return selected, {
             "searched_roots": searched_roots,
             "searched_patterns": patterns,
@@ -37,7 +43,9 @@ class LinuxGamePaths(GamePaths):
             "reason": reason,
         }
 
-    def _find_latest_file_match(self, patterns: list[str]) -> tuple[Path | None, dict[str, object]]:
+    def _find_latest_file_match(
+        self, patterns: list[str]
+    ) -> tuple[Path | None, dict[str, object]]:
         searched_roots: list[str] = []
         candidates: list[Path] = []
 
@@ -53,7 +61,11 @@ class LinuxGamePaths(GamePaths):
         if unique_candidates:
             selected = max(unique_candidates, key=lambda path: path.stat().st_mtime)
 
-        reason = "selected newest .binds file by mtime" if selected else "no .binds files found under Steam roots"
+        reason = (
+            "selected newest .binds file by mtime"
+            if selected
+            else "no .binds files found under Steam roots"
+        )
         return selected, {
             "searched_roots": searched_roots,
             "searched_patterns": patterns,
@@ -81,7 +93,9 @@ class LinuxGamePaths(GamePaths):
 
     def default_journal_dir(self) -> Path | None:
         selected, _ = self._find_first_directory_match(
-            ["steamapps/compatdata/359320/pfx/drive_c/users/*/Saved Games/Frontier Developments/Elite Dangerous"]
+            [
+                "steamapps/compatdata/359320/pfx/drive_c/users/*/Saved Games/Frontier Developments/Elite Dangerous"
+            ]
         )
         return selected
 

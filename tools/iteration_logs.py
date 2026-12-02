@@ -32,7 +32,9 @@ def parse_args() -> argparse.Namespace:
         "new",
         help="Create a new iteration log scaffold in docs/iteration-logs/.",
     )
-    new_parser.add_argument("area", help="Short kebab-case area slug, e.g. docs or control-room.")
+    new_parser.add_argument(
+        "area", help="Short kebab-case area slug, e.g. docs or control-room."
+    )
     new_parser.add_argument("title", help="Short kebab-case title slug.")
     new_parser.add_argument(
         "--timestamp",
@@ -114,7 +116,9 @@ def main() -> int:
         return 0
 
     if args.command == "render-archive":
-        archive = render_iteration_archive(logs_dir=args.logs_dir, baseline=args.baseline)
+        archive = render_iteration_archive(
+            logs_dir=args.logs_dir, baseline=args.baseline
+        )
         args.output.write_text(archive, encoding="utf-8")
         print(args.output)
         return 0
@@ -129,7 +133,9 @@ def main() -> int:
             for error in errors:
                 print(f"{error.path}: {error.message}", file=sys.stderr)
             return 1
-        print(f"validated {len(iter_iteration_log_paths(args.logs_dir))} iteration log files")
+        print(
+            f"validated {len(iter_iteration_log_paths(args.logs_dir))} iteration log files"
+        )
         return 0
 
     raise AssertionError(f"unhandled command: {args.command}")

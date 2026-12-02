@@ -9,6 +9,7 @@ Each request has a short timeout and a system is fetched at most once per proces
 lookup is retried only after `retry_after_s`, so a slow or down Ardent costs one wait, not one
 per page refresh. Found rows go to `save` (the market store, so `/routes` gains them too).
 """
+
 from __future__ import annotations
 
 import threading
@@ -67,13 +68,19 @@ class ArdentLookup:
         found = self.system(system)
         if found is None:
             return PartialFacts()
-        row = next((info for info in found.stations if info.market_id == market_id), None)
+        row = next(
+            (info for info in found.stations if info.market_id == market_id), None
+        )
         if row is None:
             key = station.casefold()
-            row = next((info for info in found.stations if info.name.casefold() == key), None)
+            row = next(
+                (info for info in found.stations if info.name.casefold() == key), None
+            )
         position = found.position
         return PartialFacts(
-            coords=(position.x, position.y, position.z) if position is not None else None,
+            coords=(position.x, position.y, position.z)
+            if position is not None
+            else None,
             dist_ls=row.dist_ls if row is not None else None,
             station_type=(row.type or None) if row is not None else None,
         )
@@ -96,7 +103,10 @@ class ArdentLookup:
         with self._lock:
             self._systems[key] = found
             self._failed_at.pop(key, None)
-        updates: list[EddnUpdate] = [*([found.position] if found.position is not None else []), *found.stations]
+        updates: list[EddnUpdate] = [
+            *([found.position] if found.position is not None else []),
+            *found.stations,
+        ]
         if updates:
             self._save(updates)
         return found
@@ -106,8 +116,13 @@ class ArdentLookup:
         rows = self._get(f"{url}/stations")
         if not isinstance(rows, list):
             raise ArdentError("stations response is not a list")
-        stations = tuple(info for info in (_station_info(row) for row in rows) if info is not None)
-        position = next((p for p in (_system_position(row, name) for row in rows) if p is not None), None)
+        stations = tuple(
+            info for info in (_station_info(row) for row in rows) if info is not None
+        )
+        position = next(
+            (p for p in (_system_position(row, name) for row in rows) if p is not None),
+            None,
+        )
         if position is None:
             position = _system_position(self._get(url), name)
         return ArdentSystem(position=position, stations=stations)
@@ -117,7 +132,9 @@ class ArdentLookup:
             return self._fetch_json(url, self._timeout_s)
         except ArdentError:
             raise
-        except Exception as exc:  # The injected fetch may raise anything its client raises.
+        except (
+            Exception
+        ) as exc:  # The injected fetch may raise anything its client raises.
             raise ArdentError(str(exc) or type(exc).__name__) from exc
 
 
@@ -127,7 +144,9 @@ def httpx_fetch_json(user_agent: str) -> FetchJson:
 
     def fetch(url: str, timeout_s: float) -> object:
         try:
-            response = httpx.get(url, headers={"User-Agent": user_agent}, timeout=timeout_s)
+            response = httpx.get(
+                url, headers={"User-Agent": user_agent}, timeout=timeout_s
+            )
         except httpx.HTTPError as exc:
             raise ArdentError(str(exc) or type(exc).__name__) from exc
         if response.status_code == 404:
@@ -150,7 +169,11 @@ def _timestamp(value: object) -> float | None:
 
 
 def _number(value: object) -> float | None:
-    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+    return (
+        float(value)
+        if isinstance(value, (int, float)) and not isinstance(value, bool)
+        else None
+    )
 
 
 def _system_position(row: object, name: str) -> SystemPosition | None:
@@ -159,11 +182,21 @@ def _system_position(row: object, name: str) -> SystemPosition | None:
     address = row.get("systemAddress")
     coords = [_number(row.get(axis)) for axis in ("systemX", "systemY", "systemZ")]
     timestamp = _timestamp(row.get("updatedAt"))
-    if not isinstance(address, int) or any(value is None for value in coords) or timestamp is None:
+    if (
+        not isinstance(address, int)
+        or any(value is None for value in coords)
+        or timestamp is None
+    ):
         return None
     x, y, z = coords
-    return SystemPosition(address=address, name=str(row.get("systemName") or name), x=x, y=y, z=z,  # type: ignore[arg-type]
-                          timestamp=timestamp)
+    return SystemPosition(
+        address=address,
+        name=str(row.get("systemName") or name),
+        x=x,
+        y=y,
+        z=z,  # type: ignore[arg-type]
+        timestamp=timestamp,
+    )
 
 
 def _station_info(row: object) -> StationInfo | None:
@@ -173,7 +206,12 @@ def _station_info(row: object) -> StationInfo | None:
     address = row.get("systemAddress")
     name = row.get("stationName")
     timestamp = _timestamp(row.get("updatedAt"))
-    if not isinstance(market_id, int) or not isinstance(address, int) or not isinstance(name, str) or timestamp is None:
+    if (
+        not isinstance(market_id, int)
+        or not isinstance(address, int)
+        or not isinstance(name, str)
+        or timestamp is None
+    ):
         return None
     return StationInfo(
         market_id=market_id,
@@ -186,4 +224,3 @@ def _station_info(row: object) -> StationInfo | None:
         timestamp=timestamp,
         services=None,
     )
-

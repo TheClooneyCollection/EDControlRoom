@@ -51,7 +51,9 @@ def multi_leg_haul(*args, **kwargs):
     definition = kwargs.pop("definition")
     journal_dir = kwargs.pop("journal_dir")
     if not (journal_dir / "Status.json").exists():
-        (journal_dir / "Status.json").write_text('{"Flags": 1, "GuiFocus": 0}', encoding="utf-8")
+        (journal_dir / "Status.json").write_text(
+            '{"Flags": 1, "GuiFocus": 0}', encoding="utf-8"
+        )
     runtime = build_haul_runtime(
         controls=controls,
         watcher=watcher,
@@ -62,14 +64,18 @@ def multi_leg_haul(*args, **kwargs):
             max_hold_s=kwargs.pop("max_hold_s", 10.0),
             dock_timeout_s=kwargs.pop("dock_timeout_s", _DEFAULTS.dock_timeout_seconds),
             request_timeout_s=kwargs.pop("request_timeout_s", 20.0),
-            undock_timeout_s=kwargs.pop("undock_timeout_s", _DEFAULTS.undock_timeout_seconds),
+            undock_timeout_s=kwargs.pop(
+                "undock_timeout_s", _DEFAULTS.undock_timeout_seconds
+            ),
             undock_no_track_timeout_s=kwargs.pop(
                 "undock_no_track_timeout_s",
                 _DEFAULTS.undock_no_track_timeout_seconds,
             ),
             trade_timeout_s=kwargs.pop("trade_timeout_s", 30.0),
             settle_s=kwargs.pop("settle_s", 2.0),
-            galaxy_map_settle_s=kwargs.pop("galaxy_map_settle_s", _DEFAULTS.galaxy_map_settle_seconds),
+            galaxy_map_settle_s=kwargs.pop(
+                "galaxy_map_settle_s", _DEFAULTS.galaxy_map_settle_seconds
+            ),
             supercruise_exit_settle_s=kwargs.pop(
                 "supercruise_exit_settle_s",
                 _DEFAULTS.dock_supercruise_exit_settle_seconds,
@@ -80,7 +86,9 @@ def multi_leg_haul(*args, **kwargs):
                 "mass_lock_boost_delay_s",
                 _DEFAULTS.mass_lock_boost_delay_seconds,
             ),
-            post_sell_settle_s=kwargs.pop("post_sell_settle_s", _DEFAULTS.haul_post_sell_settle_seconds),
+            post_sell_settle_s=kwargs.pop(
+                "post_sell_settle_s", _DEFAULTS.haul_post_sell_settle_seconds
+            ),
             nav_panel_open_delay_s=kwargs.pop(
                 "nav_panel_open_delay_s",
                 _DEFAULTS.haul_two_way_nav_panel_open_delay_seconds,
@@ -88,8 +96,12 @@ def multi_leg_haul(*args, **kwargs):
         ),
         market=HaulMarketSettings(
             nav_delay_s=kwargs.pop("market_nav_delay_s", 0.0),
-            buy_top_up_max_attempts=kwargs.pop("buy_top_up_max_attempts", _DEFAULTS.market_buy_top_up_max_attempts),
-            buy_hold_segments=kwargs.pop("market_buy_hold_segments", _DEFAULTS.market_buy_hold_segments),
+            buy_top_up_max_attempts=kwargs.pop(
+                "buy_top_up_max_attempts", _DEFAULTS.market_buy_top_up_max_attempts
+            ),
+            buy_hold_segments=kwargs.pop(
+                "market_buy_hold_segments", _DEFAULTS.market_buy_hold_segments
+            ),
             sell_quantity_restore_taps=kwargs.pop(
                 "market_sell_quantity_restore_taps",
                 _DEFAULTS.market_sell_quantity_restore_taps,
@@ -122,7 +134,9 @@ def multi_leg_haul(*args, **kwargs):
     stop_requested_fn = kwargs.pop("stop_requested_fn", None)
     if kwargs:
         raise AssertionError(f"Unhandled multi-leg haul test kwargs: {sorted(kwargs)}")
-    return _multi_leg_haul(runtime, definition=definition, stop_requested_fn=stop_requested_fn)
+    return _multi_leg_haul(
+        runtime, definition=definition, stop_requested_fn=stop_requested_fn
+    )
 
 
 def _ticking_clock(step: float = 0.01):
@@ -147,8 +161,17 @@ def _definition() -> MultiLegHaulDefinition:
             RouteLeg(
                 index=1,
                 source=RouteEndpoint(system="HIP 58412", station="Pawelczyk Dock"),
-                destination=RouteEndpoint(system="HIP 68076", station="Bolivar Horizons"),
-                cargo=(CargoTransfer(commodity="Water Purifiers", amount=460, buy_price=403, sell_price=2086),),
+                destination=RouteEndpoint(
+                    system="HIP 68076", station="Bolivar Horizons"
+                ),
+                cargo=(
+                    CargoTransfer(
+                        commodity="Water Purifiers",
+                        amount=460,
+                        buy_price=403,
+                        sell_price=2086,
+                    ),
+                ),
                 jump_distance_ly=39.06,
                 total_profit=774180,
                 cumulative_profit=774180,
@@ -157,7 +180,14 @@ def _definition() -> MultiLegHaulDefinition:
                 index=2,
                 source=RouteEndpoint(system="HIP 68076", station="Bolivar Horizons"),
                 destination=RouteEndpoint(system="HIP 58412", station="Pawelczyk Dock"),
-                cargo=(CargoTransfer(commodity="Aluminium", amount=460, buy_price=2674, sell_price=20320),),
+                cargo=(
+                    CargoTransfer(
+                        commodity="Aluminium",
+                        amount=460,
+                        buy_price=2674,
+                        sell_price=20320,
+                    ),
+                ),
                 jump_distance_ly=30.06,
                 total_profit=8117160,
                 cumulative_profit=8891340,
@@ -184,7 +214,10 @@ class MultiLegHaulDefinitionTests(unittest.TestCase):
                         }
                     ],
                     "cumulative_profit": 774180,
-                    "destination": {"station": "Bolivar Horizons", "system": "HIP 68076"},
+                    "destination": {
+                        "station": "Bolivar Horizons",
+                        "system": "HIP 68076",
+                    },
                     "distance": 39.0604999487974,
                     "source": {"station": "Pawelczyk Dock", "system": "HIP 58412"},
                     "total_profit": 774180,
@@ -194,12 +227,18 @@ class MultiLegHaulDefinitionTests(unittest.TestCase):
             "status": "ok",
         }
 
-        definition = multi_leg_haul_definition_from_data(payload, source_label="fixture")
+        definition = multi_leg_haul_definition_from_data(
+            payload, source_label="fixture"
+        )
         external = multi_leg_haul_definition_to_external_json(definition)
 
         self.assertEqual(external["schema"], EXTERNAL_SCHEMA)
-        self.assertEqual(external["route_name"], "Pawelczyk Dock -> Bolivar Horizons (1 legs)")
-        self.assertEqual(external["legs"][0]["cargo"][0]["commodity"], "Water Purifiers")
+        self.assertEqual(
+            external["route_name"], "Pawelczyk Dock -> Bolivar Horizons (1 legs)"
+        )
+        self.assertEqual(
+            external["legs"][0]["cargo"][0]["commodity"], "Water Purifiers"
+        )
         self.assertEqual(external["legs"][0]["cargo"][0]["amount"], 460)
 
     def test_external_round_trip_preserves_leg_data(self) -> None:
@@ -220,8 +259,14 @@ class MultiLegHaulDefinitionTests(unittest.TestCase):
             legs=(
                 RouteLeg(
                     index=1,
-                    source=RouteEndpoint(system="Sol", station="Galileo", manual_landing=False),
-                    destination=RouteEndpoint(system="Achenar", station="Mahatma Settlement", manual_landing=True),
+                    source=RouteEndpoint(
+                        system="Sol", station="Galileo", manual_landing=False
+                    ),
+                    destination=RouteEndpoint(
+                        system="Achenar",
+                        station="Mahatma Settlement",
+                        manual_landing=True,
+                    ),
                     cargo=(CargoTransfer(commodity="Tea", amount=10),),
                 ),
             ),
@@ -230,14 +275,22 @@ class MultiLegHaulDefinitionTests(unittest.TestCase):
         payload = multi_leg_haul_definition_to_external_json(definition)
         loaded = multi_leg_haul_definition_from_data(payload, source_label="fixture")
         # Routes exported before the rename name the flag `on_land`.
-        legacy = json.loads(json.dumps(payload).replace('"manual_landing"', '"on_land"'))
+        legacy = json.loads(
+            json.dumps(payload).replace('"manual_landing"', '"on_land"')
+        )
 
         self.assertTrue(loaded.legs[0].destination.manual_landing)
-        self.assertTrue(multi_leg_haul_definition_from_data(legacy, source_label="fixture").legs[0].destination.manual_landing)
+        self.assertTrue(
+            multi_leg_haul_definition_from_data(legacy, source_label="fixture")
+            .legs[0]
+            .destination.manual_landing
+        )
 
 
 class MultiLegHaulRoutineTests(unittest.TestCase):
-    def test_numeric_buy_tops_up_only_the_remainder_with_configured_retry_limit(self) -> None:
+    def test_numeric_buy_tops_up_only_the_remainder_with_configured_retry_limit(
+        self,
+    ) -> None:
         for counts, expected_amounts, warning, limit in (
             ([460], [460], False, 3),
             ([400, 60], [460, 60], False, 3),
@@ -252,7 +305,10 @@ class MultiLegHaulRoutineTests(unittest.TestCase):
                 progress = []
                 announcements = []
                 pending = iter(counts)
-                ok = RoutineResult(action="test", dispatch=ActionDispatchResult(action="test", status="ok"))
+                ok = RoutineResult(
+                    action="test",
+                    dispatch=ActionDispatchResult(action="test", status="ok"),
+                )
 
                 def buy(controls, watcher, *, target, amount, **kwargs):
                     if target == "Water Purifiers":
@@ -261,74 +317,167 @@ class MultiLegHaulRoutineTests(unittest.TestCase):
                     else:
                         count = int(amount)
                     return RoutineResult(
-                        action="MarketBuy", dispatch=ActionDispatchResult(action="MarketBuy", status="error" if count == "error" else "ok"),
-                        trigger_event={"Count": count}, details={"expected_count": int(amount)},
+                        action="MarketBuy",
+                        dispatch=ActionDispatchResult(
+                            action="MarketBuy",
+                            status="error" if count == "error" else "ok",
+                        ),
+                        trigger_event={"Count": count},
+                        details={"expected_count": int(amount)},
                     )
 
                 with (
                     patch("edcr.routines.haul_multi_leg.market_buy", buy),
-                    patch("edcr.routines.haul_multi_leg._read_cargo_json", lambda _: []),
-                    patch("edcr.routines.haul_multi_leg.transit_to_station", return_value=ok),
-                    patch("edcr.routines.haul_multi_leg.undock_and_route_to_system", return_value=ok),
+                    patch(
+                        "edcr.routines.haul_multi_leg._read_cargo_json", lambda _: []
+                    ),
+                    patch(
+                        "edcr.routines.haul_multi_leg.transit_to_station",
+                        return_value=ok,
+                    ),
+                    patch(
+                        "edcr.routines.haul_multi_leg.undock_and_route_to_system",
+                        return_value=ok,
+                    ),
                 ):
                     result = multi_leg_haul(
-                        FakeShipControls(), FakeWatcher([]), definition=_definition(), journal_dir=Path(tmp),
-                        announce_fn=lambda message_id, **values: announcements.append((message_id, values)), progress_fn=progress.append, buy_top_up_max_attempts=limit,
+                        FakeShipControls(),
+                        FakeWatcher([]),
+                        definition=_definition(),
+                        journal_dir=Path(tmp),
+                        announce_fn=lambda message_id, **values: announcements.append(
+                            (message_id, values)
+                        ),
+                        progress_fn=progress.append,
+                        buy_top_up_max_attempts=limit,
                     )
-                self.assertEqual(result.dispatch.status, "error" if "error" in counts else "ok")
+                self.assertEqual(
+                    result.dispatch.status, "error" if "error" in counts else "ok"
+                )
                 self.assertEqual(amounts, expected_amounts)
                 self.assertEqual(any("Warning:" in line for line in progress), warning)
 
-
-                self.assertEqual([item for item in announcements if item[0] == AnnouncementId.HAUL_BUY_STILL_SHORT],
-                                 [(AnnouncementId.HAUL_BUY_STILL_SHORT, {"station_name": "Pawelczyk Dock"})] if warning else [])
+                self.assertEqual(
+                    [
+                        item
+                        for item in announcements
+                        if item[0] == AnnouncementId.HAUL_BUY_STILL_SHORT
+                    ],
+                    [
+                        (
+                            AnnouncementId.HAUL_BUY_STILL_SHORT,
+                            {"station_name": "Pawelczyk Dock"},
+                        )
+                    ]
+                    if warning
+                    else [],
+                )
 
     def test_numeric_top_up_skips_when_balance_cannot_buy_one_unit(self) -> None:
-        for status_text, expected_amounts in (('{"Balance": 9}', [460]), ('{', [460, 60]), ('{}', [460, 60])):
+        for status_text, expected_amounts in (
+            ('{"Balance": 9}', [460]),
+            ("{", [460, 60]),
+            ("{}", [460, 60]),
+        ):
             with self.subTest(status=status_text), tempfile.TemporaryDirectory() as tmp:
                 journal_dir = Path(tmp)
-                (journal_dir / "Market.json").write_text('{"Items": [{"Name": "Water Purifiers", "BuyPrice": 10}]}', encoding="utf-8")
+                (journal_dir / "Market.json").write_text(
+                    '{"Items": [{"Name": "Water Purifiers", "BuyPrice": 10}]}',
+                    encoding="utf-8",
+                )
                 amounts = []
                 progress = []
                 announcements = []
-                ok = RoutineResult(action="test", dispatch=ActionDispatchResult(action="test", status="ok"))
+                ok = RoutineResult(
+                    action="test",
+                    dispatch=ActionDispatchResult(action="test", status="ok"),
+                )
 
                 def buy(controls, watcher, *, target, amount, **kwargs):
-                    (journal_dir / "Status.json").write_text(status_text, encoding="utf-8")
+                    (journal_dir / "Status.json").write_text(
+                        status_text, encoding="utf-8"
+                    )
                     if target == "Water Purifiers":
                         amounts.append(int(amount))
                         count = 400 if len(amounts) == 1 else int(amount)
                     else:
                         count = int(amount)
-                    return RoutineResult(action="MarketBuy", dispatch=ActionDispatchResult(action="MarketBuy", status="ok"),
-                                         trigger_event={"Count": count}, details={"expected_count": int(amount)})
+                    return RoutineResult(
+                        action="MarketBuy",
+                        dispatch=ActionDispatchResult(action="MarketBuy", status="ok"),
+                        trigger_event={"Count": count},
+                        details={"expected_count": int(amount)},
+                    )
 
                 with (
                     patch("edcr.routines.haul_multi_leg.market_buy", buy),
-                    patch("edcr.routines.haul_multi_leg._read_cargo_json", lambda _: []),
-                    patch("edcr.routines.haul_multi_leg.transit_to_station", return_value=ok),
-                    patch("edcr.routines.haul_multi_leg.undock_and_route_to_system", return_value=ok),
+                    patch(
+                        "edcr.routines.haul_multi_leg._read_cargo_json", lambda _: []
+                    ),
+                    patch(
+                        "edcr.routines.haul_multi_leg.transit_to_station",
+                        return_value=ok,
+                    ),
+                    patch(
+                        "edcr.routines.haul_multi_leg.undock_and_route_to_system",
+                        return_value=ok,
+                    ),
                 ):
-                    result = multi_leg_haul(FakeShipControls(), FakeWatcher([]), definition=_definition(),
-                                           journal_dir=journal_dir, announce_fn=lambda message_id, **values: announcements.append((message_id, values)), progress_fn=progress.append)
+                    result = multi_leg_haul(
+                        FakeShipControls(),
+                        FakeWatcher([]),
+                        definition=_definition(),
+                        journal_dir=journal_dir,
+                        announce_fn=lambda message_id, **values: announcements.append(
+                            (message_id, values)
+                        ),
+                        progress_fn=progress.append,
+                    )
                 self.assertEqual(result.dispatch.status, "ok")
                 self.assertEqual(amounts, expected_amounts)
-                self.assertEqual(any("cannot afford top-up" in line for line in progress), len(expected_amounts) == 1)
+                self.assertEqual(
+                    any("cannot afford top-up" in line for line in progress),
+                    len(expected_amounts) == 1,
+                )
 
-                self.assertEqual([item for item in announcements if item[0] == AnnouncementId.HAUL_TOP_UP_UNAFFORDABLE],
-                                 [(AnnouncementId.HAUL_TOP_UP_UNAFFORDABLE, {"commodity_name": "Water Purifiers", "station_name": "Pawelczyk Dock"})] if len(expected_amounts) == 1 else [])
+                self.assertEqual(
+                    [
+                        item
+                        for item in announcements
+                        if item[0] == AnnouncementId.HAUL_TOP_UP_UNAFFORDABLE
+                    ],
+                    [
+                        (
+                            AnnouncementId.HAUL_TOP_UP_UNAFFORDABLE,
+                            {
+                                "commodity_name": "Water Purifiers",
+                                "station_name": "Pawelczyk Dock",
+                            },
+                        )
+                    ]
+                    if len(expected_amounts) == 1
+                    else [],
+                )
 
     def test_transit_announces_next_station_before_opening_nav_panel(self) -> None:
         controls = FakeShipControls()
         sleep_calls: list[float] = []
         announcements: list[tuple[AnnouncementId, dict[str, object]]] = []
-        watcher = FakeWatcher([
-            [{"event": "FSDJump", "StarSystem": "HIP 68076"}],
-            [{"event": "SupercruiseExit", "BodyType": "Station"}],
-            [],
-            [{"event": "DockingGranted", "LandingPad": 1, "StationName": "Bolivar Horizons"}],
-            [{"event": "Docked", "StationName": "Bolivar Horizons"}],
-        ])
+        watcher = FakeWatcher(
+            [
+                [{"event": "FSDJump", "StarSystem": "HIP 68076"}],
+                [{"event": "SupercruiseExit", "BodyType": "Station"}],
+                [],
+                [
+                    {
+                        "event": "DockingGranted",
+                        "LandingPad": 1,
+                        "StationName": "Bolivar Horizons",
+                    }
+                ],
+                [{"event": "Docked", "StationName": "Bolivar Horizons"}],
+            ]
+        )
         definition = _definition()
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -348,7 +497,11 @@ class MultiLegHaulRoutineTests(unittest.TestCase):
             with patch("edcr.routines.haul_multi_leg.market_sell") as market_sell_mock:
                 market_sell_mock.return_value = RoutineResult(
                     action="market_sell",
-                    dispatch=ActionDispatchResult(action="market_sell", status="error", reason="stop after transit"),
+                    dispatch=ActionDispatchResult(
+                        action="market_sell",
+                        status="error",
+                        reason="stop after transit",
+                    ),
                 )
                 result = multi_leg_haul(
                     controls,
@@ -365,11 +518,15 @@ class MultiLegHaulRoutineTests(unittest.TestCase):
                     trade_timeout_s=10.0,
                     time_fn=_ticking_clock(),
                     sleeper=lambda s: sleep_calls.append(s),
-                    announce_fn=lambda message_id, **values: announcements.append((message_id, values)),
+                    announce_fn=lambda message_id, **values: announcements.append(
+                        (message_id, values)
+                    ),
                 )
 
         self.assertEqual(result.dispatch.status, "error")
-        self.assertEqual([call["action"] for call in controls.calls].count("FocusLeftPanel"), 2)
+        self.assertEqual(
+            [call["action"] for call in controls.calls].count("FocusLeftPanel"), 2
+        )
         self.assertIn(3.0, sleep_calls)
         self.assertIn(
             (AnnouncementId.ARRIVAL_NEXT_STATION, {"station_name": "Bolivar Horizons"}),
@@ -380,18 +537,24 @@ class MultiLegHaulRoutineTests(unittest.TestCase):
         controls = FakeShipControls()
         messages: list[str] = []
         announcements: list[tuple[AnnouncementId, dict[str, object]]] = []
-        watcher = FakeWatcher([
-            [{"event": "FSDJump", "StarSystem": "HIP 68076"}],
+        watcher = FakeWatcher(
             [
-                {
-                    "event": "Interdicted",
-                    "Submitted": True,
-                    "Interdictor": "Jeremy Linter",
-                    "IsPlayer": False,
-                },
-                {"event": "SupercruiseExit", "BodyType": "Planet", "StarSystem": "HIP 68076"},
-            ],
-        ])
+                [{"event": "FSDJump", "StarSystem": "HIP 68076"}],
+                [
+                    {
+                        "event": "Interdicted",
+                        "Submitted": True,
+                        "Interdictor": "Jeremy Linter",
+                        "IsPlayer": False,
+                    },
+                    {
+                        "event": "SupercruiseExit",
+                        "BodyType": "Planet",
+                        "StarSystem": "HIP 68076",
+                    },
+                ],
+            ]
+        )
         definition = _definition()
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -424,27 +587,38 @@ class MultiLegHaulRoutineTests(unittest.TestCase):
                 time_fn=_ticking_clock(),
                 sleeper=lambda _: None,
                 progress_fn=messages.append,
-                announce_fn=lambda message_id, **values: announcements.append((message_id, values)),
+                announce_fn=lambda message_id, **values: announcements.append(
+                    (message_id, values)
+                ),
             )
 
         self.assertEqual(result.action, "Interdicted")
         self.assertEqual(result.dispatch.status, "error")
         self.assertIn("interdicted by Jeremy Linter", result.dispatch.reason)
         self.assertNotIn("UI_Select", [call["action"] for call in controls.calls])
-        self.assertTrue(any("Interdiction detected during multi-leg haul transit" in message for message in messages))
+        self.assertTrue(
+            any(
+                "Interdiction detected during multi-leg haul transit" in message
+                for message in messages
+            )
+        )
         self.assertIn((AnnouncementId.HAUL_ABORTED, {}), announcements)
 
-    def test_departure_warns_and_continues_when_galaxy_map_route_is_unconfirmed(self) -> None:
+    def test_departure_warns_and_continues_when_galaxy_map_route_is_unconfirmed(
+        self,
+    ) -> None:
         controls = FakeShipControls()
         sleep_calls: list[float] = []
         messages: list[str] = []
         announcements: list[tuple[AnnouncementId, dict[str, object]]] = []
-        watcher = FakeWatcher([
-            [],
-            [{"event": "Undocked", "StationName": "Pawelczyk Dock"}],
-            [{"event": "Music", "MusicTrack": "NoTrack"}],
-            [{"event": "FSDJump", "StarSystem": "HIP 68076"}],
-        ])
+        watcher = FakeWatcher(
+            [
+                [],
+                [{"event": "Undocked", "StationName": "Pawelczyk Dock"}],
+                [{"event": "Music", "MusicTrack": "NoTrack"}],
+                [{"event": "FSDJump", "StarSystem": "HIP 68076"}],
+            ]
+        )
         definition = _definition()
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -466,12 +640,17 @@ class MultiLegHaulRoutineTests(unittest.TestCase):
                 ),
             )
             with (
-                patch("edcr.routines.transit.set_gal_map_destination", side_effect=[route_failure, route_failure]) as route_mock,
+                patch(
+                    "edcr.routines.transit.set_gal_map_destination",
+                    side_effect=[route_failure, route_failure],
+                ) as route_mock,
                 patch("edcr.routines.transit.dock") as dock_mock,
             ):
                 dock_mock.return_value = RoutineResult(
                     action="dock",
-                    dispatch=ActionDispatchResult(action="dock", status="error", reason="stop after manual jump"),
+                    dispatch=ActionDispatchResult(
+                        action="dock", status="error", reason="stop after manual jump"
+                    ),
                 )
                 result = multi_leg_haul(
                     controls,
@@ -489,22 +668,35 @@ class MultiLegHaulRoutineTests(unittest.TestCase):
                     time_fn=_ticking_clock(),
                     sleeper=lambda s: sleep_calls.append(s),
                     progress_fn=messages.append,
-                    announce_fn=lambda message_id, **values: announcements.append((message_id, values)),
+                    announce_fn=lambda message_id, **values: announcements.append(
+                        (message_id, values)
+                    ),
                 )
 
         self.assertEqual(result.dispatch.reason, "stop after manual jump")
         self.assertEqual(route_mock.call_count, 2)
         dock_mock.assert_called_once()
-        self.assertTrue(any("route to HIP 68076 is unconfirmed" in message for message in messages))
-        self.assertTrue(any("Skipping automatic FSD engage" in message for message in messages))
-        self.assertIn((AnnouncementId.ROUTE_UNCONFIRMED, {"system_name": "HIP 68076"}), announcements)
-        self.assertNotIn("HyperSuperCombination", [call["action"] for call in controls.calls])
+        self.assertTrue(
+            any("route to HIP 68076 is unconfirmed" in message for message in messages)
+        )
+        self.assertTrue(
+            any("Skipping automatic FSD engage" in message for message in messages)
+        )
+        self.assertIn(
+            (AnnouncementId.ROUTE_UNCONFIRMED, {"system_name": "HIP 68076"}),
+            announcements,
+        )
+        self.assertNotIn(
+            "HyperSuperCombination", [call["action"] for call in controls.calls]
+        )
 
     def test_arrival_wait_ignores_intermediate_jump_systems(self) -> None:
-        watcher = FakeWatcher([
-            [{"event": "FSDJump", "StarSystem": "HIP 58412"}],
-            [{"event": "FSDJump", "StarSystem": "HIP 68076"}],
-        ])
+        watcher = FakeWatcher(
+            [
+                [{"event": "FSDJump", "StarSystem": "HIP 58412"}],
+                [{"event": "FSDJump", "StarSystem": "HIP 68076"}],
+            ]
+        )
 
         arrival_observed, pending_events = _wait_for_arrival_or_approach_event(
             watcher,
@@ -516,19 +708,33 @@ class MultiLegHaulRoutineTests(unittest.TestCase):
         self.assertTrue(arrival_observed)
         self.assertEqual(pending_events, [])
 
-    def test_haul_keeps_waiting_at_manual_landing_station_instead_of_stopping(self) -> None:
+    def test_haul_keeps_waiting_at_manual_landing_station_instead_of_stopping(
+        self,
+    ) -> None:
         controls = FakeShipControls()
-        watcher = FakeWatcher([
-            [{"event": "FSDJump", "StarSystem": "HIP 68076"}],
-            [{"event": "SupercruiseExit", "BodyType": "Planet", "StarSystem": "HIP 68076"}],
-        ])
+        watcher = FakeWatcher(
+            [
+                [{"event": "FSDJump", "StarSystem": "HIP 68076"}],
+                [
+                    {
+                        "event": "SupercruiseExit",
+                        "BodyType": "Planet",
+                        "StarSystem": "HIP 68076",
+                    }
+                ],
+            ]
+        )
         definition = MultiLegHaulDefinition(
             route_name="Surface run",
             legs=(
                 RouteLeg(
                     index=1,
                     source=RouteEndpoint(system="HIP 58412", station="Pawelczyk Dock"),
-                    destination=RouteEndpoint(system="HIP 68076", station="Mahatma Settlement", manual_landing=True),
+                    destination=RouteEndpoint(
+                        system="HIP 68076",
+                        station="Mahatma Settlement",
+                        manual_landing=True,
+                    ),
                     cargo=(CargoTransfer(commodity="Water Purifiers", amount=460),),
                 ),
             ),
@@ -567,20 +773,36 @@ class MultiLegHaulRoutineTests(unittest.TestCase):
                 )
 
         self.assertEqual(result.action, "Docked")
-        self.assertEqual(result.dispatch.reason, "docked event was not observed before timeout")
+        self.assertEqual(
+            result.dispatch.reason, "docked event was not observed before timeout"
+        )
         dock_mock.assert_not_called()
 
     def test_route_can_resume_midway_from_destination_station(self) -> None:
         controls = FakeShipControls()
-        watcher = FakeWatcher([
-            [],
-            [{"event": "Undocked", "StationName": "Bolivar Horizons"}],
-            [{"event": "Music", "MusicTrack": "NoTrack"}],
-            [{"event": "SupercruiseExit", "BodyType": "Station", "StarSystem": "HIP 58412"}],
-            [],
-            [{"event": "DockingGranted", "LandingPad": 1, "StationName": "Pawelczyk Dock"}],
-            [{"event": "Docked", "StationName": "Pawelczyk Dock"}],
-        ])
+        watcher = FakeWatcher(
+            [
+                [],
+                [{"event": "Undocked", "StationName": "Bolivar Horizons"}],
+                [{"event": "Music", "MusicTrack": "NoTrack"}],
+                [
+                    {
+                        "event": "SupercruiseExit",
+                        "BodyType": "Station",
+                        "StarSystem": "HIP 58412",
+                    }
+                ],
+                [],
+                [
+                    {
+                        "event": "DockingGranted",
+                        "LandingPad": 1,
+                        "StationName": "Pawelczyk Dock",
+                    }
+                ],
+                [{"event": "Docked", "StationName": "Pawelczyk Dock"}],
+            ]
+        )
         definition = _definition()
         market_calls: list[tuple[str, str, str]] = []
 
@@ -599,19 +821,27 @@ class MultiLegHaulRoutineTests(unittest.TestCase):
                 encoding="utf-8",
             )
             _write_navroute(journal_dir, "HIP 58412")
-            with patch("edcr.routines.haul_multi_leg.market_sell") as market_sell_mock, patch(
-                "edcr.routines.haul_multi_leg.market_buy"
-            ) as market_buy_mock:
+            with (
+                patch("edcr.routines.haul_multi_leg.market_sell") as market_sell_mock,
+                patch("edcr.routines.haul_multi_leg.market_buy") as market_buy_mock,
+            ):
+
                 def fake_sell(controls, watcher, **kwargs):
                     market_calls.append(("sell", kwargs["target"], kwargs["amount"]))
                     target = kwargs["target"]
                     if target == "Water Purifiers":
-                        (journal_dir / "Cargo.json").write_text('{"Inventory":[]}\n', encoding="utf-8")
+                        (journal_dir / "Cargo.json").write_text(
+                            '{"Inventory":[]}\n', encoding="utf-8"
+                        )
                     elif target == "Aluminium":
-                        (journal_dir / "Cargo.json").write_text('{"Inventory":[]}\n', encoding="utf-8")
+                        (journal_dir / "Cargo.json").write_text(
+                            '{"Inventory":[]}\n', encoding="utf-8"
+                        )
                     return RoutineResult(
                         action="market_sell",
-                        dispatch=ActionDispatchResult(action="market_sell", status="ok"),
+                        dispatch=ActionDispatchResult(
+                            action="market_sell", status="ok"
+                        ),
                     )
 
                 def fake_buy(controls, watcher, **kwargs):
@@ -654,7 +884,9 @@ class MultiLegHaulRoutineTests(unittest.TestCase):
                 ("sell", "Aluminium", "460"),
             ],
         )
-        self.assertIn("HyperSuperCombination", [call["action"] for call in controls.calls])
+        self.assertIn(
+            "HyperSuperCombination", [call["action"] for call in controls.calls]
+        )
 
     def test_stop_requested_halts_before_departure(self) -> None:
         controls = FakeShipControls()

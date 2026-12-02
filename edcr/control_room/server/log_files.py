@@ -16,9 +16,13 @@ MAX_BYTES = 5 * 1024 * 1024
 BACKUP_COUNT = 3
 
 
-def rotating_file_handler(path: Path, *, max_bytes: int = MAX_BYTES, backup_count: int = BACKUP_COUNT) -> logging.Handler:
+def rotating_file_handler(
+    path: Path, *, max_bytes: int = MAX_BYTES, backup_count: int = BACKUP_COUNT
+) -> logging.Handler:
     path.parent.mkdir(parents=True, exist_ok=True)
-    handler = RotatingFileHandler(path, maxBytes=max_bytes, backupCount=backup_count, encoding="utf-8")
+    handler = RotatingFileHandler(
+        path, maxBytes=max_bytes, backupCount=backup_count, encoding="utf-8"
+    )
     handler.setFormatter(logging.Formatter(LOG_FORMAT))
     return handler
 
@@ -32,10 +36,14 @@ def log_server_to_file(path: Path | None) -> logging.Handler | None:
     return handler
 
 
-def log_uvicorn_to_files(server_handler: logging.Handler | None, access_path: Path | None) -> None:
+def log_uvicorn_to_files(
+    server_handler: logging.Handler | None, access_path: Path | None
+) -> None:
     """Call after the last `uvicorn.Config` is built: each one reapplies uvicorn's logging config,
     which drops handlers added to its loggers earlier. Its loggers do not propagate to the root."""
     if server_handler is not None:
         logging.getLogger("uvicorn").addHandler(server_handler)
     if access_path is not None:
-        logging.getLogger("uvicorn.access").addHandler(rotating_file_handler(access_path))
+        logging.getLogger("uvicorn.access").addHandler(
+            rotating_file_handler(access_path)
+        )

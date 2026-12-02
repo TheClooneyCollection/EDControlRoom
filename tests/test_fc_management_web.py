@@ -5,12 +5,14 @@ from tests.node_flow import NodeFlow
 
 
 class CarrierManagementPageTests(unittest.TestCase):
-    @unittest.skipUnless(shutil.which("node"), "Node.js is needed for the browser fixture")
+    @unittest.skipUnless(
+        shutil.which("node"), "Node.js is needed for the browser fixture"
+    )
     def test_view_carrier_change_route_copy_and_recover_from_failure(self):
         BROWSER_RUN.assert_passes(self)
 
 
-BROWSER_FLOW = r'''
+BROWSER_FLOW = r"""
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
@@ -100,5 +102,5 @@ const hydrate = payload => sockets.at(-1).message({data: JSON.stringify({message
   await timers.get(60000)();
   assert.match(html(), /CarrierBuy is needed/);
 })().catch(error => {console.error(error); process.exitCode = 1;});
-'''
+"""
 BROWSER_RUN = NodeFlow(BROWSER_FLOW)

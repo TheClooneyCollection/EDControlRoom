@@ -1,4 +1,5 @@
 """Hub-owned peer recommendations, with opt-in delivery to node-owned state."""
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -12,13 +13,25 @@ from edcr.route_recommend_node import RecommendationAnnouncer
 
 
 class PeerRecommendations:
-    def __init__(self, *, settings: RouteRecommendSettings, time_fn: Callable[[], float],
-                 send: Callable[[str, dict[str, Any]], bool],
-                 render: Callable[..., str | None], callout: Callable[[str, str], None],
-                 name: Callable[[str], str], quiet: Callable[[], bool]) -> None:
+    def __init__(
+        self,
+        *,
+        settings: RouteRecommendSettings,
+        time_fn: Callable[[], float],
+        send: Callable[[str, dict[str, Any]], bool],
+        render: Callable[..., str | None],
+        callout: Callable[[str, str], None],
+        name: Callable[[str], str],
+        quiet: Callable[[], bool],
+    ) -> None:
         self.owns = not settings.deliver_to_peers
         self._settings, self._time, self._send = settings, time_fn, send
-        self._render, self._callout, self._name, self._quiet = render, callout, name, quiet
+        self._render, self._callout, self._name, self._quiet = (
+            render,
+            callout,
+            name,
+            quiet,
+        )
         self._lock = RLock()
         self._states: dict[str, ControlRoomServerState] = {}
         self._announcers: dict[str, RecommendationAnnouncer] = {}
@@ -32,7 +45,9 @@ class PeerRecommendations:
     def selection(self, node_id: str, selected: dict[str, Any] | None) -> None:
         if self.owns:
             with self._lock:
-                self._state(node_id).set_selected_trade_route(trade_route_from_payload(selected) if selected else None)
+                self._state(node_id).set_selected_trade_route(
+                    trade_route_from_payload(selected) if selected else None
+                )
 
     def current(self, node_id: str) -> dict[str, Any] | None:
         with self._lock:
@@ -40,13 +55,25 @@ class PeerRecommendations:
 
     def deliver(self, node_id: str, result: RouteRecommendations) -> bool:
         if not self.owns:
-            return self._send(node_id, {"type": "route_recommendation", "recommendations": result.to_payload()})
+            return self._send(
+                node_id,
+                {
+                    "type": "route_recommendation",
+                    "recommendations": result.to_payload(),
+                },
+            )
         with self._lock:
             state = self._state(node_id)
             state.set_route_recommendations(result)
             if node_id not in self._announcers:
-                self._announcers[node_id] = RecommendationAnnouncer(settings=self._settings, time_fn=self._time,
-                    announce=lambda message, **values: self._announce(node_id, message, **values), quiet=self._quiet)
+                self._announcers[node_id] = RecommendationAnnouncer(
+                    settings=self._settings,
+                    time_fn=self._time,
+                    announce=lambda message, **values: self._announce(
+                        node_id, message, **values
+                    ),
+                    quiet=self._quiet,
+                )
             self._announcers[node_id].consider(state.route_recommendations())
         self._publish(node_id)
         return True
@@ -66,9 +93,11 @@ class PeerRecommendations:
     def listen(self, node_id: str, changed: Callable[[], None]) -> Callable[[], None]:
         with self._lock:
             self._listeners.setdefault(node_id, []).append(changed)
+
         def remove() -> None:
             with self._lock:
                 self._listeners[node_id].remove(changed)
+
         return remove
 
     def _publish(self, node_id: str) -> None:

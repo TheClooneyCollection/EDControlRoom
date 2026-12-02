@@ -2,7 +2,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from edcr.journal_events import is_manual_launch_control_resumed_event, is_no_fire_zone_exited_event
+from edcr.journal_events import (
+    is_manual_launch_control_resumed_event,
+    is_no_fire_zone_exited_event,
+)
 from edcr.control_room.models import ShipState
 from edcr.ship_range import loadout_laden_jump_range
 
@@ -37,7 +40,9 @@ def apply_ship_event(ship: ShipState, ev: dict[str, Any]) -> None:
         apply_ship_identity(ship, ev)
         ship.cargo_capacity = ev.get("CargoCapacity", ship.cargo_capacity)
         max_jump_range = ev.get("MaxJumpRange")
-        if isinstance(max_jump_range, (int, float)) and not isinstance(max_jump_range, bool):
+        if isinstance(max_jump_range, (int, float)) and not isinstance(
+            max_jump_range, bool
+        ):
             ship.max_jump_range_ly = float(max_jump_range)
         ship.laden_jump_range_ly = loadout_laden_jump_range(ev)
         fsd_item = next(
@@ -67,12 +72,15 @@ def apply_ship_event(ship: ShipState, ev: dict[str, Any]) -> None:
     ):
         ship.station = ev.get("StationName", ship.station)
         ship.system = ev.get("StarSystem", ship.system)
-    if event == "SupercruiseExit" or (
-        event == "Music"
-        and ev.get("MusicTrack") == "NoTrack"
-        and ship.status == "in_undocking"
-    ) or cleared_station_cue or (
-        event in {"Location", "CarrierJump"} and ev.get("Docked") is False
+    if (
+        event == "SupercruiseExit"
+        or (
+            event == "Music"
+            and ev.get("MusicTrack") == "NoTrack"
+            and ship.status == "in_undocking"
+        )
+        or cleared_station_cue
+        or (event in {"Location", "CarrierJump"} and ev.get("Docked") is False)
     ):
         ship.station = None
 
@@ -80,12 +88,15 @@ def apply_ship_event(ship: ShipState, ev: dict[str, Any]) -> None:
         ship.status = f"starting_{ev.get('JumpType', '').lower()}"
     elif event in {"SupercruiseEntry", "FSDJump"}:
         ship.status = "in_supercruise"
-    elif event in {"SupercruiseExit", "DockingCancelled"} or (
-        event == "Music"
-        and ev.get("MusicTrack") == "NoTrack"
-        and ship.status == "in_undocking"
-    ) or cleared_station_cue or (
-        event in {"Location", "CarrierJump"} and ev.get("Docked") is False
+    elif (
+        event in {"SupercruiseExit", "DockingCancelled"}
+        or (
+            event == "Music"
+            and ev.get("MusicTrack") == "NoTrack"
+            and ship.status == "in_undocking"
+        )
+        or cleared_station_cue
+        or (event in {"Location", "CarrierJump"} and ev.get("Docked") is False)
     ):
         ship.status = "in_space"
     elif event == "Undocked":
@@ -109,7 +120,11 @@ def apply_ship_event(ship: ShipState, ev: dict[str, Any]) -> None:
         ship.fuel_level = ev["FuelLevel"]
     if "FuelCapacity" in ev and ship.ship_type != "TestBuggy":
         fuel_capacity = ev["FuelCapacity"]
-        ship.fuel_capacity = fuel_capacity.get("Main") if isinstance(fuel_capacity, dict) else fuel_capacity
+        ship.fuel_capacity = (
+            fuel_capacity.get("Main")
+            if isinstance(fuel_capacity, dict)
+            else fuel_capacity
+        )
     if event == "FuelScoop" and "Total" in ev:
         ship.fuel_level = ev["Total"]
 

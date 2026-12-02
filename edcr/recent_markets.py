@@ -60,7 +60,11 @@ def commodity_key(name: str) -> str:
 def snapshot_from_market_json(data: dict[str, Any]) -> MarketSnapshot | None:
     market_id = data.get("MarketID")
     items = data.get("Items")
-    if isinstance(market_id, bool) or not isinstance(market_id, int) or not isinstance(items, list):
+    if (
+        isinstance(market_id, bool)
+        or not isinstance(market_id, int)
+        or not isinstance(items, list)
+    ):
         return None
     return MarketSnapshot(
         market_id=market_id,
@@ -169,7 +173,9 @@ def save_recent_markets(path: Path, snapshots: tuple[MarketSnapshot, ...]) -> No
     }
     directory = path.parent if str(path.parent) else Path(".")
     directory.mkdir(parents=True, exist_ok=True)
-    fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=directory)
+    fd, temp_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=directory
+    )
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             json.dump(payload, handle, ensure_ascii=False)
@@ -181,13 +187,17 @@ def save_recent_markets(path: Path, snapshots: tuple[MarketSnapshot, ...]) -> No
         raise
 
 
-def record_market_json(path: Path, data: dict[str, Any], log: Callable[[str], None], *, limit: int) -> bool:
+def record_market_json(
+    path: Path, data: dict[str, Any], log: Callable[[str], None], *, limit: int
+) -> bool:
     """Store a Market.json payload; True when the store changed."""
     snapshot = snapshot_from_market_json(data)
     return snapshot is not None and record_market(path, snapshot, log, limit=limit)
 
 
-def record_market(path: Path, snapshot: MarketSnapshot, log: Callable[[str], None], *, limit: int) -> bool:
+def record_market(
+    path: Path, snapshot: MarketSnapshot, log: Callable[[str], None], *, limit: int
+) -> bool:
     """Store one market snapshot (this game's, or on a hub one a peer pushed); True when the store changed."""
     with _RECORD_LOCK:
         current = load_recent_markets(path)
@@ -232,7 +242,9 @@ def watch_file(
                 last_mtime = mtime
                 try:
                     on_change(path)
-                except Exception as exc:  # A bad push or import must not end the watcher.
+                except (
+                    Exception
+                ) as exc:  # A bad push or import must not end the watcher.
                     log(f"Watcher {name} error: {exc}")
             if stop.wait(interval_s):
                 return

@@ -1,4 +1,5 @@
 """Start independent browser flows during discovery and collect them in their tests."""
+
 import atexit
 from pathlib import Path
 import shutil
@@ -27,13 +28,17 @@ class NodeFlow:
 
     def __init__(self, script: str) -> None:
         node = shutil.which("node")
-        self._process = None if node is None else subprocess.Popen(
-            [node, "-e", script],
-            cwd=Path(__file__).resolve().parents[1],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
+        self._process = (
+            None
+            if node is None
+            else subprocess.Popen(
+                [node, "-e", script],
+                cwd=Path(__file__).resolve().parents[1],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
         )
         if self._process is not None:
             _PENDING.add(self._process)

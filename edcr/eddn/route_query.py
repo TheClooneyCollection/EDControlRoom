@@ -1,4 +1,5 @@
 """Turn `/api/eddn-routes` query parameters into a route search and a JSON payload."""
+
 from __future__ import annotations
 
 import math
@@ -7,7 +8,14 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
-from edcr.eddn.routes import FoundRoute, RouteFilters, RouteLeg, TimeModel, find_routes, load_route_market_selection
+from edcr.eddn.routes import (
+    FoundRoute,
+    RouteFilters,
+    RouteLeg,
+    TimeModel,
+    find_routes,
+    load_route_market_selection,
+)
 from edcr.inara.trade_routes import parse_surface_stations
 
 DEFAULT_ROUTE_JUMPS = 4
@@ -35,18 +43,41 @@ _ROUTE_PARAM_DEFAULT_KEYS = {
     "max_age_hours": "max_price_age_hours",
 }
 _ROUTE_PARAMS = (
-    "view", "system", "jumps", "laden_jump_range_ly", "max_route_ly", "radius_ly", "capacity", "pad", "surface",
-    "carriers", "carrier_access", "allegiances", "max_station_distance_ls", "min_supply", "max_age_hours", "limit",
+    "view",
+    "system",
+    "jumps",
+    "laden_jump_range_ly",
+    "max_route_ly",
+    "radius_ly",
+    "capacity",
+    "pad",
+    "surface",
+    "carriers",
+    "carrier_access",
+    "allegiances",
+    "max_station_distance_ls",
+    "min_supply",
+    "max_age_hours",
+    "limit",
 )
 
 
-def _param(params: Mapping[str, str], search_defaults: Mapping[str, str], key: str) -> str:
+def _param(
+    params: Mapping[str, str], search_defaults: Mapping[str, str], key: str
+) -> str:
     raw = (params.get(key) or "").strip()
-    return raw or (search_defaults.get(_ROUTE_PARAM_DEFAULT_KEYS.get(key, key)) or "").strip()
+    return (
+        raw
+        or (search_defaults.get(_ROUTE_PARAM_DEFAULT_KEYS.get(key, key)) or "").strip()
+    )
 
 
 def resolve_route_params(
-    params: Mapping[str, str], *, search_defaults: Mapping[str, str], current_system: str, cargo_capacity: int
+    params: Mapping[str, str],
+    *,
+    search_defaults: Mapping[str, str],
+    current_system: str,
+    cargo_capacity: int,
 ) -> dict[str, str]:
     """Fill blank parameters from `haul_search.toml` and the current ship, as `parse_route_query` would.
 
@@ -54,16 +85,24 @@ def resolve_route_params(
     """
     resolved = {key: _param(params, search_defaults, key) for key in _ROUTE_PARAMS}
     resolved["system"] = resolved["system"] or current_system
-    resolved["capacity"] = resolved["capacity"] or (str(cargo_capacity) if cargo_capacity else "")
+    resolved["capacity"] = resolved["capacity"] or (
+        str(cargo_capacity) if cargo_capacity else ""
+    )
     return {key: value for key, value in resolved.items() if value}
 
 
 def laden_jump_range(
-    params: Mapping[str, str], *, search_defaults: Mapping[str, str], ship_laden_ly: float | None
+    params: Mapping[str, str],
+    *,
+    search_defaults: Mapping[str, str],
+    ship_laden_ly: float | None,
 ) -> float:
     """`laden_jump_range_ly`, else the current ship's (`edcr.ship_range`), else `haul_search.toml`'s max route
     distance, else the default; /markets and haul runs share it."""
-    if ship_laden_ly is not None and not (params.get("laden_jump_range_ly") or "").strip():
+    if (
+        ship_laden_ly is not None
+        and not (params.get("laden_jump_range_ly") or "").strip()
+    ):
         return ship_laden_ly
     raw = _param(params, search_defaults, "laden_jump_range_ly")
     if not raw or raw.lower() == "any":
@@ -75,7 +114,11 @@ def laden_jump_range(
 
 
 def parse_route_query(
-    params: Mapping[str, str], *, search_defaults: Mapping[str, str], current_system: str, cargo_capacity: int
+    params: Mapping[str, str],
+    *,
+    search_defaults: Mapping[str, str],
+    current_system: str,
+    cargo_capacity: int,
 ) -> RouteQuery:
     """Build a query; missing parameters fall back to `haul_search.toml` and the current ship."""
 
@@ -95,7 +138,9 @@ def parse_route_query(
     if view not in {"near", "global"}:
         raise ValueError("view must be near or global")
     # /routes keeps `haul_search.toml` as its blank-field range, as its page placeholder says.
-    laden = laden_jump_range(params, search_defaults=search_defaults, ship_laden_ly=None)
+    laden = laden_jump_range(
+        params, search_defaults=search_defaults, ship_laden_ly=None
+    )
     jumps = int(number("jumps", DEFAULT_ROUTE_JUMPS))
     # An explicit ly range (the 100 ly+ presets) overrides the jump count.
     max_route_ly = number("max_route_ly", jumps * laden) or jumps * laden
@@ -113,14 +158,21 @@ def parse_route_query(
         capacity=int(number("capacity", cargo_capacity)),
         filters=RouteFilters(
             min_pad=pad,
-            allegiances=tuple(dict.fromkeys(item.strip() for item in value("allegiances").split(",") if item.strip())),
+            allegiances=tuple(
+                dict.fromkeys(
+                    item.strip()
+                    for item in value("allegiances").split(",")
+                    if item.strip()
+                )
+            ),
             include_surface=_include_surface(value("surface")),
             include_carriers=_flag(value("carriers")),
             carriers_open_only=_carriers_open_only(value("carrier_access")),
             max_station_distance_ls=max_station_ls or None,
             min_supply=int(number("min_supply", 0)),
             max_age_s=(
-                _NO_AGE_LIMIT_S if value("max_age_hours").lower() == "any"
+                _NO_AGE_LIMIT_S
+                if value("max_age_hours").lower() == "any"
                 else number("max_age_hours", 48.0) * 3600 or 48 * 3600
             ),
         ),
@@ -167,19 +219,34 @@ def run_route_query(
     try:
         near = query.view == "near"
         if near and not query.system:
-            raise RouteQueryError("No current system; pass system= or use the global view.")
+            raise RouteQueryError(
+                "No current system; pass system= or use the global view."
+            )
         # The global view searches anywhere but still shows how far each station is from the system, when known.
-        origin = db.execute(
-            "SELECT x, y, z FROM system WHERE name = ? COLLATE NOCASE ORDER BY updated_at DESC LIMIT 1",
-            (query.system,),
-        ).fetchone() if query.system else None
+        origin = (
+            db.execute(
+                "SELECT x, y, z FROM system WHERE name = ? COLLATE NOCASE ORDER BY updated_at DESC LIMIT 1",
+                (query.system,),
+            ).fetchone()
+            if query.system
+            else None
+        )
         if near and origin is None:
-            raise RouteQueryError(f"{query.system} has no coordinates in the EDDN database yet.")
+            raise RouteQueryError(
+                f"{query.system} has no coordinates in the EDDN database yet."
+            )
         markets, left_out = load_route_market_selection(db, query.filters, now=now)
-        allegiances = sorted({row[0].strip() for row in db.execute(
-            "SELECT DISTINCT allegiance FROM station WHERE allegiance IS NOT NULL "
-            "UNION ALL SELECT DISTINCT allegiance FROM system WHERE allegiance IS NOT NULL"
-        ) if row[0] and row[0].strip()}, key=str.casefold)
+        allegiances = sorted(
+            {
+                row[0].strip()
+                for row in db.execute(
+                    "SELECT DISTINCT allegiance FROM station WHERE allegiance IS NOT NULL "
+                    "UNION ALL SELECT DISTINCT allegiance FROM system WHERE allegiance IS NOT NULL"
+                )
+                if row[0] and row[0].strip()
+            },
+            key=str.casefold,
+        )
     finally:
         db.close()
     routes = find_routes(
@@ -200,30 +267,47 @@ def run_route_query(
         "allegiances": allegiances,
         # The system each station's `ly_from_system` is measured from; None when it has no coordinates.
         "distance_system": query.system if origin is not None else None,
-        "routes": [route_payload(route, display_names=display_names, now=now, origin=origin) for route in routes],
+        "routes": [
+            route_payload(route, display_names=display_names, now=now, origin=origin)
+            for route in routes
+        ],
     }
 
 
 def route_payload(
-    route: FoundRoute, *, display_names: Mapping[str, str], now: float, origin: tuple[float, float, float] | None
+    route: FoundRoute,
+    *,
+    display_names: Mapping[str, str],
+    now: float,
+    origin: tuple[float, float, float] | None,
 ) -> dict[str, Any]:
     def station(market) -> dict[str, Any]:
         return {
-            "market_id": market.market_id, "station": market.station, "system": market.system,
-            "type": market.station_type, "dist_ls": market.dist_ls, "is_surface": market.is_surface,
+            "market_id": market.market_id,
+            "station": market.station,
+            "system": market.system,
+            "type": market.station_type,
+            "dist_ls": market.dist_ls,
+            "is_surface": market.is_surface,
             "age_s": max(0.0, now - market.updated_at),
-            "is_carrier": market.is_carrier, "carrier_access": market.carrier_access,
+            "is_carrier": market.is_carrier,
+            "carrier_access": market.carrier_access,
             "carrier_name": market.carrier_name,
             "allegiance": market.allegiance,
             "allegiance_source": market.allegiance_source,
-            "ly_from_system": None if origin is None else round(math.dist(origin, (market.x, market.y, market.z)), 2),
+            "ly_from_system": None
+            if origin is None
+            else round(math.dist(origin, (market.x, market.y, market.z)), 2),
         }
 
     def leg(trade: RouteLeg | None) -> dict[str, Any] | None:
         if trade is None:
             return None
-        return {**asdict(trade), "name": display_names.get(trade.commodity, trade.commodity),
-                "name_known": trade.commodity in display_names}
+        return {
+            **asdict(trade),
+            "name": display_names.get(trade.commodity, trade.commodity),
+            "name_known": trade.commodity in display_names,
+        }
 
     outbound, inbound = leg(route.outbound), leg(route.inbound)
     return {
@@ -243,7 +327,9 @@ def route_payload(
     }
 
 
-def _trade_route(route: FoundRoute, outbound: dict[str, Any] | None, inbound: dict[str, Any] | None) -> dict[str, Any]:
+def _trade_route(
+    route: FoundRoute, outbound: dict[str, Any] | None, inbound: dict[str, Any] | None
+) -> dict[str, Any]:
     a, b = route.station_1, route.station_2
 
     def ls(market) -> str | None:
@@ -251,11 +337,14 @@ def _trade_route(route: FoundRoute, outbound: dict[str, Any] | None, inbound: di
 
     return {
         "index": 0,
-        "from_station": a.station, "from_system": a.system,
-        "to_station": b.station, "to_system": b.system,
+        "from_station": a.station,
+        "from_system": a.system,
+        "to_station": b.station,
+        "to_system": b.system,
         "source_buy_commodity": outbound["name"] if outbound else None,
         "target_buy_commodity": inbound["name"] if inbound else None,
-        "from_station_distance": ls(a), "to_station_distance": ls(b),
+        "from_station_distance": ls(a),
+        "to_station_distance": ls(b),
         "route_distance": f"{route.distance_ly:.2f} Ly",
         "profit_per_trip": f"{route.profit_per_trip:,} Cr",
         "profit_per_hour": f"{route.profit_per_hour:,} Cr",
@@ -268,5 +357,6 @@ def _trade_route(route: FoundRoute, outbound: dict[str, Any] | None, inbound: di
         "to_buy_price": f"{inbound['buy_price']:,} Cr" if inbound else None,
         "from_sell_price": f"{inbound['sell_price']:,} Cr" if inbound else None,
         # Planetary ports usually dock like orbital ones; manual landing is the pilot's call.
-        "from_manual_landing": False, "to_manual_landing": False,
+        "from_manual_landing": False,
+        "to_manual_landing": False,
     }

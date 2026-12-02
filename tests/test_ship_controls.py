@@ -20,7 +20,9 @@ class FakeInputController:
     def release_key(self, key: str, modifier: str | None = None) -> None:
         self.calls.append({"method": "release", "key": key, "modifier": modifier})
 
-    def tap_key(self, key: str, modifier: str | None = None, hold_s: float = 0.0) -> None:
+    def tap_key(
+        self, key: str, modifier: str | None = None, hold_s: float = 0.0
+    ) -> None:
         self.calls.append(
             {
                 "method": "tap",
@@ -98,7 +100,10 @@ class ShipControlsTests(unittest.TestCase):
         result = controls.set_speed_zero()
 
         self.assertEqual(result.status, "ok")
-        self.assertEqual(input_controller.calls, [{"method": "tap", "key": "x", "modifier": None, "hold_s": 0.1}])
+        self.assertEqual(
+            input_controller.calls,
+            [{"method": "tap", "key": "x", "modifier": None, "hold_s": 0.1}],
+        )
 
     def test_set_speed_full_dispatches_through_binding_lookup(self) -> None:
         lookup = build_binding_lookup(
@@ -112,7 +117,10 @@ class ShipControlsTests(unittest.TestCase):
 
         self.assertEqual(result.status, "ok")
         self.assertEqual(result.binding.to_dict(), {"key": "w", "modifier": None})
-        self.assertEqual(input_controller.calls, [{"method": "tap", "key": "w", "modifier": None, "hold_s": 0.1}])
+        self.assertEqual(
+            input_controller.calls,
+            [{"method": "tap", "key": "w", "modifier": None, "hold_s": 0.1}],
+        )
 
     def test_hyper_super_combination_dispatches_through_binding_lookup(self) -> None:
         lookup = build_binding_lookup(
@@ -125,7 +133,9 @@ class ShipControlsTests(unittest.TestCase):
         result = controls.hyper_super_combination(hold_s=1.0)
 
         self.assertEqual(result.status, "ok")
-        self.assertEqual(result.binding.to_dict(), {"key": "j", "modifier": "left_shift"})
+        self.assertEqual(
+            result.binding.to_dict(), {"key": "j", "modifier": "left_shift"}
+        )
         self.assertEqual(
             input_controller.calls,
             [{"method": "tap", "key": "j", "modifier": "left_shift", "hold_s": 1.0}],
@@ -140,7 +150,10 @@ class ShipControlsTests(unittest.TestCase):
 
         self.assertEqual(result.status, "ok")
         self.assertEqual(result.binding.to_dict(), {"key": "k", "modifier": None})
-        self.assertEqual(input_controller.calls, [{"method": "tap", "key": "k", "modifier": None, "hold_s": 0.1}])
+        self.assertEqual(
+            input_controller.calls,
+            [{"method": "tap", "key": "k", "modifier": None, "hold_s": 0.1}],
+        )
 
     def test_tap_key_repeats_with_spacing(self) -> None:
         lookup = build_binding_lookup(bindings={}, actions=[])
@@ -204,12 +217,17 @@ class ShipControlsTests(unittest.TestCase):
             actions=["RollLeftButton"],
         )
         input_controller = FakeInputController()
-        controls = ShipControls.from_binding_lookup(lookup, input_controller, continuous_action_hold_s=0.2)
+        controls = ShipControls.from_binding_lookup(
+            lookup, input_controller, continuous_action_hold_s=0.2
+        )
 
         result = controls.roll_left()
 
         self.assertEqual(result.status, "ok")
-        self.assertEqual(input_controller.calls, [{"method": "tap", "key": "a", "modifier": None, "hold_s": 0.2}])
+        self.assertEqual(
+            input_controller.calls,
+            [{"method": "tap", "key": "a", "modifier": None, "hold_s": 0.2}],
+        )
 
     def test_explicit_hold_is_clamped_to_minimum_hold(self) -> None:
         lookup = build_binding_lookup(
@@ -227,7 +245,10 @@ class ShipControlsTests(unittest.TestCase):
         result = controls.set_speed_zero(hold_s=0.01)
 
         self.assertEqual(result.status, "ok")
-        self.assertEqual(input_controller.calls, [{"method": "tap", "key": "x", "modifier": None, "hold_s": 0.1}])
+        self.assertEqual(
+            input_controller.calls,
+            [{"method": "tap", "key": "x", "modifier": None, "hold_s": 0.1}],
+        )
 
     def test_roll_left_plans_repeat_count_from_total_seconds(self) -> None:
         lookup = build_binding_lookup(
@@ -262,9 +283,13 @@ class ShipControlsTests(unittest.TestCase):
             actions=["SetSpeedZero"],
         )
         input_controller = FakeInputController()
-        controls = ShipControls.from_binding_lookup(lookup, input_controller, continuous_action_hold_s=0.2)
+        controls = ShipControls.from_binding_lookup(
+            lookup, input_controller, continuous_action_hold_s=0.2
+        )
 
-        with self.assertRaisesRegex(ValueError, "total_s is only supported for continuous actions"):
+        with self.assertRaisesRegex(
+            ValueError, "total_s is only supported for continuous actions"
+        ):
             controls.plan_action("SetSpeedZero", total_s=0.5)
 
     def test_roll_right_dispatches_through_binding_lookup(self) -> None:
@@ -278,7 +303,9 @@ class ShipControlsTests(unittest.TestCase):
         result = controls.roll_right()
 
         self.assertEqual(result.status, "ok")
-        self.assertEqual(result.binding.to_dict(), {"key": "d", "modifier": "left_shift"})
+        self.assertEqual(
+            result.binding.to_dict(), {"key": "d", "modifier": "left_shift"}
+        )
         self.assertEqual(
             input_controller.calls,
             [{"method": "tap", "key": "d", "modifier": "left_shift", "hold_s": 0.2}],
@@ -376,7 +403,12 @@ class ShipControlsTests(unittest.TestCase):
         input_controller = FakeInputController()
         sleep_calls: list[float] = []
         controls = ShipControls(
-            ActionDispatcher(lookup, input_controller, repeat_delay_s=0.15, sleeper=sleep_calls.append),
+            ActionDispatcher(
+                lookup,
+                input_controller,
+                repeat_delay_s=0.15,
+                sleeper=sleep_calls.append,
+            ),
             minimum_action_hold_s=0.15,
             continuous_action_hold_s=0.2,
         )

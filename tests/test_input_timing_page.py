@@ -1,4 +1,5 @@
 """Config page: read, edit, save and reopen the selected node's key timings."""
+
 import shutil
 import unittest
 
@@ -19,99 +20,160 @@ class InputTimingPageTests(unittest.TestCase):
     def test_edit_preserves_other_config_and_reopens_exact_values(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "config.toml"
-            path.write_text('# operator note\n[controls.hold]\nminimum_action_seconds = 0.123456\n'
-                            '[control_room]\nhome_system = "Sol"\n', encoding="utf-8")
+            path.write_text(
+                "# operator note\n[controls.hold]\nminimum_action_seconds = 0.123456\n"
+                '[control_room]\nhome_system = "Sol"\n',
+                encoding="utf-8",
+            )
             with TestClient(server(config_file=path)) as client:
-                shown = client.get('/api/input-timing', params=PAGE).json()
-                self.assertEqual(shown['configured'][FIELD], 0.123456)
-                self.assertEqual(shown['configured']['market.nav_delay_seconds'], 0.1)
-                saved = client.post('/api/input-timing', params=PAGE,
-                                    json={FIELD: 0.001, 'market.nav_delay_seconds': 10})
+                shown = client.get("/api/input-timing", params=PAGE).json()
+                self.assertEqual(shown["configured"][FIELD], 0.123456)
+                self.assertEqual(shown["configured"]["market.nav_delay_seconds"], 0.1)
+                saved = client.post(
+                    "/api/input-timing",
+                    params=PAGE,
+                    json={FIELD: 0.001, "market.nav_delay_seconds": 10},
+                )
                 self.assertEqual(saved.status_code, 200)
-                self.assertTrue(saved.json()['restart_required'])
-                self.assertEqual(saved.json()['configured'][FIELD], 0.001)
-                self.assertEqual(saved.json()['configured']['market.nav_delay_seconds'], 10)
-                self.assertEqual(client.get('/api/input-timing', params=PAGE).json(), saved.json())
-                self.assertIn('Key timing', client.get('/config', params=PAGE).text)
-            content = path.read_text(encoding='utf-8')
-            self.assertIn('# operator note', content)
-            self.assertEqual(tomllib.loads(content)['control_room']['home_system'], 'Sol')
+                self.assertTrue(saved.json()["restart_required"])
+                self.assertEqual(saved.json()["configured"][FIELD], 0.001)
+                self.assertEqual(
+                    saved.json()["configured"]["market.nav_delay_seconds"], 10
+                )
+                self.assertEqual(
+                    client.get("/api/input-timing", params=PAGE).json(), saved.json()
+                )
+                self.assertIn("Key timing", client.get("/config", params=PAGE).text)
+            content = path.read_text(encoding="utf-8")
+            self.assertIn("# operator note", content)
+            self.assertEqual(
+                tomllib.loads(content)["control_room"]["home_system"], "Sol"
+            )
 
     def test_launch_retries_default_to_three_and_save_only_nonnegative_integers(self):
         field = "undock.launch_retry_attempts"
         with TemporaryDirectory() as directory:
             path = Path(directory) / "config.toml"
             with TestClient(server(config_file=path)) as client:
-                shown = client.get('/api/input-timing', params=PAGE).json()
-                self.assertEqual(shown['configured'][field], 3)
+                shown = client.get("/api/input-timing", params=PAGE).json()
+                self.assertEqual(shown["configured"][field], 3)
                 for value in [0, 5]:
-                    response = client.post('/api/input-timing', params=PAGE, json={field: value})
+                    response = client.post(
+                        "/api/input-timing", params=PAGE, json={field: value}
+                    )
                     self.assertEqual(response.status_code, 200)
-                    self.assertEqual(response.json()['configured'][field], value)
-                    self.assertTrue(response.json()['restart_required'])
-                    stored = tomllib.loads(path.read_text(encoding='utf-8'))['controls']['undock']['launch_retry_attempts']
+                    self.assertEqual(response.json()["configured"][field], value)
+                    self.assertTrue(response.json()["restart_required"])
+                    stored = tomllib.loads(path.read_text(encoding="utf-8"))[
+                        "controls"
+                    ]["undock"]["launch_retry_attempts"]
                     self.assertIs(type(stored), int)
                     self.assertEqual(stored, value)
-                original = path.read_text(encoding='utf-8')
-                for value in [True, False, 0.0, 3.0, 1.5, -1, '3', None]:
+                original = path.read_text(encoding="utf-8")
+                for value in [True, False, 0.0, 3.0, 1.5, -1, "3", None]:
                     with self.subTest(value=value):
-                        response = client.post('/api/input-timing', params=PAGE, json={field: value})
+                        response = client.post(
+                            "/api/input-timing", params=PAGE, json={field: value}
+                        )
                         self.assertEqual(response.status_code, 400)
-                        self.assertIn('integer', response.json()['detail'])
-                        self.assertEqual(path.read_text(encoding='utf-8'), original)
-                self.assertEqual(client.get('/api/input-timing', params=PAGE).json()['configured'][field], 5)
+                        self.assertIn("integer", response.json()["detail"])
+                        self.assertEqual(path.read_text(encoding="utf-8"), original)
+                self.assertEqual(
+                    client.get("/api/input-timing", params=PAGE).json()["configured"][
+                        field
+                    ],
+                    5,
+                )
 
     def test_invalid_updates_leave_file_untouched_and_auth_is_required(self):
         with TemporaryDirectory() as directory:
-            path = Path(directory) / 'config.toml'
-            original = '[controls.hold]\nminimum_action_seconds = 0.2\n'
-            path.write_text(original, encoding='utf-8')
+            path = Path(directory) / "config.toml"
+            original = "[controls.hold]\nminimum_action_seconds = 0.2\n"
+            path.write_text(original, encoding="utf-8")
             with TestClient(server(config_file=path)) as client:
-                for body in ({FIELD: value} for value in [0, -1, 0.0001, 11, True, '0.2', None]):
+                for body in (
+                    {FIELD: value} for value in [0, -1, 0.0001, 11, True, "0.2", None]
+                ):
                     with self.subTest(body=body):
-                        self.assertEqual(client.post('/api/input-timing', params=PAGE, json=body).status_code, 400)
-                for body in [{}, [], {'unknown': 1}, {FIELD: 1, 'unknown': 2}]:
-                    self.assertEqual(client.post('/api/input-timing', params=PAGE, json=body).status_code, 400)
-                for method in ['GET', 'POST']:
-                    self.assertEqual(client.request(method, '/api/input-timing').status_code, 401)
-                self.assertEqual(client.post('/api/input-timing', params=PAGE, content='{').status_code, 400)
-            self.assertEqual(path.read_text(encoding='utf-8'), original)
+                        self.assertEqual(
+                            client.post(
+                                "/api/input-timing", params=PAGE, json=body
+                            ).status_code,
+                            400,
+                        )
+                for body in [{}, [], {"unknown": 1}, {FIELD: 1, "unknown": 2}]:
+                    self.assertEqual(
+                        client.post(
+                            "/api/input-timing", params=PAGE, json=body
+                        ).status_code,
+                        400,
+                    )
+                for method in ["GET", "POST"]:
+                    self.assertEqual(
+                        client.request(method, "/api/input-timing").status_code, 401
+                    )
+                self.assertEqual(
+                    client.post(
+                        "/api/input-timing", params=PAGE, content="{"
+                    ).status_code,
+                    400,
+                )
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
 
     def test_unsupported_toml_layout_is_reported_without_corrupting_file(self):
         with TemporaryDirectory() as directory:
-            path = Path(directory) / 'config.toml'
-            original = '[controls.hold]\nminimum_action_seconds=0.2\n'
-            path.write_text(original, encoding='utf-8')
+            path = Path(directory) / "config.toml"
+            original = "[controls.hold]\nminimum_action_seconds=0.2\n"
+            path.write_text(original, encoding="utf-8")
             with TestClient(server(config_file=path)) as client:
-                response = client.post('/api/input-timing', params=PAGE, json={FIELD: 0.3})
+                response = client.post(
+                    "/api/input-timing", params=PAGE, json={FIELD: 0.3}
+                )
                 self.assertEqual(response.status_code, 400)
-            self.assertEqual(path.read_text(encoding='utf-8'), original)
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
 
     def test_no_config_file_reports_unavailable(self):
         with TestClient(server()) as client:
-            self.assertEqual(client.get('/api/input-timing', params=PAGE).status_code, 503)
-            self.assertEqual(client.post('/api/input-timing', params=PAGE, json={FIELD: 1}).status_code, 503)
+            self.assertEqual(
+                client.get("/api/input-timing", params=PAGE).status_code, 503
+            )
+            self.assertEqual(
+                client.post(
+                    "/api/input-timing", params=PAGE, json={FIELD: 1}
+                ).status_code,
+                503,
+            )
 
     def test_non_finite_numbers_and_write_failure_are_reported(self):
         with TemporaryDirectory() as directory:
-            path = Path(directory) / 'config.toml'
+            path = Path(directory) / "config.toml"
             with TestClient(server(config_file=path)) as client:
-                for literal in ['NaN', 'Infinity', '-Infinity', '1e999']:
-                    response = client.post('/api/input-timing', params=PAGE,
-                                           content='{"hold.minimum_action_seconds":' + literal + '}')
+                for literal in ["NaN", "Infinity", "-Infinity", "1e999"]:
+                    response = client.post(
+                        "/api/input-timing",
+                        params=PAGE,
+                        content='{"hold.minimum_action_seconds":' + literal + "}",
+                    )
                     self.assertEqual(response.status_code, 400)
                 self.assertFalse(path.exists())
             with TestClient(server(config_file=Path(directory))) as client:
-                self.assertEqual(client.get('/api/input-timing', params=PAGE).status_code, 500)
-                self.assertEqual(client.post('/api/input-timing', params=PAGE, json={FIELD: 1}).status_code, 500)
+                self.assertEqual(
+                    client.get("/api/input-timing", params=PAGE).status_code, 500
+                )
+                self.assertEqual(
+                    client.post(
+                        "/api/input-timing", params=PAGE, json={FIELD: 1}
+                    ).status_code,
+                    500,
+                )
 
     def test_browser_saves_to_selected_node_and_keeps_edits_on_error(self):
-        if not shutil.which('node'):
-            self.skipTest('Node.js is needed for the browser fixture')
+        if not shutil.which("node"):
+            self.skipTest("Node.js is needed for the browser fixture")
         BROWSER_RUN.assert_passes(self)
 
 
-BROWSER_FLOW = r'''
+BROWSER_FLOW = r"""
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
@@ -166,5 +228,5 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
   assert.equal(get('input-timing-save').disabled, true);
   assert.equal(get('input-timing-rows').innerHTML, '');
 })().catch(error => { console.error(error); process.exit(1); });
-'''
+"""
 BROWSER_RUN = NodeFlow(BROWSER_FLOW)

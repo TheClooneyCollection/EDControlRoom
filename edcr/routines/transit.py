@@ -94,7 +94,9 @@ SUPERCRUISE_FALLBACK_COUNTDOWN_S = 8.0
 
 
 def read_latest_journal_events(journal_dir: Path) -> list[dict]:
-    journals = sorted(journal_dir.glob("Journal.*.log"), key=lambda p: p.stat().st_mtime)
+    journals = sorted(
+        journal_dir.glob("Journal.*.log"), key=lambda p: p.stat().st_mtime
+    )
     if not journals:
         return []
     events: list[dict] = []
@@ -139,9 +141,18 @@ def read_ship_position(journal_dir: Path) -> ShipPosition:
             status = str(state.status or "")
             if status == "in_station":
                 ship_status = "docked"
-            elif status in {"in_space", "in_undocking", "starting_docking", "in_docking"}:
+            elif status in {
+                "in_space",
+                "in_undocking",
+                "starting_docking",
+                "in_docking",
+            }:
                 ship_status = "normal_space"
-            elif status in {"in_supercruise", "starting_hyperspace", "starting_supercruise"}:
+            elif status in {
+                "in_supercruise",
+                "starting_hyperspace",
+                "starting_supercruise",
+            }:
                 ship_status = "supercruise"
 
     if ship_status in {"docked", "unknown"}:
@@ -153,10 +164,14 @@ def read_ship_position(journal_dir: Path) -> ShipPosition:
         if current_station:
             ship_status = "docked"
 
-    return ShipPosition(status=ship_status, station=current_station, system=current_system)
+    return ShipPosition(
+        status=ship_status, station=current_station, system=current_system
+    )
 
 
-def detect_transit_resume_state(events: list[dict], destination: TransitDestination) -> TransitResumeState:
+def detect_transit_resume_state(
+    events: list[dict], destination: TransitDestination
+) -> TransitResumeState:
     destination_station = destination.station.lower()
     destination_system = destination.system.lower()
 
@@ -188,7 +203,9 @@ def detect_transit_resume_state(events: list[dict], destination: TransitDestinat
                 return TransitResumeState.NONE
             return (
                 TransitResumeState.POST_DROP_NEAR_STATION
-                if not destination_system or not system_name or system_name == destination_system
+                if not destination_system
+                or not system_name
+                or system_name == destination_system
                 else TransitResumeState.NONE
             )
 
@@ -196,7 +213,9 @@ def detect_transit_resume_state(events: list[dict], destination: TransitDestinat
             system_name = str(event.get("StarSystem", "")).lower()
             return (
                 TransitResumeState.ARRIVED_IN_DESTINATION_SYSTEM
-                if not destination_system or not system_name or system_name == destination_system
+                if not destination_system
+                or not system_name
+                or system_name == destination_system
                 else TransitResumeState.NONE
             )
 
@@ -218,16 +237,25 @@ def wait_for_arrival_or_approach_event(
     deadline: float,
     time_fn: Callable[[], float],
 ) -> tuple[bool, list[dict[str, object]]]:
-    approach_events = {"SupercruiseExit", "DockingRequested", "DockingGranted", "Docked"}
+    approach_events = {
+        "SupercruiseExit",
+        "DockingRequested",
+        "DockingGranted",
+        "Docked",
+    }
     destination_system_lower = destination_system.lower()
     while time_fn() <= deadline:
         batch = watcher.poll()
         for index, event in enumerate(batch):
             if _is_in_supercruise_event(event):
                 system_name = str(event.get("StarSystem", "")).lower()
-                if destination_system_lower and system_name and system_name != destination_system_lower:
+                if (
+                    destination_system_lower
+                    and system_name
+                    and system_name != destination_system_lower
+                ):
                     continue
-                return True, batch[index + 1:]
+                return True, batch[index + 1 :]
             if event.get("event") in approach_events:
                 return False, batch[index:]
     return False, []
@@ -250,7 +278,11 @@ def wait_for_manual_landing_handoff(
             if event.get("event") != "SupercruiseExit":
                 continue
             system_name = str(event.get("StarSystem", "")).lower()
-            if destination_system_lower and system_name and system_name != destination_system_lower:
+            if (
+                destination_system_lower
+                and system_name
+                and system_name != destination_system_lower
+            ):
                 continue
             return event
     return None
@@ -276,12 +308,17 @@ def is_manual_landing_result(result: RoutineResult | None) -> bool:
     return result is not None and result.dispatch.reason == MANUAL_LANDING_REASON
 
 
-def should_set_galaxy_map_destination(*, current_system: str, destination_system: str) -> bool:
+def should_set_galaxy_map_destination(
+    *, current_system: str, destination_system: str
+) -> bool:
     current_system_normalized = current_system.strip().lower()
     destination_system_normalized = destination_system.strip().lower()
     if not destination_system_normalized:
         return False
-    if current_system_normalized and current_system_normalized == destination_system_normalized:
+    if (
+        current_system_normalized
+        and current_system_normalized == destination_system_normalized
+    ):
         return False
     return True
 
@@ -291,11 +328,15 @@ def guard_hardpoints(runtime: TransitRuntime) -> RoutineResult | None:
         read_status_fn=lambda: read_status(runtime.journal_dir, require_flags=True),
         toggle_fn=runtime.controls.deploy_hardpoint_toggle,
         timeout_s=runtime.timing.hardpoints_retract_timeout_s,
-        time_fn=runtime.time_fn, sleeper=runtime.sleeper, progress_fn=runtime.progress_fn,
+        time_fn=runtime.time_fn,
+        sleeper=runtime.sleeper,
+        progress_fn=runtime.progress_fn,
     )
 
 
-def engage_hyperspace_after_escape(runtime: TransitRuntime, *, progress_message: str) -> RoutineResult | None:
+def engage_hyperspace_after_escape(
+    runtime: TransitRuntime, *, progress_message: str
+) -> RoutineResult | None:
     if not runtime.travel.auto_hyperspace_engage:
         return
     failure = guard_hardpoints(runtime)
@@ -305,7 +346,9 @@ def engage_hyperspace_after_escape(runtime: TransitRuntime, *, progress_message:
     engage_fsd_and_confirm_charging(runtime, supercruise_fallback=True)
 
 
-def engage_fsd_and_confirm_charging(runtime: TransitRuntime, *, supercruise_fallback: bool) -> None:
+def engage_fsd_and_confirm_charging(
+    runtime: TransitRuntime, *, supercruise_fallback: bool
+) -> None:
     """Press HyperSuperCombination and announce the jump only once Status.json shows the FSD charging.
 
     An obscured jump target makes HyperSuperCombination do nothing. From normal space the
@@ -316,18 +359,24 @@ def engage_fsd_and_confirm_charging(runtime: TransitRuntime, *, supercruise_fall
     runtime.controls.hyper_super_combination()
     charging = _wait_for_fsd_charging(runtime)
     if charging is False and read_mass_locked(runtime.journal_dir):
-        runtime.progress_fn("FSD did not charge because the ship is still mass locked; boosting away and retrying...")
+        runtime.progress_fn(
+            "FSD did not charge because the ship is still mass locked; boosting away and retrying..."
+        )
         _escape_mass_lock(runtime)
         runtime.controls.hyper_super_combination()
         charging = _wait_for_fsd_charging(runtime)
     if charging is None:
-        runtime.progress_fn("Warning: cannot read FSD charging from Status.json; assuming the jump started.")
+        runtime.progress_fn(
+            "Warning: cannot read FSD charging from Status.json; assuming the jump started."
+        )
         return
     if charging:
         runtime.announce_fn(AnnouncementId.STATION_CLEARED)
         return
     if not supercruise_fallback:
-        runtime.progress_fn("FSD did not charge (jump target obscured?). Align with the target and jump manually.")
+        runtime.progress_fn(
+            "FSD did not charge (jump target obscured?). Align with the target and jump manually."
+        )
         runtime.announce_fn(AnnouncementId.FSD_JUMP_BLOCKED)
         return
     runtime.progress_fn(
@@ -340,7 +389,9 @@ def engage_fsd_and_confirm_charging(runtime: TransitRuntime, *, supercruise_fall
     runtime.sleeper(SUPERCRUISE_FALLBACK_COUNTDOWN_S)
     dispatch = runtime.controls.supercruise()
     if dispatch.status != "ok":
-        runtime.progress_fn(f"Warning: Supercruise dispatch failed ({dispatch.reason or dispatch.status}).")
+        runtime.progress_fn(
+            f"Warning: Supercruise dispatch failed ({dispatch.reason or dispatch.status})."
+        )
 
 
 def _escape_mass_lock(runtime: TransitRuntime) -> None:
@@ -372,7 +423,9 @@ def _wait_for_fsd_charging(runtime: TransitRuntime) -> bool | None:
     return False if seen_status else None
 
 
-def escape_attack_into_supercruise(runtime: TransitRuntime, *, routine_name: str) -> RoutineResult:
+def escape_attack_into_supercruise(
+    runtime: TransitRuntime, *, routine_name: str
+) -> RoutineResult:
     escape_mass_lock(
         runtime.controls,
         journal_dir=runtime.journal_dir,
@@ -397,17 +450,23 @@ def escape_attack_into_supercruise(runtime: TransitRuntime, *, routine_name: str
 
     escape_event, _ = _wait_for_event_with_pending(
         runtime.watcher,
-        predicate=lambda event: _is_in_supercruise_event(event) or _is_starting_hyperspace_event(event),
+        predicate=lambda event: (
+            _is_in_supercruise_event(event) or _is_starting_hyperspace_event(event)
+        ),
         deadline=runtime.time_fn() + SUPERCRUISE_ESCAPE_TIMEOUT_S,
         time_fn=runtime.time_fn,
     )
     if escape_event is None:
         reason = f"FSD did not engage within {SUPERCRUISE_ESCAPE_TIMEOUT_S:.0f}s while under attack"
-        runtime.progress_fn(f"Error: {reason}; {routine_name} aborted. Take manual control.")
+        runtime.progress_fn(
+            f"Error: {reason}; {routine_name} aborted. Take manual control."
+        )
         runtime.announce_fn(AnnouncementId.HAUL_ABORTED)
         return RoutineResult(
             action="SupercruiseEscape",
-            dispatch=ActionDispatchResult(action="SupercruiseEscape", status="error", reason=reason),
+            dispatch=ActionDispatchResult(
+                action="SupercruiseEscape", status="error", reason=reason
+            ),
             details={"phase": "escape_under_attack"},
         )
 
@@ -458,11 +517,15 @@ def set_galaxy_map_destination_for_transit(
         f"Warning: route to {destination_system} is unconfirmed. "
         f"Set the route manually; {routine_name} will continue after journal arrival events."
     )
-    runtime.announce_fn(AnnouncementId.ROUTE_UNCONFIRMED, system_name=destination_system)
+    runtime.announce_fn(
+        AnnouncementId.ROUTE_UNCONFIRMED, system_name=destination_system
+    )
     return False
 
 
-def open_navigation_panel_after_arrival(runtime: TransitRuntime, *, station_name: str = "") -> None:
+def open_navigation_panel_after_arrival(
+    runtime: TransitRuntime, *, station_name: str = ""
+) -> None:
     if not runtime.travel.open_nav_panel_after_hyperspace_arrival:
         return
     if runtime.timing.nav_panel_open_delay_s > 0:
@@ -471,11 +534,15 @@ def open_navigation_panel_after_arrival(runtime: TransitRuntime, *, station_name
         )
         runtime.sleeper(runtime.timing.nav_panel_open_delay_s)
     if station_name:
-        runtime.announce_fn(AnnouncementId.ARRIVAL_NEXT_STATION, station_name=station_name)
+        runtime.announce_fn(
+            AnnouncementId.ARRIVAL_NEXT_STATION, station_name=station_name
+        )
     runtime.progress_fn("Hyperspace complete - opening left panel for navigation...")
     dispatch = runtime.controls.focus_left_panel()
     if dispatch.status != "ok":
-        runtime.progress_fn(f"Warning: could not open left panel ({dispatch.reason or dispatch.status}); continuing")
+        runtime.progress_fn(
+            f"Warning: could not open left panel ({dispatch.reason or dispatch.status}); continuing"
+        )
 
 
 def undock_and_route_to_system(
@@ -549,7 +616,9 @@ def undock_and_route_to_system(
             runtime.announce_fn(AnnouncementId.HAUL_ABORTED)
             return failure
     else:
-        runtime.progress_fn("Skipping automatic FSD engage because the galaxy-map route is unconfirmed.")
+        runtime.progress_fn(
+            "Skipping automatic FSD engage because the galaxy-map route is unconfirmed."
+        )
     return clear_result if clear_result.dispatch.status == "ok" else result
 
 
@@ -590,8 +659,13 @@ def depart_system_to_route(
             runtime.announce_fn(AnnouncementId.HAUL_ABORTED)
             return failure
     else:
-        runtime.progress_fn("Skipping automatic FSD engage because the galaxy-map route is unconfirmed.")
-    return RoutineResult(action="depart_system", dispatch=ActionDispatchResult(action="depart_system", status="ok"))
+        runtime.progress_fn(
+            "Skipping automatic FSD engage because the galaxy-map route is unconfirmed."
+        )
+    return RoutineResult(
+        action="depart_system",
+        dispatch=ActionDispatchResult(action="depart_system", status="ok"),
+    )
 
 
 def transit_to_station(
@@ -615,7 +689,9 @@ def transit_to_station(
         resume_state = TransitResumeState.ARRIVED_IN_DESTINATION_SYSTEM
     pending_events: list[dict[str, object]] = []
     if resume_state == TransitResumeState.AWAITING_DOCKED:
-        runtime.progress_fn(f"Docking already in progress for {destination_label} - waiting for Docked.")
+        runtime.progress_fn(
+            f"Docking already in progress for {destination_label} - waiting for Docked."
+        )
         return station_refuel_menu(
             runtime.controls,
             runtime.watcher,
@@ -626,14 +702,22 @@ def transit_to_station(
             progress_fn=runtime.progress_fn,
         )
     if resume_state == TransitResumeState.ARRIVED_IN_DESTINATION_SYSTEM:
-        runtime.progress_fn(f"Already in supercruise in {destination_label} system - opening navigation panel.")
+        runtime.progress_fn(
+            f"Already in supercruise in {destination_label} system - opening navigation panel."
+        )
     elif resume_state == TransitResumeState.POST_DROP_NEAR_STATION:
         if destination.manual_landing:
-            runtime.progress_fn(f"Already in normal space near {destination_label} - handing off for manual landing.")
+            runtime.progress_fn(
+                f"Already in normal space near {destination_label} - handing off for manual landing."
+            )
         else:
-            runtime.progress_fn(f"Already in normal space near {destination_label} - skipping drop wait.")
+            runtime.progress_fn(
+                f"Already in normal space near {destination_label} - skipping drop wait."
+            )
     else:
-        runtime.progress_fn(f"Waiting for hyperspace arrival in {destination_label} system...")
+        runtime.progress_fn(
+            f"Waiting for hyperspace arrival in {destination_label} system..."
+        )
 
     if resume_state == TransitResumeState.NONE:
         arrival_observed, pending_events = wait_for_arrival_or_approach_event(
@@ -643,10 +727,14 @@ def transit_to_station(
             time_fn=runtime.time_fn,
         )
         if not arrival_observed:
-            runtime.progress_fn("Warning: hyperspace arrival event not observed; continuing toward station.")
+            runtime.progress_fn(
+                "Warning: hyperspace arrival event not observed; continuing toward station."
+            )
         else:
             runtime.progress_fn("Arrived in destination system")
-            open_navigation_panel_after_arrival(runtime, station_name=destination.station)
+            open_navigation_panel_after_arrival(
+                runtime, station_name=destination.station
+            )
     elif resume_state == TransitResumeState.ARRIVED_IN_DESTINATION_SYSTEM:
         open_navigation_panel_after_arrival(runtime, station_name=destination.station)
 
@@ -680,7 +768,9 @@ def transit_to_station(
             f"Reached normal space near {destination_label}; land manually, "
             f"{routine_name} continues once docked."
         )
-        runtime.announce_fn(AnnouncementId.MANUAL_LANDING, station_name=destination.station)
+        runtime.announce_fn(
+            AnnouncementId.MANUAL_LANDING, station_name=destination.station
+        )
         return station_refuel_menu(
             runtime.controls,
             runtime.watcher,
@@ -694,7 +784,8 @@ def transit_to_station(
     result = dock(
         runtime.controls,
         runtime.watcher,
-        wait_for_supercruise_exit=resume_state != TransitResumeState.POST_DROP_NEAR_STATION,
+        wait_for_supercruise_exit=resume_state
+        != TransitResumeState.POST_DROP_NEAR_STATION,
         auto_refuel=True,
         max_retries=runtime.travel.max_dock_retries,
         request_timeout_s=runtime.timing.request_timeout_s,

@@ -6,10 +6,15 @@ _CARRIER_STATION_NAMES = {"fleet carrier", "stronghold carrier"}
 _CARRIER_STATION_TYPES = {"fleetcarrier"}
 
 
-def is_carrier_station(*, station_name: object = None, station_type: object = None) -> bool:
+def is_carrier_station(
+    *, station_name: object = None, station_type: object = None
+) -> bool:
     normalized_name = str(station_name or "").strip().lower()
     normalized_type = str(station_type or "").strip().lower()
-    return normalized_name in _CARRIER_STATION_NAMES or normalized_type in _CARRIER_STATION_TYPES
+    return (
+        normalized_name in _CARRIER_STATION_NAMES
+        or normalized_type in _CARRIER_STATION_TYPES
+    )
 
 
 def is_manual_launch_control_resumed_event(

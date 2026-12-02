@@ -12,7 +12,9 @@ from edcr.platform.input.windows import WindowsInputController
 
 
 class _FakeGamePaths:
-    def __init__(self, journal_dir: Path | None = None, bindings_file: Path | None = None) -> None:
+    def __init__(
+        self, journal_dir: Path | None = None, bindings_file: Path | None = None
+    ) -> None:
         self._journal_dir = journal_dir
         self._bindings_file = bindings_file
 
@@ -40,17 +42,23 @@ class RuntimeTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            with patch("edcr.runtime.DEFAULT_CONFIG_PATH", default_config_path), patch(
-                "edcr.runtime.EXAMPLE_CONFIG_PATH",
-                example_path,
-            ), patch("edcr.config.default_runtime_platform", return_value="macos"):
+            with (
+                patch("edcr.runtime.DEFAULT_CONFIG_PATH", default_config_path),
+                patch(
+                    "edcr.runtime.EXAMPLE_CONFIG_PATH",
+                    example_path,
+                ),
+                patch("edcr.config.default_runtime_platform", return_value="macos"),
+            ):
                 loaded = load_config_with_fallback(default_config_path)
 
         self.assertEqual(loaded.config_path, str(example_path))
         self.assertTrue(loaded.used_example_config_fallback)
         self.assertEqual(loaded.config.runtime.platform, "macos")
 
-    def test_build_runtime_context_prefers_configured_paths_and_loads_lookup(self) -> None:
+    def test_build_runtime_context_prefers_configured_paths_and_loads_lookup(
+        self,
+    ) -> None:
         with TemporaryDirectory() as temp_dir:
             temp_root = Path(temp_dir)
             journal_dir = temp_root / "Journal"
@@ -72,13 +80,17 @@ bindings_file = '{bindings_file}'
             )
             config = load_config(config_path)
 
-            with patch("edcr.runtime.build_game_paths", return_value=None), patch(
-                "edcr.runtime.build_input_controller",
-                return_value=object(),
-            ), patch(
-                "edcr.runtime.load_binding_lookup",
-                return_value=object(),
-            ) as load_binding_lookup_mock:
+            with (
+                patch("edcr.runtime.build_game_paths", return_value=None),
+                patch(
+                    "edcr.runtime.build_input_controller",
+                    return_value=object(),
+                ),
+                patch(
+                    "edcr.runtime.load_binding_lookup",
+                    return_value=object(),
+                ) as load_binding_lookup_mock,
+            ):
                 runtime = build_runtime_context(config, actions=["SetSpeedZero"])
 
         self.assertEqual(runtime.journal.effective["source"], "configured")
@@ -86,12 +98,18 @@ bindings_file = '{bindings_file}'
         self.assertEqual(runtime.bindings.effective["source"], "configured")
         self.assertEqual(runtime.bindings.effective_path, bindings_file)
         self.assertIsNotNone(runtime.binding_lookup)
-        load_binding_lookup_mock.assert_called_once_with(bindings_file, actions=["SetSpeedZero"])
+        load_binding_lookup_mock.assert_called_once_with(
+            bindings_file, actions=["SetSpeedZero"]
+        )
 
-    def test_build_runtime_context_uses_auto_detected_bindings_when_unconfigured(self) -> None:
+    def test_build_runtime_context_uses_auto_detected_bindings_when_unconfigured(
+        self,
+    ) -> None:
         with TemporaryDirectory() as temp_dir:
             temp_root = Path(temp_dir)
-            auto_journal_dir = temp_root / "Saved Games/Frontier Developments/Elite Dangerous"
+            auto_journal_dir = (
+                temp_root / "Saved Games/Frontier Developments/Elite Dangerous"
+            )
             auto_bindings_file = temp_root / "Bindings/Custom.binds"
             auto_journal_dir.mkdir(parents=True)
             auto_bindings_file.parent.mkdir(parents=True)
@@ -113,9 +131,12 @@ bindings_file = '{bindings_file}'
                 bindings_file=auto_bindings_file,
             )
 
-            with patch("edcr.runtime.build_game_paths", return_value=game_paths), patch(
-                "edcr.runtime.build_input_controller",
-                return_value=None,
+            with (
+                patch("edcr.runtime.build_game_paths", return_value=game_paths),
+                patch(
+                    "edcr.runtime.build_input_controller",
+                    return_value=None,
+                ),
             ):
                 runtime = build_runtime_context(config)
 
@@ -143,9 +164,12 @@ bindings_file = '{missing_bindings}'
             )
             config = load_config(config_path)
 
-            with patch("edcr.runtime.build_game_paths", return_value=None), patch(
-                "edcr.runtime.build_input_controller",
-                return_value=None,
+            with (
+                patch("edcr.runtime.build_game_paths", return_value=None),
+                patch(
+                    "edcr.runtime.build_input_controller",
+                    return_value=None,
+                ),
             ):
                 runtime = build_runtime_context(config, actions=["SetSpeedZero"])
 

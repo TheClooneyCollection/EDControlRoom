@@ -5,6 +5,7 @@ commodity bought at B and sold at A (either side may be empty). Holds are capped
 cargo capacity and the seller's stock. Demand is ignored: a station buys anything it
 lists a sell price for, even its own exports showing a demand of 1.
 """
+
 from __future__ import annotations
 
 import math
@@ -16,11 +17,20 @@ from typing import Iterable
 PAD_ORDER = {"S": 1, "M": 2, "L": 3}
 # Pad size by station type when no Docked event reported the pads yet.
 _TYPE_PADS = {
-    "Coriolis": "L", "Orbis": "L", "Ocellus": "L", "Dodec": "L", "Bernal": "L",
-    "AsteroidBase": "L", "CraterPort": "L", "CraterOutpost": "L", "MegaShip": "L",
+    "Coriolis": "L",
+    "Orbis": "L",
+    "Ocellus": "L",
+    "Dodec": "L",
+    "Bernal": "L",
+    "AsteroidBase": "L",
+    "CraterPort": "L",
+    "CraterOutpost": "L",
+    "MegaShip": "L",
     "Outpost": "M",
 }
-SURFACE_TYPES = frozenset({"CraterOutpost", "CraterPort", "SurfaceStation", "OnFootSettlement"})
+SURFACE_TYPES = frozenset(
+    {"CraterOutpost", "CraterPort", "SurfaceStation", "OnFootSettlement"}
+)
 
 
 @dataclass(frozen=True)
@@ -70,6 +80,7 @@ class TimeModel:
     Crater Outpost Chauhan Dock (292 Ls) took ~390s against 366s for an orbital station,
     so a surface station adds ~30s for the planetary approach and landing.
     """
+
     docked_s: float = 90.0
     travel_base_s: float = 110.0
     first_jump_s: float = 170.0
@@ -85,12 +96,24 @@ class TimeModel:
 
     def leg_s(self, jumps: int, dist_ls: float | None, *, surface: bool) -> float:
         """One leg ending at a station `dist_ls` from the star; `surface` when it is on a planet."""
-        jump_s = self.first_jump_s + (jumps - 1) * self.per_extra_jump_s if jumps > 0 else 0.0
+        jump_s = (
+            self.first_jump_s + (jumps - 1) * self.per_extra_jump_s
+            if jumps > 0
+            else 0.0
+        )
         landing_s = self.surface_extra_s if surface else 0.0
-        return self.docked_s + self.travel_base_s + jump_s + self.supercruise_s(dist_ls) + landing_s
+        return (
+            self.docked_s
+            + self.travel_base_s
+            + jump_s
+            + self.supercruise_s(dist_ls)
+            + landing_s
+        )
 
 
-def jump_count(system_a: str, system_b: str, distance_ly: float, laden_jump_range_ly: float) -> int:
+def jump_count(
+    system_a: str, system_b: str, distance_ly: float, laden_jump_range_ly: float
+) -> int:
     """Jumps per leg: none inside one system, else the laden range covers the distance."""
     if system_a.casefold() == system_b.casefold():
         return 0
@@ -107,7 +130,9 @@ def round_trip_s(
     b_surface: bool,
 ) -> float:
     """A -> B -> A: one leg ending at each station, both with the same jump count."""
-    return time_model.leg_s(jumps, b_dist_ls, surface=b_surface) + time_model.leg_s(jumps, a_dist_ls, surface=a_surface)
+    return time_model.leg_s(jumps, b_dist_ls, surface=b_surface) + time_model.leg_s(
+        jumps, a_dist_ls, surface=a_surface
+    )
 
 
 @dataclass(frozen=True)
@@ -136,7 +161,9 @@ class FoundRoute:
     data_updated_at: float
 
 
-def load_route_markets(db: sqlite3.Connection, filters: RouteFilters, *, now: float) -> list[RouteMarket]:
+def load_route_markets(
+    db: sqlite3.Connection, filters: RouteFilters, *, now: float
+) -> list[RouteMarket]:
     return load_route_market_selection(db, filters, now=now)[0]
 
 
@@ -149,7 +176,9 @@ def load_route_market_selection(
     all stored markets, before route distance, origin and profitability selection.
     """
     left_out: Counter[str] = Counter()
-    stale = db.execute("SELECT COUNT(*) FROM market WHERE updated_at < ?", (now - filters.max_age_s,)).fetchone()[0]
+    stale = db.execute(
+        "SELECT COUNT(*) FROM market WHERE updated_at < ?", (now - filters.max_age_s,)
+    ).fetchone()[0]
     if stale:
         left_out["age"] = stale
     rows = db.execute(
@@ -178,8 +207,29 @@ def load_route_market_selection(
     ).fetchall()
     markets: dict[int, RouteMarket] = {}
     allegiances = {value.casefold() for value in filters.allegiances}
-    for (market_id, station, system, is_carrier, updated_at, station_type, dist_ls, max_pad, x, y, z,
-         access, carrier_name, address, station_system, station_at, seen_address, seen_at, scanned_at, allegiance, allegiance_source) in rows:
+    for (
+        market_id,
+        station,
+        system,
+        is_carrier,
+        updated_at,
+        station_type,
+        dist_ls,
+        max_pad,
+        x,
+        y,
+        z,
+        access,
+        carrier_name,
+        address,
+        station_system,
+        station_at,
+        seen_address,
+        seen_at,
+        scanned_at,
+        allegiance,
+        allegiance_source,
+    ) in rows:
         station_type = station_type or ""
         # A newer commodity message rewrites market.is_carrier from the name alone, so a
         # named carrier ("VAON") loses the flag; its station type still says FleetCarrier.
@@ -194,8 +244,14 @@ def load_route_market_selection(
             left_out["construction_depot"] += 1
             continue
         if is_carrier and carrier_departed(
-            system, updated_at, address=address, station_system=station_system, station_at=station_at,
-            seen_address=seen_address, seen_at=seen_at, scanned_at=scanned_at,
+            system,
+            updated_at,
+            address=address,
+            station_system=station_system,
+            station_at=station_at,
+            seen_address=seen_address,
+            seen_at=seen_at,
+            scanned_at=scanned_at,
         ):
             left_out["departed_carrier"] += 1
             continue
@@ -211,16 +267,35 @@ def load_route_market_selection(
         if is_surface and not filters.include_surface:
             left_out["surface"] += 1
             continue
-        if filters.max_station_distance_ls is not None and dist_ls is not None and dist_ls > filters.max_station_distance_ls:
+        if (
+            filters.max_station_distance_ls is not None
+            and dist_ls is not None
+            and dist_ls > filters.max_station_distance_ls
+        ):
             left_out["station_distance"] += 1
             continue
-        if allegiances and allegiance is not None and allegiance.casefold() not in allegiances:
+        if (
+            allegiances
+            and allegiance is not None
+            and allegiance.casefold() not in allegiances
+        ):
             left_out["allegiance"] += 1
             continue
         markets[market_id] = RouteMarket(
-            market_id=market_id, station=station, system=system, x=x, y=y, z=z,
-            station_type=station_type, dist_ls=dist_ls, is_surface=is_surface, updated_at=updated_at,
-            allegiance=allegiance, allegiance_source=allegiance_source, is_carrier=is_carrier, carrier_access=access,
+            market_id=market_id,
+            station=station,
+            system=system,
+            x=x,
+            y=y,
+            z=z,
+            station_type=station_type,
+            dist_ls=dist_ls,
+            is_surface=is_surface,
+            updated_at=updated_at,
+            allegiance=allegiance,
+            allegiance_source=allegiance_source,
+            is_carrier=is_carrier,
+            carrier_access=access,
             carrier_name=(carrier_name or "") if is_carrier else "",
         )
     for market_id, commodity, buy, sell, supply, demand in db.execute(
@@ -233,7 +308,9 @@ def load_route_market_selection(
             market.exports[commodity] = (buy, supply)
         if sell > 0:
             market.imports[commodity] = (sell, demand)
-    eligible = [market for market in markets.values() if market.exports or market.imports]
+    eligible = [
+        market for market in markets.values() if market.exports or market.imports
+    ]
     # Supply filters exports, never imports. An otherwise usable market is only
     # dropped here when it has neither imports nor exports that meet the query.
     if len(eligible) < len(markets):
@@ -242,23 +319,41 @@ def load_route_market_selection(
 
 
 def carrier_departed(
-    system: str, updated_at: float, *, address: int | None, station_system: str | None, station_at: float | None,
-    seen_address: int | None, seen_at: float | None, scanned_at: float | None,
+    system: str,
+    updated_at: float,
+    *,
+    address: int | None,
+    station_system: str | None,
+    station_at: float | None,
+    seen_address: int | None,
+    seen_at: float | None,
+    scanned_at: float | None,
 ) -> bool:
     """A carrier has left the system its market was read in when, after that market: a `CarrierJump` put
     its station elsewhere, its signal was seen elsewhere, or our journal listed that system's carriers
     without it."""
-    if station_at is not None and station_at > updated_at and station_system \
-            and station_system.casefold() != system.casefold():
+    if (
+        station_at is not None
+        and station_at > updated_at
+        and station_system
+        and station_system.casefold() != system.casefold()
+    ):
         return True
-    if seen_at is not None and seen_at > updated_at and address is not None and seen_address != address:
+    if (
+        seen_at is not None
+        and seen_at > updated_at
+        and address is not None
+        and seen_address != address
+    ):
         return True
     if scanned_at is None or scanned_at <= updated_at:
         return False
     return seen_at is None or seen_address != address or seen_at < scanned_at
 
 
-def best_leg(source: RouteMarket, target: RouteMarket, capacity: int) -> RouteLeg | None:
+def best_leg(
+    source: RouteMarket, target: RouteMarket, capacity: int
+) -> RouteLeg | None:
     best: RouteLeg | None = None
     for commodity, (buy, supply) in source.exports.items():
         offer = target.imports.get(commodity)
@@ -266,8 +361,13 @@ def best_leg(source: RouteMarket, target: RouteMarket, capacity: int) -> RouteLe
             continue
         sell, demand = offer
         tons = min(capacity, supply)
-        leg = RouteLeg(commodity, buy, sell, supply, demand, tons, sell - buy, (sell - buy) * tons)
-        if best is None or (leg.profit, leg.profit_per_ton) > (best.profit, best.profit_per_ton):
+        leg = RouteLeg(
+            commodity, buy, sell, supply, demand, tons, sell - buy, (sell - buy) * tons
+        )
+        if best is None or (leg.profit, leg.profit_per_ton) > (
+            best.profit,
+            best.profit_per_ton,
+        ):
             best = leg
     return best
 
@@ -298,7 +398,9 @@ def find_routes(
         grid.setdefault(_cell(market, cell), []).append(market)
     starts = markets
     if origin is not None and origin_radius_ly is not None:
-        starts = [m for m in markets if math.dist(origin, (m.x, m.y, m.z)) <= origin_radius_ly]
+        starts = [
+            m for m in markets if math.dist(origin, (m.x, m.y, m.z)) <= origin_radius_ly
+        ]
     start_ids = {m.market_id for m in starts}
 
     found: list[FoundRoute] = []
@@ -309,24 +411,39 @@ def find_routes(
                 for dz in (-1, 0, 1):
                     for b in grid.get((cx + dx, cy + dy, cz + dz), ()):
                         # Each unordered pair once; a pair of two start stations is seen from the lower id.
-                        if b.market_id == a.market_id or (b.market_id in start_ids and b.market_id < a.market_id):
+                        if b.market_id == a.market_id or (
+                            b.market_id in start_ids and b.market_id < a.market_id
+                        ):
                             continue
                         distance = _distance(a, b)
                         if distance > max_route_ly:
                             continue
-                        route = _route(a, b, distance, capacity, laden_jump_range_ly, time_model)
+                        route = _route(
+                            a, b, distance, capacity, laden_jump_range_ly, time_model
+                        )
                         if route is not None:
                             found.append(route)
-    found.sort(key=lambda route: (route.profit_per_hour, route.profit_per_trip), reverse=True)
+    found.sort(
+        key=lambda route: (route.profit_per_hour, route.profit_per_trip), reverse=True
+    )
     return found[:limit]
 
 
 def _cell(market: RouteMarket, size: float) -> tuple[int, int, int]:
-    return (math.floor(market.x / size), math.floor(market.y / size), math.floor(market.z / size))
+    return (
+        math.floor(market.x / size),
+        math.floor(market.y / size),
+        math.floor(market.z / size),
+    )
 
 
 def _route(
-    a: RouteMarket, b: RouteMarket, distance: float, capacity: int, jump_range: float, time_model: TimeModel
+    a: RouteMarket,
+    b: RouteMarket,
+    distance: float,
+    capacity: int,
+    jump_range: float,
+    time_model: TimeModel,
 ) -> FoundRoute | None:
     outbound = best_leg(a, b, capacity)
     inbound = best_leg(b, a, capacity)
@@ -338,10 +455,22 @@ def _route(
         a, b, outbound, inbound = b, a, inbound, outbound
     jumps = jump_count(a.system, b.system, distance, jump_range)
     trip_s = round_trip_s(
-        time_model, jumps, a_dist_ls=a.dist_ls, a_surface=a.is_surface, b_dist_ls=b.dist_ls, b_surface=b.is_surface
+        time_model,
+        jumps,
+        a_dist_ls=a.dist_ls,
+        a_surface=a.is_surface,
+        b_dist_ls=b.dist_ls,
+        b_surface=b.is_surface,
     )
     return FoundRoute(
-        station_1=a, station_2=b, distance_ly=distance, jumps=jumps, outbound=outbound, inbound=inbound,
-        profit_per_trip=profit, trip_s=trip_s, profit_per_hour=round(profit * 3600 / trip_s),
+        station_1=a,
+        station_2=b,
+        distance_ly=distance,
+        jumps=jumps,
+        outbound=outbound,
+        inbound=inbound,
+        profit_per_trip=profit,
+        trip_s=trip_s,
+        profit_per_hour=round(profit * 3600 / trip_s),
         data_updated_at=min(a.updated_at, b.updated_at),
     )

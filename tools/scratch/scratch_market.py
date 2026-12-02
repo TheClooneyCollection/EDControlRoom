@@ -17,6 +17,7 @@ Usage:
     uv run python3 tools/scratch/scratch_market.py --raw --sort sell
     uv run python3 tools/scratch/scratch_market.py --format json --side sell
 """
+
 from __future__ import annotations
 
 import argparse
@@ -58,9 +59,12 @@ def _matches_side(item: dict, side: str) -> bool:
     return item.get("DemandBracket", 0) > 0
 
 
-def _filtered_items(items: list[dict], filter_term: str | None, side: str) -> list[dict]:
+def _filtered_items(
+    items: list[dict], filter_term: str | None, side: str
+) -> list[dict]:
     return [
-        item for item in items
+        item
+        for item in items
         if _matches_term(item, filter_term) and _matches_side(item, side)
     ]
 
@@ -68,16 +72,18 @@ def _filtered_items(items: list[dict], filter_term: str | None, side: str) -> li
 def _ingame_rows(items: list[dict], filter_term: str | None, side: str) -> list[dict]:
     rows = []
     for item in _filtered_items(items, filter_term, side):
-        rows.append({
-            "name": _localised(item, "Name"),
-            "category": _localised(item, "Category"),
-            "buy_price": item.get("BuyPrice", 0),
-            "sell_price": item.get("SellPrice", 0),
-            "stock": item.get("Stock", 0),
-            "stock_bracket": item.get("StockBracket", 0),
-            "demand": item.get("Demand", 0),
-            "demand_bracket": item.get("DemandBracket", 0),
-        })
+        rows.append(
+            {
+                "name": _localised(item, "Name"),
+                "category": _localised(item, "Category"),
+                "buy_price": item.get("BuyPrice", 0),
+                "sell_price": item.get("SellPrice", 0),
+                "stock": item.get("Stock", 0),
+                "stock_bracket": item.get("StockBracket", 0),
+                "demand": item.get("Demand", 0),
+                "demand_bracket": item.get("DemandBracket", 0),
+            }
+        )
     return sorted(rows, key=lambda row: (row["category"].lower(), row["name"].lower()))
 
 
@@ -95,22 +101,34 @@ def _ingame_display(items: list[dict], filter_term: str | None, side: str) -> No
         stock = item.get("Stock", 0)
         demand = item.get("Demand", 0)
         if stock > 0 and side in {"all", "buy"}:
-            buy_groups.setdefault(category, []).append((name, stock, item.get("BuyPrice", 0)))
+            buy_groups.setdefault(category, []).append(
+                (name, stock, item.get("BuyPrice", 0))
+            )
         if item.get("DemandBracket", 0) > 0 and side in {"all", "sell"}:
-            sell_groups.setdefault(category, []).append((name, demand, item.get("SellPrice", 0)))
+            sell_groups.setdefault(category, []).append(
+                (name, demand, item.get("SellPrice", 0))
+            )
 
-    all_names = [n for grp in (buy_groups, sell_groups) for it in grp.values() for n, _, _ in it]
+    all_names = [
+        n for grp in (buy_groups, sell_groups) for it in grp.values() for n, _, _ in it
+    ]
     col = max((len(n) for n in all_names), default=10)
     col = max(col, 10)
 
     def _render(title: str, groups: dict, value_hdr: str, price_hdr: str) -> list[str]:
-        lines = [title, f"  {'GOODS':<{col}}  {value_hdr:>10}  {price_hdr:>10}", f"  {'─' * (col + 26)}"]
+        lines = [
+            title,
+            f"  {'GOODS':<{col}}  {value_hdr:>10}  {price_hdr:>10}",
+            f"  {'─' * (col + 26)}",
+        ]
         if not groups:
             lines.append("  (none)")
         else:
             for cat in sorted(groups):
                 lines.append(f"  {cat}")
-                for name, value, price in sorted(groups[cat], key=lambda r: r[0].lower()):
+                for name, value, price in sorted(
+                    groups[cat], key=lambda r: r[0].lower()
+                ):
                     lines.append(f"    {name:<{col}}  {value:>10,}  {price:>8,} CR")
         return lines
 
@@ -124,17 +142,25 @@ def _ingame_display(items: list[dict], filter_term: str | None, side: str) -> No
         print(f"{left:<{left_w}}  │  {right}")
 
 
-def _raw_display(items: list[dict], filter_term: str | None, sort: str | None, side: str) -> None:
+def _raw_display(
+    items: list[dict], filter_term: str | None, sort: str | None, side: str
+) -> None:
     rows = []
     for item in _filtered_items(items, filter_term, side):
         name = _localised(item, "Name")
         category = _localised(item, "Category")
-        rows.append((
-            name, category,
-            item.get("BuyPrice", 0), item.get("SellPrice", 0),
-            item.get("Stock", 0), item.get("StockBracket", 0),
-            item.get("Demand", 0), item.get("DemandBracket", 0),
-        ))
+        rows.append(
+            (
+                name,
+                category,
+                item.get("BuyPrice", 0),
+                item.get("SellPrice", 0),
+                item.get("Stock", 0),
+                item.get("StockBracket", 0),
+                item.get("Demand", 0),
+                item.get("DemandBracket", 0),
+            )
+        )
 
     if sort is not None:
         key = {
@@ -175,10 +201,20 @@ def _json_display(items: list[dict], filter_term: str | None, side: str) -> None
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Read and display Market.json from the ED journal directory")
+    parser = argparse.ArgumentParser(
+        description="Read and display Market.json from the ED journal directory"
+    )
     parser.add_argument("--config", default="config.toml")
-    parser.add_argument("--filter", metavar="TERM", help="case-insensitive substring filter on name or category")
-    parser.add_argument("--raw", action="store_true", help="flat table of all items instead of in-game layout")
+    parser.add_argument(
+        "--filter",
+        metavar="TERM",
+        help="case-insensitive substring filter on name or category",
+    )
+    parser.add_argument(
+        "--raw",
+        action="store_true",
+        help="flat table of all items instead of in-game layout",
+    )
     parser.add_argument(
         "--format",
         choices=["text", "json"],
@@ -214,7 +250,10 @@ def main() -> None:
     market_path = journal_dir / "Market.json"
     if not market_path.exists():
         print(f"ERROR: Market.json not found at {market_path}", file=sys.stderr)
-        print("Open the commodities market screen in-game first, then re-run.", file=sys.stderr)
+        print(
+            "Open the commodities market screen in-game first, then re-run.",
+            file=sys.stderr,
+        )
         sys.exit(1)
 
     with market_path.open() as fh:

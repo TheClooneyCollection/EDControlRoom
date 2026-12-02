@@ -51,7 +51,9 @@ def load_saved_state(app: PersistenceHost) -> None:
     _restore_persisted_session(app)
     app._haul_stats.current_run = app._saved_state.haul_current_run
     app._haul_stats.pending_runs = app._saved_state.haul_pending_runs
-    abort_run(app._haul_stats, "restart with stale in-progress run", None, app._time_fn())
+    abort_run(
+        app._haul_stats, "restart with stale in-progress run", None, app._time_fn()
+    )
     if app._haul_stats.pending_runs:
         save_saved_state(app)
     if app._config.control_room.clear_session_on_launch:
@@ -65,7 +67,9 @@ def save_saved_state(app: PersistenceHost) -> None:
     try:
         # Persist the outbox before appending. A crash before acknowledgement may
         # replay a row; load_runs deduplicates it instead of risking data loss.
-        save_control_room_state(app._state_path, app._saved_state, app._write_state_file)
+        save_control_room_state(
+            app._state_path, app._saved_state, app._write_state_file
+        )
         while app._haul_stats.pending_runs:
             row = app._haul_stats.pending_runs[0]
             if not append_run(app._config.control_room.haul_runs_file, row, app._log):
@@ -73,7 +77,9 @@ def save_saved_state(app: PersistenceHost) -> None:
             app._haul_history_cache.invalidate()
             app._haul_stats.pending_runs.pop(0)
             _capture_persisted_session(app)
-            save_control_room_state(app._state_path, app._saved_state, app._write_state_file)
+            save_control_room_state(
+                app._state_path, app._saved_state, app._write_state_file
+            )
     except Exception as exc:
         app._log(
             f"[yellow]Failed to save control-room state "
@@ -102,7 +108,12 @@ def record_history_entry(app: PersistenceHost, entry: CommandHistoryEntry) -> No
 
 
 def clear_session_stats(app: PersistenceHost) -> None:
-    abort_run(app._haul_stats, "stats cleared / new session", utc_timestamp(None), app._time_fn())
+    abort_run(
+        app._haul_stats,
+        "stats cleared / new session",
+        utc_timestamp(None),
+        app._time_fn(),
+    )
     stats = app._haul_stats
     stats.suspended = False
     now_fn = app._time_fn

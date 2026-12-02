@@ -109,14 +109,17 @@ class BindingLookup:
 
     def to_dict(self) -> dict[str, dict[str, object]]:
         return {
-            action: result.to_dict()
-            for action, result in sorted(self._results.items())
+            action: result.to_dict() for action, result in sorted(self._results.items())
         }
 
 
 def normalize_action_binding(binding: Binding) -> NormalizedBinding:
     key = normalize_internal_key_name(binding.key, role="key")
-    modifier = normalize_internal_key_name(binding.modifier, role="modifier") if binding.modifier else None
+    modifier = (
+        normalize_internal_key_name(binding.modifier, role="modifier")
+        if binding.modifier
+        else None
+    )
     return NormalizedBinding(key=key, modifier=modifier)
 
 
@@ -139,26 +142,34 @@ def normalize_internal_key_name(token: str, *, role: str = "key") -> str:
     raise ValueError(f"unsupported {role} binding token: {token}")
 
 
-def _coerce_missing_action_reasons(missing_actions: Iterable[str] | Mapping[str, str]) -> dict[str, str]:
+def _coerce_missing_action_reasons(
+    missing_actions: Iterable[str] | Mapping[str, str],
+) -> dict[str, str]:
     if isinstance(missing_actions, Mapping):
         return dict(missing_actions)
     return {action: DEFAULT_MISSING_REASON for action in missing_actions}
 
 
-def _describe_missing_binding_reasons(bindings_file: Path, actions: Iterable[str]) -> dict[str, str]:
+def _describe_missing_binding_reasons(
+    bindings_file: Path, actions: Iterable[str]
+) -> dict[str, str]:
     wanted = set(actions)
     if not wanted:
         return {}
 
     bindings_root = parse(bindings_file).getroot()
-    reasons: dict[str, str] = {action: "action is not present in bindings file" for action in wanted}
+    reasons: dict[str, str] = {
+        action: "action is not present in bindings file" for action in wanted
+    }
 
     for item in bindings_root:
         if item.tag not in wanted:
             continue
 
         keyboard_children = [
-            child for child in item if child.attrib.get("Device", "").strip() == "Keyboard"
+            child
+            for child in item
+            if child.attrib.get("Device", "").strip() == "Keyboard"
         ]
         if not keyboard_children:
             non_keyboard_categories = _describe_non_keyboard_binding_categories(item)
@@ -170,11 +181,15 @@ def _describe_missing_binding_reasons(bindings_file: Path, actions: Iterable[str
                     "but none are keyboard bindings"
                 )
             else:
-                reasons[item.tag] = "action has bindings, but none are keyboard bindings"
+                reasons[item.tag] = (
+                    "action has bindings, but none are keyboard bindings"
+                )
             continue
 
         if all(not child.attrib.get("Key") for child in keyboard_children):
-            reasons[item.tag] = "keyboard binding is present, but its key token is missing"
+            reasons[item.tag] = (
+                "keyboard binding is present, but its key token is missing"
+            )
             continue
 
         reasons[item.tag] = DEFAULT_MISSING_REASON
@@ -239,7 +254,11 @@ def build_binding_lookup(
     return BindingLookup(results)
 
 
-def load_binding_lookup(bindings_file: Path, actions: list[str] | None = None) -> BindingLookup:
+def load_binding_lookup(
+    bindings_file: Path, actions: list[str] | None = None
+) -> BindingLookup:
     bindings, missing = read_bindings(bindings_file, keys_to_obtain=actions)
     missing_reasons = _describe_missing_binding_reasons(bindings_file, missing)
-    return build_binding_lookup(bindings, missing_actions=missing_reasons, actions=actions)
+    return build_binding_lookup(
+        bindings, missing_actions=missing_reasons, actions=actions
+    )

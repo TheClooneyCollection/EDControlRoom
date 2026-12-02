@@ -81,7 +81,9 @@ class ControlRoomDataMessagesTests(unittest.TestCase):
                     model=Path("voices") / "cori" / "en_GB-cori-high.onnx",
                     length_scale=0.9,
                 ),
-                phrase_presets=lambda: {"haul_paused": "Jameson, haul paused at station {station_index}."},
+                phrase_presets=lambda: {
+                    "haul_paused": "Jameson, haul paused at station {station_index}."
+                },
             ),
             _ctx=SimpleNamespace(
                 journal=SimpleNamespace(cli_source_status=lambda: "configured"),
@@ -107,13 +109,23 @@ class ControlRoomDataMessagesTests(unittest.TestCase):
         self.assertIsNone(message["payload"]["haul_session"]["session_started_at"])
         self.assertEqual(message["payload"]["haul_session"]["session_elapsed_s"], 75.0)
         self.assertIsNone(message["payload"]["haul_session"]["current_run_started_at"])
-        self.assertEqual(message["payload"]["haul_session"]["current_run_elapsed_s"], 50.0)
-        self.assertEqual(message["payload"]["haul_session"]["expected_profit_per_trip"], 43_100_000)
-        self.assertEqual(message["payload"]["haul_session"]["expected_profit_per_trip_text"], "43.1m")
-        self.assertEqual(message["payload"]["haul_session"]["last_run_profit_delta"], 1_200_000)
+        self.assertEqual(
+            message["payload"]["haul_session"]["current_run_elapsed_s"], 50.0
+        )
+        self.assertEqual(
+            message["payload"]["haul_session"]["expected_profit_per_trip"], 43_100_000
+        )
+        self.assertEqual(
+            message["payload"]["haul_session"]["expected_profit_per_trip_text"], "43.1m"
+        )
+        self.assertEqual(
+            message["payload"]["haul_session"]["last_run_profit_delta"], 1_200_000
+        )
         self.assertEqual(message["payload"]["routine"]["haul_phase"], "transit")
         self.assertEqual(message["payload"]["routine"]["haul_phase_station_index"], 2)
-        self.assertEqual(message["payload"]["selected_trade_route"]["from_station"], "Galileo")
+        self.assertEqual(
+            message["payload"]["selected_trade_route"]["from_station"], "Galileo"
+        )
         self.assertIsNone(message["payload"]["running_trade_route"])
         self.assertEqual(
             message["payload"]["activity_log"]["entries"][0]["message_text"],
@@ -142,7 +154,9 @@ class ControlRoomDataMessagesTests(unittest.TestCase):
         self.assertEqual(parsed.haul_session.last_run_profit_delta, 1_200_000)
         self.assertEqual(parsed.routine.haul_phase, "transit")
         self.assertEqual(parsed.routine.haul_phase_station_index, 2)
-        self.assertEqual(parsed.activity_log.entries[0].message_text, "Starting haul loop.")
+        self.assertEqual(
+            parsed.activity_log.entries[0].message_text, "Starting haul loop."
+        )
         self.assertIsNotNone(parsed.selected_trade_route)
         self.assertEqual(parsed.selected_trade_route.to_system, "Alioth")
         self.assertEqual(parsed.selected_trade_route.from_supply, "52,113")
@@ -151,4 +165,7 @@ class ControlRoomDataMessagesTests(unittest.TestCase):
         self.assertFalse(parsed.selected_trade_route.to_manual_landing)
         self.assertTrue(parsed.voice.piper)
         self.assertEqual(parsed.voice.settings["volume"], 1.0)
-        self.assertEqual(parsed.voice.phrase_presets["haul_paused"], "Jameson, haul paused at station {station_index}.")
+        self.assertEqual(
+            parsed.voice.phrase_presets["haul_paused"],
+            "Jameson, haul paused at station {station_index}.",
+        )

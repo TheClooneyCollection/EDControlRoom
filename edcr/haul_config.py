@@ -65,7 +65,8 @@ def load_haul_config(path: Path | str = DEFAULT_HAUL_CONFIG_PATH) -> dict[str, s
     return {
         "station_1_buying": _lookup_string(root, "station_1_buying")
         or _lookup_string(station_1, "buying"),
-        "station_1": _lookup_string(root, "station_1") or _lookup_string(station_1, "name"),
+        "station_1": _lookup_string(root, "station_1")
+        or _lookup_string(station_1, "name"),
         "station_1_system": _lookup_string(root, "station_1_system")
         or _lookup_string(station_1, "system"),
         "station_1_manual_landing": _lookup_bool(root, "station_1_manual_landing")
@@ -74,7 +75,8 @@ def load_haul_config(path: Path | str = DEFAULT_HAUL_CONFIG_PATH) -> dict[str, s
         or _lookup_bool(station_1, "on_land"),
         "station_2_buying": _lookup_string(root, "station_2_buying")
         or _lookup_string(station_2, "buying"),
-        "station_2": _lookup_string(root, "station_2") or _lookup_string(station_2, "name"),
+        "station_2": _lookup_string(root, "station_2")
+        or _lookup_string(station_2, "name"),
         "station_2_system": _lookup_string(root, "station_2_system")
         or _lookup_string(station_2, "system"),
         "station_2_manual_landing": _lookup_bool(root, "station_2_manual_landing")

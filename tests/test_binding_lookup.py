@@ -92,7 +92,9 @@ class BindingLookupTests(unittest.TestCase):
                 actions=["YawLeftButton", "HyperSuperCombination", "UI_Back"],
             )
 
-            self.assertEqual(lookup.get("YawLeftButton").to_dict(), {"key": "a", "modifier": None})
+            self.assertEqual(
+                lookup.get("YawLeftButton").to_dict(), {"key": "a", "modifier": None}
+            )
             self.assertEqual(
                 lookup.get("HyperSuperCombination").to_dict(),
                 {"key": "j", "modifier": "left_shift"},
@@ -134,7 +136,9 @@ class BindingLookupTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            lookup = load_binding_lookup(bindings_path, actions=["PrimaryFire", "UI_Back"])
+            lookup = load_binding_lookup(
+                bindings_path, actions=["PrimaryFire", "UI_Back"]
+            )
 
             self.assertEqual(lookup.resolve("PrimaryFire").status, "missing")
             self.assertEqual(
@@ -168,7 +172,9 @@ class BindingLookupTests(unittest.TestCase):
                 "action has joystick/controller bindings, but none are keyboard bindings",
             )
 
-    def test_load_binding_lookup_keeps_primary_keyboard_when_secondary_is_joystick(self) -> None:
+    def test_load_binding_lookup_keeps_primary_keyboard_when_secondary_is_joystick(
+        self,
+    ) -> None:
         with TemporaryDirectory() as temp_dir:
             bindings_path = Path(temp_dir) / "Custom.binds"
             bindings_path.write_text(
@@ -190,7 +196,9 @@ class BindingLookupTests(unittest.TestCase):
                 {"key": "x", "modifier": None},
             )
 
-    def test_load_binding_lookup_reports_keyboard_binding_with_missing_key_token(self) -> None:
+    def test_load_binding_lookup_reports_keyboard_binding_with_missing_key_token(
+        self,
+    ) -> None:
         with TemporaryDirectory() as temp_dir:
             bindings_path = Path(temp_dir) / "Custom.binds"
             bindings_path.write_text(

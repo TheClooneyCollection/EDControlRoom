@@ -20,7 +20,9 @@ _NONE_S = '<Secondary Device="{NoDevice}" Key="" />'
 
 
 def _root(*actions: tuple[str, str, str]) -> ET.Element:
-    body = "".join(f"<{name}>{primary}{secondary}</{name}>" for name, primary, secondary in actions)
+    body = "".join(
+        f"<{name}>{primary}{secondary}</{name}>" for name, primary, secondary in actions
+    )
     return ET.fromstring(f"<Root>{body}</Root>")
 
 
@@ -41,11 +43,21 @@ class DeckKeymapPlanTests(unittest.TestCase):
             # controller in Secondary only: Primary takes the key
             (boost, _NONE_P, _PAD2, ("add", "Primary")),
             # a key the user picked stays
-            (boost, _PAD, '<Secondary Device="Keyboard" Key="Key_B" />', ("keep", None)),
+            (
+                boost,
+                _PAD,
+                '<Secondary Device="Keyboard" Key="Key_B" />',
+                ("keep", None),
+            ),
             # both slots on the controller: nothing to write
             (boost, _PAD, _PAD2, ("no_slot", None)),
             # WASD menu keys fight the galaxy map camera, so they get replaced
-            (up, _PAD, '<Secondary Device="Keyboard" Key="Key_W" />', ("replace", "Secondary")),
+            (
+                up,
+                _PAD,
+                '<Secondary Device="Keyboard" Key="Key_W" />',
+                ("replace", "Secondary"),
+            ),
             # a WASD chord with a modifier is a deliberate choice and stays
             (
                 up,
@@ -63,7 +75,9 @@ class DeckKeymapPlanTests(unittest.TestCase):
 
         self.assertEqual((step.status, step.change), ("missing_action", None))
 
-    def test_keymap_covers_every_action_routines_press_and_has_no_duplicate_keys(self) -> None:
+    def test_keymap_covers_every_action_routines_press_and_has_no_duplicate_keys(
+        self,
+    ) -> None:
         actions = {entry.action for entry in DECK_KEYMAP}
         self.assertLessEqual(set(AUTOPILOT_REQUIRED_BINDINGS), actions)
         self.assertLessEqual(set(DEFAULT_SHIP_CONTROL_ACTIONS), actions)
@@ -77,14 +91,19 @@ class DeckKeymapToolTests(unittest.TestCase):
         self.addCleanup(self.tmpdir.cleanup)
         self.path = Path(self.tmpdir.name) / "Custom.4.2.binds"
         actions = [(entry.action, _PAD, _NONE_S) for entry in DECK_KEYMAP]
-        body = "".join(f"<{name}>{primary}{secondary}</{name}>" for name, primary, secondary in actions)
+        body = "".join(
+            f"<{name}>{primary}{secondary}</{name}>"
+            for name, primary, secondary in actions
+        )
         self.original = f'<?xml version="1.0" encoding="UTF-8" ?>\n<Root PresetName="Custom">{body}</Root>\n'
         self.path.write_text(self.original, encoding="utf-8")
 
     def _run(self, *args: str) -> str:
         out = io.StringIO()
         with redirect_stdout(out):
-            self.assertEqual(deck_keymap_tool.main(["--bindings-file", str(self.path), *args]), 0)
+            self.assertEqual(
+                deck_keymap_tool.main(["--bindings-file", str(self.path), *args]), 0
+            )
         return out.getvalue()
 
     def test_without_write_only_shows_the_plan(self) -> None:
@@ -94,15 +113,22 @@ class DeckKeymapToolTests(unittest.TestCase):
         self.assertIn("rerun with --write", output)
         self.assertEqual(self.path.read_text(encoding="utf-8"), self.original)
 
-    def test_write_binds_every_routine_action_keeps_the_pad_and_the_first_backup(self) -> None:
+    def test_write_binds_every_routine_action_keeps_the_pad_and_the_first_backup(
+        self,
+    ) -> None:
         self._run("--write")
         output = self._run("--write")
 
-        lookup = load_binding_lookup(self.path, actions=[entry.action for entry in DECK_KEYMAP])
+        lookup = load_binding_lookup(
+            self.path, actions=[entry.action for entry in DECK_KEYMAP]
+        )
         self.assertEqual(lookup.issues(), {})
         self.assertEqual(lookup.get("UseBoostJuice").key, "tab")
         self.assertIn('Key="GamePad_FaceRight"', self.path.read_text(encoding="utf-8"))
-        self.assertEqual((self.path.parent / "Custom.4.2.binds.bak").read_text(encoding="utf-8"), self.original)
+        self.assertEqual(
+            (self.path.parent / "Custom.4.2.binds.bak").read_text(encoding="utf-8"),
+            self.original,
+        )
         self.assertIn("Nothing to change.", output)
 
 

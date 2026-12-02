@@ -8,6 +8,7 @@ journal events, and repeats until the final waypoint. Optional station is
 handed off to `transit_to_station` after final-system arrival so trade
 routes can flow end-to-end.
 """
+
 from __future__ import annotations
 
 import math
@@ -130,7 +131,9 @@ def fly_spansh_route(
     )
 
 
-def _wait_for_waypoint_arrival(runtime: RoutineRuntime, waypoint: RouteWaypoint) -> None:
+def _wait_for_waypoint_arrival(
+    runtime: RoutineRuntime, waypoint: RouteWaypoint
+) -> None:
     # No deadline: operator drives every hop and can pause / stop / resume via
     # existing routine controls. JournalWatcher.poll() paces internally.
     wait_for_arrival_or_approach_event(

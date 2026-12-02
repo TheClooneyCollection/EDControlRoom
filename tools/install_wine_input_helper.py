@@ -1,4 +1,5 @@
 """Explicit operator command: copy a built helper into an existing bottle."""
+
 from __future__ import annotations
 
 import argparse
@@ -6,12 +7,20 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 import shutil
 
-DEFAULT_SOURCE = Path(__file__).resolve().parents[1] / "build/wine_input_helper/edcr_input_helper.exe"
+DEFAULT_SOURCE = (
+    Path(__file__).resolve().parents[1]
+    / "build/wine_input_helper/edcr_input_helper.exe"
+)
 DEFAULT_BOTTLES_DIR = Path.home() / "Library/Application Support/CrossOver/Bottles"
 
 
-def install_helper(bottle: str, bottles_dir: Path, source: Path, *,
-                   copy: Callable[[Path, Path], object]) -> Path:
+def install_helper(
+    bottle: str,
+    bottles_dir: Path,
+    source: Path,
+    *,
+    copy: Callable[[Path, Path], object],
+) -> Path:
     if not bottle or bottle in (".", "..") or any(c in bottle for c in "/\\"):
         raise ValueError("bottle must be a single directory name")
     root = bottles_dir.resolve()

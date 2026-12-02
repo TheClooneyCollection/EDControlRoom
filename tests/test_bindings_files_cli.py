@@ -44,8 +44,13 @@ PRESET_XML = """<?xml version="1.0" encoding="UTF-8" ?>
 class BindingsFilesCliTests(unittest.TestCase):
     def test_filter_entries_matches_prefix_against_name_and_preset(self) -> None:
         entries = [
-            BindingsFileEntry(path=Path("/tmp/Alpha.binds"), modified_at=datetime(2026, 6, 9, 10, 0, 0)),
-            BindingsFileEntry(path=Path("/tmp/Beta.binds"), modified_at=datetime(2026, 6, 9, 10, 0, 1)),
+            BindingsFileEntry(
+                path=Path("/tmp/Alpha.binds"),
+                modified_at=datetime(2026, 6, 9, 10, 0, 0),
+            ),
+            BindingsFileEntry(
+                path=Path("/tmp/Beta.binds"), modified_at=datetime(2026, 6, 9, 10, 0, 1)
+            ),
         ]
 
         filtered = bindings_files._filter_entries(entries, "be")
@@ -61,9 +66,13 @@ class BindingsFilesCliTests(unittest.TestCase):
             detected.parent.mkdir(parents=True)
             detected.write_text(CUSTOM_XML, encoding="utf-8")
 
-            with patch("tools.bindings_files._resolve_bindings_file", return_value=detected), patch(
-                "sys.stdout", new_callable=io.StringIO
-            ) as stdout, patch("sys.stderr", new_callable=io.StringIO):
+            with (
+                patch(
+                    "tools.bindings_files._resolve_bindings_file", return_value=detected
+                ),
+                patch("sys.stdout", new_callable=io.StringIO) as stdout,
+                patch("sys.stderr", new_callable=io.StringIO),
+            ):
                 with patch(
                     "sys.argv",
                     [
@@ -84,7 +93,9 @@ class BindingsFilesCliTests(unittest.TestCase):
             self.assertEqual(copies[0].read_text(encoding="utf-8"), CUSTOM_XML)
             self.assertIn("Copied Custom.4.2.binds", stdout.getvalue())
 
-    def test_restore_command_uses_numeric_selector_and_backs_up_current_file(self) -> None:
+    def test_restore_command_uses_numeric_selector_and_backs_up_current_file(
+        self,
+    ) -> None:
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             bindings_dir = root / "bindings"
@@ -96,9 +107,13 @@ class BindingsFilesCliTests(unittest.TestCase):
             restored = backup_dir / "Custom.4.2-2026-06-09.binds"
             restored.write_text(BACKUP_XML, encoding="utf-8")
 
-            with patch("tools.bindings_files._resolve_bindings_file", return_value=detected), patch(
-                "sys.stdout", new_callable=io.StringIO
-            ) as stdout, patch("sys.stderr", new_callable=io.StringIO):
+            with (
+                patch(
+                    "tools.bindings_files._resolve_bindings_file", return_value=detected
+                ),
+                patch("sys.stdout", new_callable=io.StringIO) as stdout,
+                patch("sys.stderr", new_callable=io.StringIO),
+            ):
                 with patch(
                     "sys.argv",
                     [
@@ -115,7 +130,9 @@ class BindingsFilesCliTests(unittest.TestCase):
 
             self.assertEqual(exit_code, 0)
             self.assertEqual(detected.read_text(encoding="utf-8"), BACKUP_XML)
-            backups = sorted(path for path in backup_dir.glob("*.binds") if path != restored)
+            backups = sorted(
+                path for path in backup_dir.glob("*.binds") if path != restored
+            )
             self.assertEqual(len(backups), 1)
             self.assertEqual(backups[0].read_text(encoding="utf-8"), CUSTOM_XML)
             self.assertIn("Backed up current bindings to", stdout.getvalue())
@@ -135,13 +152,18 @@ class BindingsFilesCliTests(unittest.TestCase):
             first.write_text(CUSTOM_XML, encoding="utf-8")
             second.write_text(BACKUP_XML, encoding="utf-8")
 
-            with patch("tools.bindings_files._resolve_bindings_file", return_value=detected), patch(
-                "tools.bindings_files._choose_entry_interactively",
-                side_effect=lambda entries, *_args, **_kwargs: next(
-                    entry for entry in entries if entry.name == "B.binds"
+            with (
+                patch(
+                    "tools.bindings_files._resolve_bindings_file", return_value=detected
                 ),
-            ), patch("sys.stdout", new_callable=io.StringIO), patch(
-                "sys.stderr", new_callable=io.StringIO
+                patch(
+                    "tools.bindings_files._choose_entry_interactively",
+                    side_effect=lambda entries, *_args, **_kwargs: next(
+                        entry for entry in entries if entry.name == "B.binds"
+                    ),
+                ),
+                patch("sys.stdout", new_callable=io.StringIO),
+                patch("sys.stderr", new_callable=io.StringIO),
             ):
                 with patch(
                     "sys.argv",
@@ -161,8 +183,13 @@ class BindingsFilesCliTests(unittest.TestCase):
 
     def test_interactive_selector_supports_prefix_filter(self) -> None:
         entries = [
-            BindingsFileEntry(path=Path("/tmp/Alpha.binds"), modified_at=datetime(2026, 6, 9, 10, 0, 0)),
-            BindingsFileEntry(path=Path("/tmp/Beta.binds"), modified_at=datetime(2026, 6, 9, 10, 0, 1)),
+            BindingsFileEntry(
+                path=Path("/tmp/Alpha.binds"),
+                modified_at=datetime(2026, 6, 9, 10, 0, 0),
+            ),
+            BindingsFileEntry(
+                path=Path("/tmp/Beta.binds"), modified_at=datetime(2026, 6, 9, 10, 0, 1)
+            ),
         ]
 
         class _FakeTTY(io.StringIO):
@@ -175,19 +202,29 @@ class BindingsFilesCliTests(unittest.TestCase):
         fake_stdin = _FakeTTY()
         fake_stdout = _FakeTTY()
 
-        with patch("sys.stdin", fake_stdin), patch("sys.stdout", fake_stdout), patch(
-            "tools.bindings_files.os.name", "posix"
-        ), patch("tools.bindings_files.termios", object()), patch("tools.bindings_files.tty", object()), patch(
-            "tools.bindings_files._read_key",
-            side_effect=["b", "\n"],
+        with (
+            patch("sys.stdin", fake_stdin),
+            patch("sys.stdout", fake_stdout),
+            patch("tools.bindings_files.os.name", "posix"),
+            patch("tools.bindings_files.termios", object()),
+            patch("tools.bindings_files.tty", object()),
+            patch(
+                "tools.bindings_files._read_key",
+                side_effect=["b", "\n"],
+            ),
         ):
-            selected = bindings_files._choose_entry_interactively(entries, label="backup file")
+            selected = bindings_files._choose_entry_interactively(
+                entries, label="backup file"
+            )
 
         self.assertEqual(selected.name, "Beta.binds")
 
     def test_interactive_selector_ctrl_c_cancels(self) -> None:
         entries = [
-            BindingsFileEntry(path=Path("/tmp/Alpha.binds"), modified_at=datetime(2026, 6, 9, 10, 0, 0)),
+            BindingsFileEntry(
+                path=Path("/tmp/Alpha.binds"),
+                modified_at=datetime(2026, 6, 9, 10, 0, 0),
+            ),
         ]
 
         class _FakeTTY(io.StringIO):
@@ -200,16 +237,23 @@ class BindingsFilesCliTests(unittest.TestCase):
         fake_stdin = _FakeTTY()
         fake_stdout = _FakeTTY()
 
-        with patch("sys.stdin", fake_stdin), patch("sys.stdout", fake_stdout), patch(
-            "tools.bindings_files.os.name", "posix"
-        ), patch("tools.bindings_files.termios", object()), patch("tools.bindings_files.tty", object()), patch(
-            "tools.bindings_files._read_key",
-            side_effect=["\x03"],
+        with (
+            patch("sys.stdin", fake_stdin),
+            patch("sys.stdout", fake_stdout),
+            patch("tools.bindings_files.os.name", "posix"),
+            patch("tools.bindings_files.termios", object()),
+            patch("tools.bindings_files.tty", object()),
+            patch(
+                "tools.bindings_files._read_key",
+                side_effect=["\x03"],
+            ),
         ):
             with self.assertRaisesRegex(ValueError, "selection cancelled"):
                 bindings_files._choose_entry_interactively(entries, label="backup file")
 
-    def test_apply_default_command_confirms_and_preserves_custom_root_metadata(self) -> None:
+    def test_apply_default_command_confirms_and_preserves_custom_root_metadata(
+        self,
+    ) -> None:
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             bottle = root / "BottleA/drive_c"
@@ -230,11 +274,16 @@ class BindingsFilesCliTests(unittest.TestCase):
             detected.write_text(CUSTOM_XML, encoding="utf-8")
             preset.write_text(PRESET_XML, encoding="utf-8")
 
-            with patch("tools.bindings_files._resolve_bindings_file", return_value=detected), patch(
-                "tools.bindings_files._confirm_overwrite",
-                return_value=True,
-            ), patch("sys.stdout", new_callable=io.StringIO) as stdout, patch(
-                "sys.stderr", new_callable=io.StringIO
+            with (
+                patch(
+                    "tools.bindings_files._resolve_bindings_file", return_value=detected
+                ),
+                patch(
+                    "tools.bindings_files._confirm_overwrite",
+                    return_value=True,
+                ),
+                patch("sys.stdout", new_callable=io.StringIO) as stdout,
+                patch("sys.stderr", new_callable=io.StringIO),
             ):
                 with patch(
                     "sys.argv",
@@ -255,7 +304,9 @@ class BindingsFilesCliTests(unittest.TestCase):
             self.assertEqual(root_el.attrib["PresetName"], "Custom")
             self.assertEqual(root_el.attrib["MajorVersion"], "4")
             self.assertEqual(root_el.attrib["MinorVersion"], "2")
-            self.assertEqual(root_el.find("SetSpeedZero/Primary").attrib["Key"], "Key_C")
+            self.assertEqual(
+                root_el.find("SetSpeedZero/Primary").attrib["Key"], "Key_C"
+            )
             backups = sorted(backup_dir.glob("*.binds"))
             self.assertEqual(len(backups), 1)
             self.assertEqual(backups[0].read_text(encoding="utf-8"), CUSTOM_XML)
@@ -283,11 +334,16 @@ class BindingsFilesCliTests(unittest.TestCase):
             detected.write_text(CUSTOM_XML, encoding="utf-8")
             preset.write_text(PRESET_XML, encoding="utf-8")
 
-            with patch("tools.bindings_files._resolve_bindings_file", return_value=detected), patch(
-                "tools.bindings_files._confirm_overwrite",
-                return_value=True,
-            ), patch("sys.stdout", new_callable=io.StringIO) as stdout, patch(
-                "sys.stderr", new_callable=io.StringIO
+            with (
+                patch(
+                    "tools.bindings_files._resolve_bindings_file", return_value=detected
+                ),
+                patch(
+                    "tools.bindings_files._confirm_overwrite",
+                    return_value=True,
+                ),
+                patch("sys.stdout", new_callable=io.StringIO) as stdout,
+                patch("sys.stderr", new_callable=io.StringIO),
             ):
                 with patch(
                     "sys.argv",
@@ -331,11 +387,16 @@ class BindingsFilesCliTests(unittest.TestCase):
             detected.write_text(CUSTOM_XML, encoding="utf-8")
             preset.write_text(PRESET_XML, encoding="utf-8")
 
-            with patch("tools.bindings_files._resolve_bindings_file", return_value=detected), patch(
-                "tools.bindings_files._confirm_overwrite",
-                return_value=False,
-            ), patch("sys.stdout", new_callable=io.StringIO) as stdout, patch(
-                "sys.stderr", new_callable=io.StringIO
+            with (
+                patch(
+                    "tools.bindings_files._resolve_bindings_file", return_value=detected
+                ),
+                patch(
+                    "tools.bindings_files._confirm_overwrite",
+                    return_value=False,
+                ),
+                patch("sys.stdout", new_callable=io.StringIO) as stdout,
+                patch("sys.stderr", new_callable=io.StringIO),
             ):
                 with patch(
                     "sys.argv",

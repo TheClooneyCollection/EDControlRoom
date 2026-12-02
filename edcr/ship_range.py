@@ -6,6 +6,7 @@ and full tank give `MaxJumpRange × (UnladenMass + one-jump fuel) / (UnladenMass
 drive of the same size and class is taken to match). An unknown drive uses 0 t, which reads up to ~0.1 Ly short
 for a large ship. Every page that wants the current ship's laden range uses `loadout_laden_jump_range`.
 """
+
 from __future__ import annotations
 
 import re
@@ -20,11 +21,17 @@ _MAX_FUEL_PER_JUMP_T: dict[int, tuple[float, float, float, float, float]] = {
     6: (5.3, 5.3, 5.3, 6.6, 8.0),
     7: (8.5, 8.5, 8.5, 10.6, 12.8),
 }
-_FSD_ITEM = re.compile(r"int_hyperdrive(?:_overcharge)?_size(\d+)_class([1-5])", re.IGNORECASE)
+_FSD_ITEM = re.compile(
+    r"int_hyperdrive(?:_overcharge)?_size(\d+)_class([1-5])", re.IGNORECASE
+)
 
 
 def _number(value: Any) -> float | None:
-    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+    return (
+        float(value)
+        if isinstance(value, (int, float)) and not isinstance(value, bool)
+        else None
+    )
 
 
 def fsd_max_fuel_per_jump(item: str) -> float:
@@ -43,10 +50,25 @@ def loadout_laden_jump_range(loadout: dict[str, Any]) -> float | None:
     unladen = _number(loadout.get("UnladenMass"))
     cargo = _number(loadout.get("CargoCapacity"))
     fuel_capacity = loadout.get("FuelCapacity")
-    tank = _number(fuel_capacity.get("Main")) if isinstance(fuel_capacity, dict) else None
-    if max_range is None or unladen is None or cargo is None or tank is None or max_range <= 0 or unladen <= 0:
+    tank = (
+        _number(fuel_capacity.get("Main")) if isinstance(fuel_capacity, dict) else None
+    )
+    if (
+        max_range is None
+        or unladen is None
+        or cargo is None
+        or tank is None
+        or max_range <= 0
+        or unladen <= 0
+    ):
         return None
-    fsd = next((str(module.get("Item", "")) for module in loadout.get("Modules", [])
-                if isinstance(module, dict) and module.get("Slot") == "FrameShiftDrive"), "")
+    fsd = next(
+        (
+            str(module.get("Item", ""))
+            for module in loadout.get("Modules", [])
+            if isinstance(module, dict) and module.get("Slot") == "FrameShiftDrive"
+        ),
+        "",
+    )
     one_jump_fuel = min(tank, fsd_max_fuel_per_jump(fsd))
     return round(max_range * (unladen + one_jump_fuel) / (unladen + tank + cargo), 2)

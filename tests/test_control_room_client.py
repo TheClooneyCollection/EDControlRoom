@@ -36,7 +36,10 @@ from edcr.control_room.dependencies import (
 from edcr.control_room_state import CommandHistoryEntry
 from tests.fakes import write_text_plain
 from edcr.control_room import commands as control_room_commands
-from edcr.control_room.client.target import ObserverServerTarget, parse_observer_server_target
+from edcr.control_room.client.target import (
+    ObserverServerTarget,
+    parse_observer_server_target,
+)
 from edcr.control_room.models import HaulStats, MarketData, ShipState
 from edcr.control_room.protocol import (
     ACCESS_TOKEN_QUERY_PARAMETER,
@@ -57,8 +60,16 @@ from edcr.timing import TimingChannelConfig, TimingConfig, TimingSampler
 
 
 def _make_timing_config() -> TimingConfig:
-    channel = TimingChannelConfig(sigma=0.0, min_factor=1.0, max_factor=1.0, min_seconds=0.0)
-    return TimingConfig(enabled=False, distribution="log_normal", delay=channel, hold=channel, typing=channel)
+    channel = TimingChannelConfig(
+        sigma=0.0, min_factor=1.0, max_factor=1.0, min_seconds=0.0
+    )
+    return TimingConfig(
+        enabled=False,
+        distribution="log_normal",
+        delay=channel,
+        hold=channel,
+        typing=channel,
+    )
 
 
 class _WidgetStyles:
@@ -133,7 +144,9 @@ class _ObserverApp(_CachedThemeVariables, ControlRoomApp):
     pass
 
 
-def _bind_observer_widgets(app: ControlRoomApp, command_input: _FakeInputWidget) -> None:
+def _bind_observer_widgets(
+    app: ControlRoomApp, command_input: _FakeInputWidget
+) -> None:
     activity = _FakeActivityWidget()
     trade_route_list = _FakeOptionListWidget()
     trade_route_help = _FakeStaticWidget()
@@ -172,20 +185,46 @@ def _bind_observer_widgets(app: ControlRoomApp, command_input: _FakeInputWidget)
 
 def _make_observer_context() -> RuntimeContext:
     journal = ResolvedPath(
-        configured={"path": None, "status": "not_configured", "reason": "test observer has no local journal"},
-        auto_detected={"path": None, "status": "unsupported", "reason": "test observer has no local journal"},
-        effective={"path": None, "status": "unsupported", "source": "auto_detected", "reason": "no path available"},
+        configured={
+            "path": None,
+            "status": "not_configured",
+            "reason": "test observer has no local journal",
+        },
+        auto_detected={
+            "path": None,
+            "status": "unsupported",
+            "reason": "test observer has no local journal",
+        },
+        effective={
+            "path": None,
+            "status": "unsupported",
+            "source": "auto_detected",
+            "reason": "no path available",
+        },
     )
     bindings = ResolvedPath(
-        configured={"path": None, "status": "not_configured", "reason": "test observer has no local bindings"},
-        auto_detected={"path": None, "status": "unsupported", "reason": "test observer has no local bindings"},
-        effective={"path": None, "status": "unsupported", "source": "auto_detected", "reason": "no path available"},
+        configured={
+            "path": None,
+            "status": "not_configured",
+            "reason": "test observer has no local bindings",
+        },
+        auto_detected={
+            "path": None,
+            "status": "unsupported",
+            "reason": "test observer has no local bindings",
+        },
+        effective={
+            "path": None,
+            "status": "unsupported",
+            "source": "auto_detected",
+            "reason": "no path available",
+        },
     )
     return RuntimeContext(
         config=AppConfig(
             paths=PathsConfig(journal_dir=None, bindings_file=None),
             controls=ControlsConfig(
-            hardpoints_retract_timeout_seconds=5.0,
+                hardpoints_retract_timeout_seconds=5.0,
                 start_hotkey="home",
                 stop_hotkey="end",
                 scanner_mode="off",
@@ -204,9 +243,15 @@ def _make_observer_context() -> RuntimeContext:
                 market_buy_top_up_max_attempts=3,
                 market_buy_max_hold_seconds=10.0,
                 market_buy_hold_segments=(
-                    MarketBuyHoldSegmentConfig(start=0, function="flat", hold_seconds=1.0),
-                    MarketBuyHoldSegmentConfig(start=100, function="linear", seconds_per_ton=0.01),
-                    MarketBuyHoldSegmentConfig(start=301, function="log", base_seconds=-4.25, multiplier=1.1829),
+                    MarketBuyHoldSegmentConfig(
+                        start=0, function="flat", hold_seconds=1.0
+                    ),
+                    MarketBuyHoldSegmentConfig(
+                        start=100, function="linear", seconds_per_ton=0.01
+                    ),
+                    MarketBuyHoldSegmentConfig(
+                        start=301, function="log", base_seconds=-4.25, multiplier=1.1829
+                    ),
                 ),
                 market_sell_quantity_restore_taps=5,
                 market_sell_quantity_restore_tap_delay_seconds=0.05,
@@ -345,7 +390,9 @@ class ControlRoomClientTests(unittest.TestCase):
         self.assertIsNone(app._journal_dir)
         self.assertIsNone(app._market_path)
 
-    def test_observer_app_preserves_local_activity_entries_across_activity_refresh(self) -> None:
+    def test_observer_app_preserves_local_activity_entries_across_activity_refresh(
+        self,
+    ) -> None:
         remote_activity = [
             ActivityLogEntry(
                 entry_id="remote-1",
@@ -369,11 +416,15 @@ class ControlRoomClientTests(unittest.TestCase):
         self.assertTrue(
             any("Unknown command: dest sol" in message for message in rendered_messages)
         )
-        self.assertTrue(any("dest - dest <system>" in message for message in rendered_messages))
+        self.assertTrue(
+            any("dest - dest <system>" in message for message in rendered_messages)
+        )
         self.assertIn("13:54:34  Unknown command: dest sol", rendered_messages[0])
         self.assertIn("dest - dest <system>", rendered_messages[-1])
 
-    def test_observer_app_keeps_shutdown_state_client_local_on_data_refresh(self) -> None:
+    def test_observer_app_keeps_shutdown_state_client_local_on_data_refresh(
+        self,
+    ) -> None:
         data = _data_read_model()
         server_shutdown_data = replace(
             data,
@@ -467,7 +518,9 @@ class ControlRoomClientTests(unittest.TestCase):
             ],
         )
 
-    def test_observer_app_uses_event_timestamp_for_incremental_activity_append(self) -> None:
+    def test_observer_app_uses_event_timestamp_for_incremental_activity_append(
+        self,
+    ) -> None:
         backend = self._backend()
         app = self._app(backend=backend)
         command_input = _FakeInputWidget()
@@ -492,14 +545,23 @@ class ControlRoomClientTests(unittest.TestCase):
     def test_observer_app_does_not_speak_a_muted_nodes_callouts(self) -> None:
         app = self._app(backend=self._backend())
         spoken: list[str] = []
-        app._tts = SimpleNamespace(announce=lambda message_id, **values: spoken.append(message_id.value))
+        app._tts = SimpleNamespace(
+            announce=lambda message_id, **values: spoken.append(message_id.value)
+        )
 
         for muted in (True, False):
-            payload = {"announcement_id": "undocking", "message_text": "Undocking.", "message_values": {}}
+            payload = {
+                "announcement_id": "undocking",
+                "message_text": "Undocking.",
+                "message_values": {},
+            }
             if muted:
                 payload["muted"] = True
-            app._apply_backend_event(event_from_message({"message_type": "event.announcement_emitted",
-                                                         "payload": payload}))
+            app._apply_backend_event(
+                event_from_message(
+                    {"message_type": "event.announcement_emitted", "payload": payload}
+                )
+            )
 
         self.assertEqual(spoken, ["undocking"])
 
@@ -592,10 +654,14 @@ class ControlRoomClientTests(unittest.TestCase):
         app.on_input_submitted(_Submitted("replay"))
 
         self.assertTrue(app._resume_open)
-        self.assertTrue(any(entry.entry.raw == "haul Silver" for entry in app._resume_entries))
+        self.assertTrue(
+            any(entry.entry.raw == "haul Silver" for entry in app._resume_entries)
+        )
         self.assertTrue(backend._outgoing_messages.empty())
 
-    def test_observer_app_market_lock_pins_locally_and_keeps_matching_updates(self) -> None:
+    def test_observer_app_market_lock_pins_locally_and_keeps_matching_updates(
+        self,
+    ) -> None:
         backend = self._backend()
         data_source = RemoteObserverDataSource(
             replace(
@@ -675,7 +741,9 @@ class ControlRoomClientTests(unittest.TestCase):
         app._ship.cargo_capacity = 460
         app._controls = object()
         app._run_in_thread = lambda fn: fn()
-        app.call_from_thread = lambda callback, *args, **kwargs: callback(*args, **kwargs)  # type: ignore[method-assign]
+        app.call_from_thread = lambda callback, *args, **kwargs: callback(
+            *args, **kwargs
+        )  # type: ignore[method-assign]
 
         result = TradeRouteSearchResult(
             system_name="Praea Euq AK-A d25",
@@ -701,7 +769,10 @@ class ControlRoomClientTests(unittest.TestCase):
         command_input = _FakeInputWidget()
         _bind_observer_widgets(app, command_input)
         with (
-            patch("edcr.control_room.routines_haul.search_trade_routes", return_value=result),
+            patch(
+                "edcr.control_room.routines_haul.search_trade_routes",
+                return_value=result,
+            ),
             # The search saves its params as defaults; keep that off the repo's haul_search.toml.
             patch("edcr.control_room.routines_haul.save_haul_search_config"),
         ):
@@ -720,7 +791,9 @@ class ControlRoomClientTests(unittest.TestCase):
         self.assertEqual(command_input.value, "")
         self.assertEqual(command_input.placeholder, app._default_command_placeholder)
 
-    def test_observer_app_keeps_haul_search_prefill_when_local_command_submits(self) -> None:
+    def test_observer_app_keeps_haul_search_prefill_when_local_command_submits(
+        self,
+    ) -> None:
         backend = self._backend()
         data_source = RemoteObserverDataSource(
             _data_read_model(system_name="Praea Euq AK-A d25", cargo_capacity=460)
@@ -737,7 +810,9 @@ class ControlRoomClientTests(unittest.TestCase):
                 self.value = value
                 self.input = widget
 
-        app.on_input_submitted(_Submitted("haul search Praea Euq AK-A d25", command_input))
+        app.on_input_submitted(
+            _Submitted("haul search Praea Euq AK-A d25", command_input)
+        )
 
         self.assertEqual(app._prompt_state.haul_prompt_mode, "search")
         self.assertEqual(app._haul_prompt_step, "search_edit")
@@ -755,7 +830,9 @@ class ControlRoomClientTests(unittest.TestCase):
         app._ship.cargo_capacity = 461
         app._controls = object()
         app._run_in_thread = lambda fn: fn()
-        app.call_from_thread = lambda callback, *args, **kwargs: callback(*args, **kwargs)  # type: ignore[method-assign]
+        app.call_from_thread = lambda callback, *args, **kwargs: callback(
+            *args, **kwargs
+        )  # type: ignore[method-assign]
 
         result = TradeRouteSearchResult(
             system_name="Zeta Trianguli Australis",
@@ -781,7 +858,10 @@ class ControlRoomClientTests(unittest.TestCase):
         command_input = _FakeInputWidget()
         _bind_observer_widgets(app, command_input)
         with (
-            patch("edcr.control_room.routines_haul.search_trade_routes", return_value=result),
+            patch(
+                "edcr.control_room.routines_haul.search_trade_routes",
+                return_value=result,
+            ),
             # The search saves its params as defaults; keep that off the repo's haul_search.toml.
             patch("edcr.control_room.routines_haul.save_haul_search_config"),
         ):
@@ -801,7 +881,9 @@ class ControlRoomClientTests(unittest.TestCase):
         self.assertEqual(command_input.value, "")
         self.assertEqual(command_input.placeholder, app._default_command_placeholder)
 
-    def test_observer_app_handles_dest_command_locally_then_dispatches_remote(self) -> None:
+    def test_observer_app_handles_dest_command_locally_then_dispatches_remote(
+        self,
+    ) -> None:
         backend = self._backend()
         app = self._app(backend=backend)
         command_input = _FakeInputWidget()
@@ -848,7 +930,9 @@ class ControlRoomClientTests(unittest.TestCase):
         self.assertEqual(message["payload"]["raw_command"], "dest Sol")
         self.assertTrue(backend._outgoing_messages.empty())
 
-    def test_observer_app_handles_haul_prompt_locally_then_dispatches_remote(self) -> None:
+    def test_observer_app_handles_haul_prompt_locally_then_dispatches_remote(
+        self,
+    ) -> None:
         backend = self._backend()
         app = self._app(backend=backend)
         command_input = _FakeInputWidget()
@@ -877,7 +961,9 @@ class ControlRoomClientTests(unittest.TestCase):
         message = backend._outgoing_messages.get_nowait()
         self.assertEqual(message["message_type"], "command.dispatch_haul_loop")
         self.assertEqual(message["payload"]["params"]["station_1_buying"], "Silver")
-        self.assertEqual(message["payload"]["params"]["station_1"], "Savitskaya Orbital")
+        self.assertEqual(
+            message["payload"]["params"]["station_1"], "Savitskaya Orbital"
+        )
         self.assertEqual(message["payload"]["params"]["station_2"], "Nyberg Vision")
         self.assertEqual(message["payload"]["raw_command"], "haul Silver")
 
@@ -914,7 +1000,10 @@ class ControlRoomClientTests(unittest.TestCase):
                 captured_apps.append(self)
 
         with (
-            patch("edcr.control_room.client.connect.load_config_with_fallback", return_value=loaded),
+            patch(
+                "edcr.control_room.client.connect.load_config_with_fallback",
+                return_value=loaded,
+            ),
             patch(
                 "edcr.control_room.client.connect.build_runtime_context",
                 return_value=_make_observer_context(),
@@ -942,7 +1031,9 @@ class ControlRoomClientTests(unittest.TestCase):
             (("Authorization", "Bearer 1001"),),
         )
         claim_message = captured_backends[0]._outgoing_messages.get_nowait()
-        self.assertEqual(claim_message["message_type"], "command.request_active_operator")
+        self.assertEqual(
+            claim_message["message_type"], "command.request_active_operator"
+        )
         self.assertEqual(len(captured_apps), 1)
 
     def test_remote_backend_surfaces_response_error_messages(self) -> None:
@@ -964,7 +1055,9 @@ class ControlRoomClientTests(unittest.TestCase):
         backend._handle_response_message(
             {
                 "message_type": "response.error",
-                "payload": {"error_message": "Observer clients cannot issue operator commands."},
+                "payload": {
+                    "error_message": "Observer clients cannot issue operator commands."
+                },
             }
         )
 
@@ -1033,9 +1126,13 @@ class ControlRoomClientTests(unittest.TestCase):
 
         self.assertTrue(backend._outgoing_messages.empty())
         self.assertIsInstance(received[0], ActivityLogAppendedEvent)
-        self.assertEqual(received[0].entry.message_text, "Observer route loading is client-local.")
+        self.assertEqual(
+            received[0].entry.message_text, "Observer route loading is client-local."
+        )
 
-    def test_remote_backend_enqueues_dispatch_destination_haul_loop_and_travel(self) -> None:
+    def test_remote_backend_enqueues_dispatch_destination_haul_loop_and_travel(
+        self,
+    ) -> None:
         backend = self._backend()
 
         backend.dispatch_destination(
@@ -1057,17 +1154,23 @@ class ControlRoomClientTests(unittest.TestCase):
         destination_message = backend._outgoing_messages.get_nowait()
         haul_message = backend._outgoing_messages.get_nowait()
         travel_message = backend._outgoing_messages.get_nowait()
-        self.assertEqual(destination_message["message_type"], "command.dispatch_destination")
+        self.assertEqual(
+            destination_message["message_type"], "command.dispatch_destination"
+        )
         self.assertEqual(destination_message["payload"]["destination"], "Achenar")
         self.assertEqual(destination_message["payload"]["galaxy_map_settle"], 3.5)
         self.assertTrue(destination_message["payload"]["skip_delay"])
         self.assertEqual(haul_message["message_type"], "command.dispatch_haul_loop")
-        self.assertEqual(haul_message["payload"]["params"]["station_1_buying"], "Silver")
+        self.assertEqual(
+            haul_message["payload"]["params"]["station_1_buying"], "Silver"
+        )
         self.assertEqual(haul_message["payload"]["raw_command"], "haul Silver")
         self.assertEqual(travel_message["message_type"], "command.dispatch_travel")
         self.assertEqual(travel_message["payload"]["system"], "Sol")
         self.assertEqual(travel_message["payload"]["station"], "Abraham Lincoln")
-        self.assertEqual(travel_message["payload"]["raw_command"], "travel Sol / Abraham Lincoln")
+        self.assertEqual(
+            travel_message["payload"]["raw_command"], "travel Sol / Abraham Lincoln"
+        )
 
     def test_remote_execution_delegates_to_remote_backend(self) -> None:
         backend = self._backend()
@@ -1075,8 +1178,14 @@ class ControlRoomClientTests(unittest.TestCase):
 
         execution.submit_command("jump", skip_delay=True)
         execution.dispatch_destination("Achenar", 3.5, raw_command="dest Achenar")
-        execution.dispatch_haul_loop(params={"station_1_buying": "Silver"}, raw_command="haul")
-        execution.dispatch_travel(system="Sol", station="Abraham Lincoln", raw_command="travel Sol / Abraham Lincoln")
+        execution.dispatch_haul_loop(
+            params={"station_1_buying": "Silver"}, raw_command="haul"
+        )
+        execution.dispatch_travel(
+            system="Sol",
+            station="Abraham Lincoln",
+            raw_command="travel Sol / Abraham Lincoln",
+        )
 
         command_message = backend._outgoing_messages.get_nowait()
         destination_message = backend._outgoing_messages.get_nowait()
@@ -1086,10 +1195,14 @@ class ControlRoomClientTests(unittest.TestCase):
         self.assertEqual(command_message["message_type"], "command.submit_input")
         self.assertEqual(command_message["payload"]["raw_input"], "jump")
         self.assertEqual(command_message["payload"]["skip_delay"], True)
-        self.assertEqual(destination_message["message_type"], "command.dispatch_destination")
+        self.assertEqual(
+            destination_message["message_type"], "command.dispatch_destination"
+        )
         self.assertEqual(destination_message["payload"]["destination"], "Achenar")
         self.assertEqual(haul_message["message_type"], "command.dispatch_haul_loop")
-        self.assertEqual(haul_message["payload"]["params"]["station_1_buying"], "Silver")
+        self.assertEqual(
+            haul_message["payload"]["params"]["station_1_buying"], "Silver"
+        )
         self.assertEqual(travel_message["message_type"], "command.dispatch_travel")
         self.assertEqual(travel_message["payload"]["station"], "Abraham Lincoln")
 
@@ -1136,7 +1249,9 @@ class ControlRoomClientTests(unittest.TestCase):
         backend._handle_connection_lost("Observer connection lost: ping timeout")
 
         self.assertIsInstance(received[0], ActivityLogAppendedEvent)
-        self.assertEqual(received[0].entry.message_text, "Observer connection lost: ping timeout")
+        self.assertEqual(
+            received[0].entry.message_text, "Observer connection lost: ping timeout"
+        )
 
     def test_remote_backend_rejects_commands_when_disconnected(self) -> None:
         target = ObserverServerTarget(
@@ -1159,7 +1274,9 @@ class ControlRoomClientTests(unittest.TestCase):
 
         self.assertTrue(backend._outgoing_messages.empty())
         self.assertIsInstance(received[0], ActivityLogAppendedEvent)
-        self.assertEqual(received[0].entry.message_text, "Observer connection unavailable.")
+        self.assertEqual(
+            received[0].entry.message_text, "Observer connection unavailable."
+        )
 
     def test_remote_backend_reconnect_delay_doubles_and_caps(self) -> None:
         backend = RemoteObserverBackend(
@@ -1285,7 +1402,11 @@ class ControlRoomClientTests(unittest.TestCase):
 
     def test_validate_remote_capabilities_rejects_missing_message_types(self) -> None:
         capabilities = _current_remote_capabilities()
-        capabilities["supported_message_types"] = ["state.snapshot", "response.success", "response.error"]
+        capabilities["supported_message_types"] = [
+            "state.snapshot",
+            "response.success",
+            "response.error",
+        ]
 
         with self.assertRaises(SystemExit) as ctx:
             _validate_remote_observer_capabilities(
@@ -1300,7 +1421,9 @@ class ControlRoomClientTests(unittest.TestCase):
 
         self.assertIn("does not support required message types", str(ctx.exception))
 
-    def test_websocket_connect_info_prefers_authorization_header_for_native_clients(self) -> None:
+    def test_websocket_connect_info_prefers_authorization_header_for_native_clients(
+        self,
+    ) -> None:
         connect_info = _websocket_connect_info()
 
         self.assertEqual(
@@ -1312,7 +1435,9 @@ class ControlRoomClientTests(unittest.TestCase):
             (("Authorization", "Bearer secret-token"),),
         )
 
-    def test_websocket_connect_info_can_use_query_parameter_when_requested(self) -> None:
+    def test_websocket_connect_info_can_use_query_parameter_when_requested(
+        self,
+    ) -> None:
         connect_info = _websocket_connect_info(prefer_authorization_header=False)
 
         self.assertEqual(
@@ -1321,7 +1446,9 @@ class ControlRoomClientTests(unittest.TestCase):
         )
         self.assertEqual(connect_info.additional_headers, ())
 
-    def test_validate_remote_capabilities_rejects_missing_command_breakdown(self) -> None:
+    def test_validate_remote_capabilities_rejects_missing_command_breakdown(
+        self,
+    ) -> None:
         capabilities = _current_remote_capabilities()
         capabilities["supported_command_message_types"] = ["command.request_snapshot"]
 
@@ -1336,9 +1463,13 @@ class ControlRoomClientTests(unittest.TestCase):
                 ),
             )
 
-        self.assertIn("does not support required command message types", str(ctx.exception))
+        self.assertIn(
+            "does not support required command message types", str(ctx.exception)
+        )
 
-    def test_validate_remote_capabilities_rejects_unsupported_client_version(self) -> None:
+    def test_validate_remote_capabilities_rejects_unsupported_client_version(
+        self,
+    ) -> None:
         capabilities = _current_remote_capabilities()
         capabilities["minimum_client_version"] = "2"
 
@@ -1370,9 +1501,13 @@ class ControlRoomClientTests(unittest.TestCase):
                 ),
             )
 
-        self.assertIn("does not support required authentication transports", str(ctx.exception))
+        self.assertIn(
+            "does not support required authentication transports", str(ctx.exception)
+        )
 
-    def test_validate_remote_capabilities_rejects_missing_browser_probe_url(self) -> None:
+    def test_validate_remote_capabilities_rejects_missing_browser_probe_url(
+        self,
+    ) -> None:
         capabilities = _current_remote_capabilities()
         capabilities["browser_probe_url"] = ""
 
@@ -1387,7 +1522,9 @@ class ControlRoomClientTests(unittest.TestCase):
                 ),
             )
 
-        self.assertIn("browser_probe_url must be a non-empty string", str(ctx.exception))
+        self.assertIn(
+            "browser_probe_url must be a non-empty string", str(ctx.exception)
+        )
 
 
 def _current_remote_capabilities() -> dict[str, object]:

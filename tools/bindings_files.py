@@ -56,10 +56,14 @@ def main() -> int:
         default=None,
         help="Override bindings file path (otherwise resolved through config)",
     )
-    parser.add_argument("--json", action="store_true", help="Emit JSON instead of plain text")
+    parser.add_argument(
+        "--json", action="store_true", help="Emit JSON instead of plain text"
+    )
 
     subparsers = parser.add_subparsers(dest="command")
-    backup_parser = subparsers.add_parser("backup", help="Copy a bindings file into the gitignored backup folder")
+    backup_parser = subparsers.add_parser(
+        "backup", help="Copy a bindings file into the gitignored backup folder"
+    )
     backup_parser.add_argument(
         "source",
         nargs="?",
@@ -159,7 +163,9 @@ def _resolve_bindings_file(config_path: str, override_path: str | None) -> Path:
     return bindings_file
 
 
-def _run_list(as_json: bool, detected_file: Path, bindings_dir: Path, entries: list) -> int:
+def _run_list(
+    as_json: bool, detected_file: Path, bindings_dir: Path, entries: list
+) -> int:
     if as_json:
         payload = {
             "detected_bindings_file": str(detected_file),
@@ -186,7 +192,9 @@ def _run_list(as_json: bool, detected_file: Path, bindings_dir: Path, entries: l
     return 0
 
 
-def _run_backup(args: argparse.Namespace, detected_file: Path, bindings_dir: Path, entries: list) -> int:
+def _run_backup(
+    args: argparse.Namespace, detected_file: Path, bindings_dir: Path, entries: list
+) -> int:
     try:
         selected = choose_bindings_file(entries, args.source)
         backup_path = copy_bindings_to_backup(
@@ -213,7 +221,9 @@ def _run_backup(args: argparse.Namespace, detected_file: Path, bindings_dir: Pat
     return 0
 
 
-def _run_restore(args: argparse.Namespace, detected_file: Path, bindings_dir: Path) -> int:
+def _run_restore(
+    args: argparse.Namespace, detected_file: Path, bindings_dir: Path
+) -> int:
     backup_dir = Path(args.backup_dir)
     entries = list_backup_files(backup_dir)
     if not entries:
@@ -246,7 +256,9 @@ def _run_restore(args: argparse.Namespace, detected_file: Path, bindings_dir: Pa
     return 0
 
 
-def _run_apply_default(args: argparse.Namespace, detected_file: Path, bindings_dir: Path) -> int:
+def _run_apply_default(
+    args: argparse.Namespace, detected_file: Path, bindings_dir: Path
+) -> int:
     backup_dir = Path(args.backup_dir)
     entries = list_default_preset_files(detected_file)
     if not entries:
@@ -292,7 +304,9 @@ def _run_apply_default(args: argparse.Namespace, detected_file: Path, bindings_d
     return 0
 
 
-def _choose_entry(entries: list[_SelectableEntry], selector: str | None, *, label: str) -> _SelectableEntry:
+def _choose_entry(
+    entries: list[_SelectableEntry], selector: str | None, *, label: str
+) -> _SelectableEntry:
     if selector is not None:
         selected = _resolve_selector(entries, selector)
         if selected is not None:
@@ -301,7 +315,9 @@ def _choose_entry(entries: list[_SelectableEntry], selector: str | None, *, labe
     return _choose_entry_interactively(entries, label=label)
 
 
-def _resolve_selector(entries: list[_SelectableEntry], selector: str) -> _SelectableEntry | None:
+def _resolve_selector(
+    entries: list[_SelectableEntry], selector: str
+) -> _SelectableEntry | None:
     candidate = selector.strip()
     if candidate.isdigit():
         index = int(candidate)
@@ -313,7 +329,9 @@ def _resolve_selector(entries: list[_SelectableEntry], selector: str) -> _Select
     return None
 
 
-def _choose_entry_interactively(entries: list[_SelectableEntry], *, label: str) -> _SelectableEntry:
+def _choose_entry_interactively(
+    entries: list[_SelectableEntry], *, label: str
+) -> _SelectableEntry:
     if not entries:
         raise ValueError(f"no {label} entries available")
 
@@ -335,7 +353,9 @@ def _choose_entry_interactively(entries: list[_SelectableEntry], *, label: str) 
         elif index >= len(visible_entries):
             index = len(visible_entries) - 1
 
-        _render_selection_menu(entries, visible_entries, index, label=label, query=query)
+        _render_selection_menu(
+            entries, visible_entries, index, label=label, query=query
+        )
         key = _read_key(stdin)
         if key == "\x03":
             raise ValueError("selection cancelled")
@@ -367,7 +387,9 @@ def _choose_entry_interactively(entries: list[_SelectableEntry], *, label: str) 
             index = 0
 
 
-def _choose_entry_by_number(entries: list[_SelectableEntry], *, label: str) -> _SelectableEntry:
+def _choose_entry_by_number(
+    entries: list[_SelectableEntry], *, label: str
+) -> _SelectableEntry:
     sys.stdout.write(f"Select a {label} by number:\n")
     for index, entry in enumerate(entries, start=1):
         sys.stdout.write(f"{index}. {_entry_label(entry)}\n")
@@ -419,7 +441,9 @@ def _entry_label(entry: _SelectableEntry) -> str:
     return entry.name
 
 
-def _filter_entries(entries: list[_SelectableEntry], query: str) -> list[_SelectableEntry]:
+def _filter_entries(
+    entries: list[_SelectableEntry], query: str
+) -> list[_SelectableEntry]:
     candidate = query.strip().lower()
     if not candidate or candidate.isdigit():
         return entries

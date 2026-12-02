@@ -4,6 +4,7 @@ Only live-galaxy `commodity/3`, `journal/1` (Docked, CarrierJump, FSDJump, Locat
 `fsssignaldiscovered/1` (fleet carrier names and sightings) messages are used; test schemas and legacy-galaxy
 uploads are dropped.
 """
+
 from __future__ import annotations
 
 import re
@@ -105,7 +106,14 @@ class CarrierSighting:
     complete: bool
 
 
-EddnUpdate = MarketSnapshot | SystemPosition | StationInfo | StationTypeSeen | CarrierName | CarrierSighting
+EddnUpdate = (
+    MarketSnapshot
+    | SystemPosition
+    | StationInfo
+    | StationTypeSeen
+    | CarrierName
+    | CarrierSighting
+)
 
 
 def is_carrier_station(name: str, station_type: str) -> bool:
@@ -118,7 +126,11 @@ def parse_eddn_message(envelope: Any) -> list[EddnUpdate]:
         return []
     header = envelope.get("header")
     message = envelope.get("message")
-    if not isinstance(header, dict) or not isinstance(message, dict) or _is_legacy(header):
+    if (
+        not isinstance(header, dict)
+        or not isinstance(message, dict)
+        or _is_legacy(header)
+    ):
         return []
     schema = envelope.get("$schemaRef")
     timestamp = _timestamp(message.get("timestamp"))
@@ -142,7 +154,9 @@ def journal_event_updates(event: Any) -> list[EddnUpdate]:
     if timestamp is None:
         return []
     if event.get("event") == "FSSSignalDiscovered":
-        return _carrier_signal(event, event.get("SystemAddress"), timestamp, complete=True)
+        return _carrier_signal(
+            event, event.get("SystemAddress"), timestamp, complete=True
+        )
     return _journal_updates(event, timestamp)
 
 
@@ -150,8 +164,13 @@ def station_type_from_game(game: GameMarket) -> StationTypeSeen | None:
     timestamp = _timestamp(game.timestamp)
     if timestamp is None or not game.station_type:
         return None
-    return StationTypeSeen(market_id=game.market_id, system_name=game.system, name=game.station,
-                           type=game.station_type, timestamp=timestamp)
+    return StationTypeSeen(
+        market_id=game.market_id,
+        system_name=game.system,
+        name=game.station,
+        type=game.station_type,
+        timestamp=timestamp,
+    )
 
 
 def _is_legacy(header: dict[str, Any]) -> bool:
@@ -169,21 +188,31 @@ def _timestamp(value: object) -> float | None:
     return parsed.timestamp() if parsed.tzinfo is not None else None
 
 
-def _market_snapshot(message: dict[str, Any], timestamp: float) -> MarketSnapshot | None:
+def _market_snapshot(
+    message: dict[str, Any], timestamp: float
+) -> MarketSnapshot | None:
     market_id = message.get("marketId")
     system_name = message.get("systemName")
     station_name = message.get("stationName")
     commodities = message.get("commodities")
-    if not isinstance(market_id, int) or not isinstance(system_name, str) or not isinstance(station_name, str):
+    if (
+        not isinstance(market_id, int)
+        or not isinstance(system_name, str)
+        or not isinstance(station_name, str)
+    ):
         return None
     if not isinstance(commodities, list):
         return None
-    prices = tuple(price for price in (_price(item) for item in commodities) if price is not None)
+    prices = tuple(
+        price for price in (_price(item) for item in commodities) if price is not None
+    )
     return MarketSnapshot(
         market_id=market_id,
         system_name=system_name,
         station_name=station_name,
-        is_carrier=is_carrier_station(station_name, str(message.get("stationType") or "")),
+        is_carrier=is_carrier_station(
+            station_name, str(message.get("stationType") or "")
+        ),
         timestamp=timestamp,
         prices=prices,
         carrier_access=str(message.get("carrierDockingAccess") or "").strip().lower(),
@@ -199,13 +228,26 @@ def market_snapshot_from_game(game: GameMarket) -> MarketSnapshot | None:
     if timestamp is None or not game.station or not game.system:
         return None
     commodities = [
-        {"name": commodity_key(str(item.get("Name") or "")), "buyPrice": item.get("BuyPrice"),
-         "sellPrice": item.get("SellPrice"), "stock": item.get("Stock"), "demand": item.get("Demand")}
+        {
+            "name": commodity_key(str(item.get("Name") or "")),
+            "buyPrice": item.get("BuyPrice"),
+            "sellPrice": item.get("SellPrice"),
+            "stock": item.get("Stock"),
+            "demand": item.get("Demand"),
+        }
         for item in game.items
     ]
-    return _market_snapshot({"marketId": game.market_id, "systemName": game.system, "stationName": game.station,
-                             "stationType": game.station_type, "carrierDockingAccess": game.carrier_access,
-                             "commodities": commodities}, timestamp)
+    return _market_snapshot(
+        {
+            "marketId": game.market_id,
+            "systemName": game.system,
+            "stationName": game.station,
+            "stationType": game.station_type,
+            "carrierDockingAccess": game.carrier_access,
+            "commodities": commodities,
+        },
+        timestamp,
+    )
 
 
 def _carrier_names(message: dict[str, Any], timestamp: float) -> list[EddnUpdate]:
@@ -213,10 +255,16 @@ def _carrier_names(message: dict[str, Any], timestamp: float) -> list[EddnUpdate
     if not isinstance(signals, list):
         return []
     address = message.get("SystemAddress")
-    return [update for signal in signals for update in _carrier_signal(signal, address, timestamp, complete=False)]
+    return [
+        update
+        for signal in signals
+        for update in _carrier_signal(signal, address, timestamp, complete=False)
+    ]
 
 
-def _carrier_signal(signal: Any, address: Any, timestamp: float, *, complete: bool) -> list[EddnUpdate]:
+def _carrier_signal(
+    signal: Any, address: Any, timestamp: float, *, complete: bool
+) -> list[EddnUpdate]:
     """A fleet carrier signal's name (when it has one) and where it was seen."""
     if not isinstance(signal, dict) or signal.get("SignalType") != "FleetCarrier":
         return []
@@ -228,7 +276,14 @@ def _carrier_signal(signal: Any, address: Any, timestamp: float, *, complete: bo
     if name:
         updates.append(CarrierName(callsign=callsign, name=name, timestamp=timestamp))
     if isinstance(address, int) and not isinstance(address, bool):
-        updates.append(CarrierSighting(callsign=callsign, system_address=address, timestamp=timestamp, complete=complete))
+        updates.append(
+            CarrierSighting(
+                callsign=callsign,
+                system_address=address,
+                timestamp=timestamp,
+                complete=complete,
+            )
+        )
     return updates
 
 
@@ -242,7 +297,9 @@ def _price(item: object) -> CommodityPrice | None:
     buy, sell, supply, demand = (int(value) for value in values)
     if not (buy > 0 and supply > 0) and not (sell > 0 and demand > 0):
         return None
-    return CommodityPrice(name=item["name"].lower(), buy=buy, sell=sell, supply=supply, demand=demand)
+    return CommodityPrice(
+        name=item["name"].lower(), buy=buy, sell=sell, supply=supply, demand=demand
+    )
 
 
 def _journal_updates(message: dict[str, Any], timestamp: float) -> list[EddnUpdate]:
@@ -261,16 +318,31 @@ def _journal_updates(message: dict[str, Any], timestamp: float) -> list[EddnUpda
         and all(isinstance(value, (int, float)) for value in position)
     ):
         x, y, z = (float(value) for value in position)
-        updates.append(SystemPosition(address=address, name=system_name, x=x, y=y, z=z, timestamp=timestamp,
-                                      allegiance=_allegiance(message.get("SystemAllegiance"))))
-    docked = event in _STATION_EVENTS or (event == "Location" and message.get("Docked") is True)
-    station = _station_info(message, address, system_name, timestamp) if docked else None
+        updates.append(
+            SystemPosition(
+                address=address,
+                name=system_name,
+                x=x,
+                y=y,
+                z=z,
+                timestamp=timestamp,
+                allegiance=_allegiance(message.get("SystemAllegiance")),
+            )
+        )
+    docked = event in _STATION_EVENTS or (
+        event == "Location" and message.get("Docked") is True
+    )
+    station = (
+        _station_info(message, address, system_name, timestamp) if docked else None
+    )
     if station is not None:
         updates.append(station)
     return updates
 
 
-def _station_info(message: dict[str, Any], address: int, system_name: str, timestamp: float) -> StationInfo | None:
+def _station_info(
+    message: dict[str, Any], address: int, system_name: str, timestamp: float
+) -> StationInfo | None:
     market_id = message.get("MarketID")
     name = message.get("StationName")
     if not isinstance(market_id, int) or not isinstance(name, str):
@@ -288,7 +360,9 @@ def _station_info(message: dict[str, Any], address: int, system_name: str, times
         timestamp=timestamp,
         allegiance=_allegiance(message.get("StationAllegiance")),
         services=tuple(dict.fromkeys(item.lower() for item in services))
-        if isinstance(services, list) and all(isinstance(item, str) for item in services) else None,
+        if isinstance(services, list)
+        and all(isinstance(item, str) for item in services)
+        else None,
     )
 
 

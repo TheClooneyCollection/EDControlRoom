@@ -41,8 +41,12 @@ class ControlRoomState:
     haul_phase_times: dict[str, Any] = field(default_factory=dict)
 
 
-_LEGACY_HAUL_KEYS = frozenset({"commodity", "buy_station", "sell_station", "buy_system", "sell_system"})
-_TWO_WAY_HAUL_KEYS = frozenset({"station_1_buying", "station_2_buying", "station_1", "station_2"})
+_LEGACY_HAUL_KEYS = frozenset(
+    {"commodity", "buy_station", "sell_station", "buy_system", "sell_system"}
+)
+_TWO_WAY_HAUL_KEYS = frozenset(
+    {"station_1_buying", "station_2_buying", "station_1", "station_2"}
+)
 
 
 def _is_legacy_haul_params(params: dict[str, Any]) -> bool:
@@ -115,7 +119,9 @@ def load_control_room_state(path: Path) -> ControlRoomState:
     session_completed_runs = raw.get("session_completed_runs", 0)
     if not isinstance(session_completed_runs, int):
         session_completed_runs = 0
-    session_total_run_elapsed_seconds = raw.get("session_total_run_elapsed_seconds", 0.0)
+    session_total_run_elapsed_seconds = raw.get(
+        "session_total_run_elapsed_seconds", 0.0
+    )
     if not isinstance(session_total_run_elapsed_seconds, (int, float)):
         session_total_run_elapsed_seconds = 0.0
     session_last_run_profit = raw.get("session_last_run_profit")
@@ -130,14 +136,18 @@ def load_control_room_state(path: Path) -> ControlRoomState:
     session_expected_profit_per_trip = raw.get("session_expected_profit_per_trip")
     if not isinstance(session_expected_profit_per_trip, int):
         session_expected_profit_per_trip = None
-    session_expected_profit_per_trip_text = raw.get("session_expected_profit_per_trip_text", "")
+    session_expected_profit_per_trip_text = raw.get(
+        "session_expected_profit_per_trip_text", ""
+    )
     if not isinstance(session_expected_profit_per_trip_text, str):
         session_expected_profit_per_trip_text = ""
     selected_trade_route = _trade_route_from_payload(raw.get("selected_trade_route"))
     running_trade_route = _trade_route_from_payload(raw.get("running_trade_route"))
 
     return ControlRoomState(
-        haul_phase_times=raw.get("haul_phase_times") if isinstance(raw.get("haul_phase_times"), dict) else {},
+        haul_phase_times=raw.get("haul_phase_times")
+        if isinstance(raw.get("haul_phase_times"), dict)
+        else {},
         haul_current_run=raw.get("haul_current_run"),
         haul_pending_runs=raw.get("haul_pending_runs", []),
         default_haul={str(key): str(value) for key, value in default_haul.items()},
@@ -162,7 +172,9 @@ def load_control_room_state(path: Path) -> ControlRoomState:
     )
 
 
-def save_control_room_state(path: Path, state: ControlRoomState, write_text: Callable[[Path, str], None]) -> None:
+def save_control_room_state(
+    path: Path, state: ControlRoomState, write_text: Callable[[Path, str], None]
+) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "haul_phase_times": state.haul_phase_times,
@@ -199,7 +211,9 @@ def save_control_room_state(path: Path, state: ControlRoomState, write_text: Cal
 
 def write_text_atomically(path: Path, text: str) -> None:
     """Write through a synced temp file and rename it over `path`, so a crash never leaves half a file."""
-    with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as handle:
+    with NamedTemporaryFile(
+        "w", encoding="utf-8", dir=path.parent, delete=False
+    ) as handle:
         handle.write(text)
         handle.flush()
         os.fsync(handle.fileno())

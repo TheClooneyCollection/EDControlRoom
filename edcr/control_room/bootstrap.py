@@ -34,7 +34,9 @@ def sync_cargo_manifest(app: BootstrapHost, *, update_count: bool = True) -> boo
     inventory = read_cargo_inventory(app._journal_dir)
     app._ship.cargo_inventory = list(inventory)
     if update_count:
-        app._ship.cargo_count = sum(int(item.get("Count", 0) or 0) for item in inventory)
+        app._ship.cargo_count = sum(
+            int(item.get("Count", 0) or 0) for item in inventory
+        )
     return True
 
 
@@ -113,8 +115,12 @@ def load_market_json(app: BootstrapHost) -> None:
             data: dict[str, Any] = json.load(fh)
     except Exception:
         return
-    record_market_json(app._config.control_room.recent_markets_file, data, app._log,
-                       limit=app._config.control_room.recent_markets_limit)
+    record_market_json(
+        app._config.control_room.recent_markets_file,
+        data,
+        app._log,
+        limit=app._config.control_room.recent_markets_limit,
+    )
 
     station = data.get("StationName", "?")
     system = data.get("StarSystem", "?")

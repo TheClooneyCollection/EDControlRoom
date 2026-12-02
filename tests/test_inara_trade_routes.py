@@ -21,14 +21,25 @@ class InaraTradeRoutesTests(unittest.TestCase):
         self.assertIn("pi2=500", url)
 
     def test_build_trade_route_query_params_rounds_route_distance_up(self) -> None:
-        cases = {"17.2": "18", "18": "18", "18.0": "18", "17.05": "18", "": "", "far": "far"}
+        cases = {
+            "17.2": "18",
+            "18": "18",
+            "18.0": "18",
+            "17.05": "18",
+            "": "",
+            "far": "far",
+        }
         for value, expected in cases.items():
             with self.subTest(value=value):
-                params = build_trade_route_query_params({"max_route_distance_ly": value})
+                params = build_trade_route_query_params(
+                    {"max_route_distance_ly": value}
+                )
 
                 self.assertEqual(params["pi2"], expected)
 
-    def test_build_trade_routes_url_maps_any_station_distance_to_inara_zero(self) -> None:
+    def test_build_trade_routes_url_maps_any_station_distance_to_inara_zero(
+        self,
+    ) -> None:
         url = build_trade_routes_url(
             "Ix",
             query_params={"max_station_distance_ls": "any"},
@@ -37,7 +48,9 @@ class InaraTradeRoutesTests(unittest.TestCase):
         self.assertIn("ps1=Ix", url)
         self.assertIn("pi9=0", url)
 
-    def test_parse_trade_routes_url_maps_inara_zero_station_distance_to_any(self) -> None:
+    def test_parse_trade_routes_url_maps_inara_zero_station_distance_to_any(
+        self,
+    ) -> None:
         system_name, params = parse_trade_routes_url(
             "https://inara.cz/elite/market-traderoutes/?ps1=Ix&pi9=0"
         )
@@ -187,9 +200,15 @@ class InaraTradeRoutesTests(unittest.TestCase):
         self.assertEqual(route.to_supply, "7,025")
         self.assertEqual(route.to_demand, "522,430")
         self.assertEqual(
-            (route.from_buy_price, route.to_sell_price, route.to_buy_price, route.from_sell_price),
+            (
+                route.from_buy_price,
+                route.to_sell_price,
+                route.to_buy_price,
+                route.from_sell_price,
+            ),
             ("3,420 Cr", "40,684 Cr", "2,022 Cr", "2,661 Cr"),
         )
+
 
 if __name__ == "__main__":
     unittest.main()

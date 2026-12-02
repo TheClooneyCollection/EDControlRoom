@@ -38,7 +38,9 @@ class ActionDispatcher:
         self._repeat_delay_s = repeat_delay_s
         self._sleeper = sleeper
 
-    def tap_action(self, action: str, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
+    def tap_action(
+        self, action: str, repeat: int = 1, hold_s: float = 0.0
+    ) -> ActionDispatchResult:
         if repeat < 1:
             raise ValueError("repeat must be at least 1")
         if hold_s < 0:
@@ -67,7 +69,13 @@ class ActionDispatcher:
     def type_text(self, text: str, char_delay_s: float = 0.05) -> None:
         self._input_controller.type_text(text, char_delay_s=char_delay_s)
 
-    def tap_key(self, key: str, modifier: str | None = None, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
+    def tap_key(
+        self,
+        key: str,
+        modifier: str | None = None,
+        repeat: int = 1,
+        hold_s: float = 0.0,
+    ) -> ActionDispatchResult:
         if repeat < 1:
             raise ValueError("repeat must be at least 1")
         if hold_s < 0:

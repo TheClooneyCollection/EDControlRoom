@@ -5,7 +5,9 @@ from pathlib import Path
 from edcr.routing.navroute import parse_navroute_json, read_navroute
 from edcr.routing.types import InGameMetadata
 
-FIXTURE = Path(__file__).parent / "fixtures" / "routing" / "navroute_hd232819_xinca.json"
+FIXTURE = (
+    Path(__file__).parent / "fixtures" / "routing" / "navroute_hd232819_xinca.json"
+)
 
 
 class TestParseNavrouteFixture(unittest.TestCase):
@@ -50,16 +52,20 @@ class TestParseNavrouteFixture(unittest.TestCase):
 class TestParseNavrouteMalformed(unittest.TestCase):
     def test_missing_route_key(self):
         with self.assertRaises(ValueError):
-            parse_navroute_json('{"timestamp": "2026-07-10T17:00:45Z", "event": "NavRoute"}')
+            parse_navroute_json(
+                '{"timestamp": "2026-07-10T17:00:45Z", "event": "NavRoute"}'
+            )
 
     def test_empty_route(self):
         with self.assertRaises(ValueError):
-            parse_navroute_json('{"timestamp": "2026-07-10T17:00:45Z", "event": "NavRoute", "Route": []}')
+            parse_navroute_json(
+                '{"timestamp": "2026-07-10T17:00:45Z", "event": "NavRoute", "Route": []}'
+            )
 
     def test_missing_star_pos(self):
         with self.assertRaises(ValueError):
             parse_navroute_json(
                 '{"timestamp": "2026-07-10T17:00:45Z", "event": "NavRoute", "Route": ['
                 '{"StarSystem": "Sol", "SystemAddress": 10477373803, "StarClass": "G"}'
-                ']}'
+                "]}"
             )

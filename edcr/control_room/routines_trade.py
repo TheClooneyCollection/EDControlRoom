@@ -1,4 +1,5 @@
 """Market trade routine launchers (buy, sell, sell-all)."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -56,7 +57,8 @@ def _read_cargo_inventory(journal_dir: Path) -> list[dict[str, Any]]:
 
 def _sellable_cargo(inventory: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [
-        item for item in inventory
+        item
+        for item in inventory
         if item.get("Count", 0) > 0
         and item.get("Stolen", 0) == 0
         and "MissionID" not in item
@@ -68,29 +70,35 @@ def cmd_buy(app: TradeHost, rest: str, *, skip_delay: bool = False) -> None:
         return
     target, amount, _amount_supplied = _parse_trade_target_and_amount(rest)
     if not target:
-        app._record_history_entry(CommandHistoryEntry(
-            raw=f"buy {rest}",
-            command="buy",
-            params={"target": "", "amount": None},
-            timestamp=now_iso(),
-        ))
+        app._record_history_entry(
+            CommandHistoryEntry(
+                raw=f"buy {rest}",
+                command="buy",
+                params={"target": "", "amount": None},
+                timestamp=now_iso(),
+            )
+        )
         app._log(f"[red]{escape(error_text.render(app._config, 'buy_usage'))}[/]")
         return
     if amount is None or not target:
-        app._record_history_entry(CommandHistoryEntry(
-            raw=f"buy {rest}",
-            command="buy",
-            params={"target": target, "amount": None},
-            timestamp=now_iso(),
-        ))
+        app._record_history_entry(
+            CommandHistoryEntry(
+                raw=f"buy {rest}",
+                command="buy",
+                params={"target": target, "amount": None},
+                timestamp=now_iso(),
+            )
+        )
         app._log(f"[red]{escape(error_text.render(app._config, 'invalid_amount'))}[/]")
         return
-    app._record_history_entry(CommandHistoryEntry(
-        raw=f"buy {rest}",
-        command="buy",
-        params={"target": target, "amount": amount},
-        timestamp=now_iso(),
-    ))
+    app._record_history_entry(
+        CommandHistoryEntry(
+            raw=f"buy {rest}",
+            command="buy",
+            params={"target": target, "amount": amount},
+            timestamp=now_iso(),
+        )
+    )
 
     progress = app._make_progress()
     controls = app._make_controls(progress)
@@ -137,41 +145,53 @@ def cmd_sell(app: TradeHost, rest: str, *, skip_delay: bool = False) -> None:
     if rest:
         target, amount, _amount_supplied = _parse_trade_target_and_amount(rest)
         if not target:
-            app._record_history_entry(CommandHistoryEntry(
-                raw=f"sell {rest}",
-                command="sell",
-                params={"target": "", "amount": None},
-                timestamp=now_iso(),
-            ))
+            app._record_history_entry(
+                CommandHistoryEntry(
+                    raw=f"sell {rest}",
+                    command="sell",
+                    params={"target": "", "amount": None},
+                    timestamp=now_iso(),
+                )
+            )
             app._log(f"[red]{escape(error_text.render(app._config, 'sell_usage'))}[/]")
             return
         if amount is None or not target:
-            app._record_history_entry(CommandHistoryEntry(
+            app._record_history_entry(
+                CommandHistoryEntry(
+                    raw=f"sell {rest}",
+                    command="sell",
+                    params={"target": target, "amount": None},
+                    timestamp=now_iso(),
+                )
+            )
+            app._log(
+                f"[red]{escape(error_text.render(app._config, 'invalid_amount'))}[/]"
+            )
+            return
+        app._record_history_entry(
+            CommandHistoryEntry(
                 raw=f"sell {rest}",
                 command="sell",
-                params={"target": target, "amount": None},
+                params={"target": target, "amount": amount},
                 timestamp=now_iso(),
-            ))
-            app._log(f"[red]{escape(error_text.render(app._config, 'invalid_amount'))}[/]")
-            return
-        app._record_history_entry(CommandHistoryEntry(
-            raw=f"sell {rest}",
-            command="sell",
-            params={"target": target, "amount": amount},
-            timestamp=now_iso(),
-        ))
+            )
+        )
         sell_item(app, target, amount, skip_delay=skip_delay)
     else:
-        app._record_history_entry(CommandHistoryEntry(
-            raw="sell",
-            command="sell",
-            params={"mode": "all"},
-            timestamp=now_iso(),
-        ))
+        app._record_history_entry(
+            CommandHistoryEntry(
+                raw="sell",
+                command="sell",
+                params={"mode": "all"},
+                timestamp=now_iso(),
+            )
+        )
         sell_all(app, skip_delay=skip_delay)
 
 
-def sell_item(app: TradeHost, target: str, amount: int | str, *, skip_delay: bool = False) -> None:
+def sell_item(
+    app: TradeHost, target: str, amount: int | str, *, skip_delay: bool = False
+) -> None:
     progress = app._make_progress()
     controls = app._make_controls(progress)
     sleeper = app._make_sleeper()
@@ -195,7 +215,8 @@ def sell_item(app: TradeHost, target: str, amount: int | str, *, skip_delay: boo
         start_message=f"Selling {amt_label} [cyan]{escape(target)}[/]...",
         skip_delay=skip_delay,
         fn=lambda: market_sell(
-            controls, watcher,
+            controls,
+            watcher,
             market_path=market_path,
             read_status_fn=lambda: read_status(market_path.parent),
             target=target,
@@ -223,7 +244,9 @@ def sell_all(app: TradeHost, *, skip_delay: bool = False) -> None:
         inventory = _sellable_cargo(_read_cargo_inventory(app._journal_dir))
         used_fallback = bool(inventory)
     if not inventory:
-        app._log(f"[yellow]{escape(error_text.render(app._config, 'sell_all_empty'))}[/]")
+        app._log(
+            f"[yellow]{escape(error_text.render(app._config, 'sell_all_empty'))}[/]"
+        )
         return
 
     progress = app._make_progress()
@@ -235,9 +258,13 @@ def sell_all(app: TradeHost, *, skip_delay: bool = False) -> None:
     market_path = app._market_path
     watcher = app._make_watcher()
 
-    names = ", ".join(item.get("Name_Localised") or item.get("Name", "?") for item in inventory)
+    names = ", ".join(
+        item.get("Name_Localised") or item.get("Name", "?") for item in inventory
+    )
     if used_fallback:
-        app._log(f"[yellow]{escape(error_text.render(app._config, 'sell_all_fallback'))}[/]")
+        app._log(
+            f"[yellow]{escape(error_text.render(app._config, 'sell_all_fallback'))}[/]"
+        )
     max_attempts = app._config.controls.market_trade_max_attempts
     buy_max_hold_seconds = app._config.controls.market_buy_max_hold_seconds
     buy_hold_segments = app._config.controls.market_buy_hold_segments
@@ -254,7 +281,8 @@ def sell_all(app: TradeHost, *, skip_delay: bool = False) -> None:
             app.call_from_thread(app._log, f"  → [cyan]{escape(name)}[/] (MAX)...")
             try:
                 result = market_sell(
-                    controls, watcher,
+                    controls,
+                    watcher,
                     market_path=market_path,
                     read_status_fn=lambda: read_status(market_path.parent),
                     target=name,
@@ -274,7 +302,9 @@ def sell_all(app: TradeHost, *, skip_delay: bool = False) -> None:
                 )
                 status = result.dispatch.status
                 color = "green" if status == "ok" else "yellow"
-                app.call_from_thread(app._log, f"  [{color}]{escape(name)}: {escape(status)}[/]")
+                app.call_from_thread(
+                    app._log, f"  [{color}]{escape(name)}: {escape(status)}[/]"
+                )
             except Exception as exc:
                 app.call_from_thread(
                     app._log, f"  [yellow]Skipped {escape(name)}: {escape(str(exc))}[/]"

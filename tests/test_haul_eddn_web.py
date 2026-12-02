@@ -1,4 +1,5 @@
 """Drive the shipped haul script through a plain DOM and HTTP/socket boundaries."""
+
 import shutil
 import unittest
 
@@ -11,7 +12,7 @@ class HaulEddnWebTests(unittest.TestCase):
         WEB_RUN.assert_passes(self)
 
 
-WEB_FLOW = r'''
+WEB_FLOW = r"""
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -377,7 +378,7 @@ const search = () => get('search-form').handlers.submit({preventDefault() {}});
   assert.equal(typeRequests.length, 2, 'failed lookups cannot loop on redraw');
 
 })().catch(error => { console.error(error); process.exitCode = 1; });
-'''
+"""
 
 
 WEB_RUN = NodeFlow(WEB_FLOW)

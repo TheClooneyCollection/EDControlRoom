@@ -13,9 +13,9 @@ from .scancodes import KEY_CODES, resolve_scancode
 
 # Linux evdev codes equal set-1 scan codes except for extended keys and F13-F15.
 _EVDEV_EXTENDED: dict[int, int] = {
-    0x1C: 96,   # numpad_enter
-    0x1D: 97,   # right_control
-    0x35: 98,   # numpad_divide
+    0x1C: 96,  # numpad_enter
+    0x1D: 97,  # right_control
+    0x35: 98,  # numpad_divide
     0x38: 100,  # right_alt
     0x47: 102,  # home
     0x48: 103,  # up
@@ -32,13 +32,36 @@ _EVDEV_EXTENDED: dict[int, int] = {
 }
 _EVDEV_NON_EXTENDED: dict[int, int] = {0x64: 183, 0x65: 184, 0x66: 185}  # f13-f15
 
-_TYPE_SPECIAL: dict[str, str] = {"\n": "enter", "\r": "return", "\t": "tab", "\x1b": "esc", " ": "space"}
+_TYPE_SPECIAL: dict[str, str] = {
+    "\n": "enter",
+    "\r": "return",
+    "\t": "tab",
+    "\x1b": "esc",
+    " ": "space",
+}
 # Characters that are the shifted variant of a base key on a US layout.
 _TYPE_SHIFTED: dict[str, str] = {
-    "!": "1", "@": "2", "#": "3", "$": "4", "%": "5",
-    "^": "6", "&": "7", "*": "8", "(": "9", ")": "0",
-    "_": "-", "+": "=", "{": "[", "}": "]", "|": "\\",
-    ":": ";", '"': "'", "<": ",", ">": ".", "?": "/", "~": "`",
+    "!": "1",
+    "@": "2",
+    "#": "3",
+    "$": "4",
+    "%": "5",
+    "^": "6",
+    "&": "7",
+    "*": "8",
+    "(": "9",
+    ")": "0",
+    "_": "-",
+    "+": "=",
+    "{": "[",
+    "}": "]",
+    "|": "\\",
+    ":": ";",
+    '"': "'",
+    "<": ",",
+    ">": ".",
+    "?": "/",
+    "~": "`",
 }
 
 
@@ -83,7 +106,9 @@ class LinuxUinputController(InputController):
         if modifier_code is not None:
             self._write_key(modifier_code, False)
 
-    def tap_key(self, key: str, modifier: str | None = None, hold_s: float = 0.0) -> None:
+    def tap_key(
+        self, key: str, modifier: str | None = None, hold_s: float = 0.0
+    ) -> None:
         self.press_key(key, modifier)
         if hold_s > 0:
             self._sleeper(self._timing_sampler.sample_hold(hold_s))
@@ -94,11 +119,15 @@ class LinuxUinputController(InputController):
             if char in _TYPE_SPECIAL:
                 self.tap_key(_TYPE_SPECIAL[char])
             elif char.lower() in KEY_CODES:
-                self.tap_key(char.lower(), modifier="left_shift" if char.isupper() else None)
+                self.tap_key(
+                    char.lower(), modifier="left_shift" if char.isupper() else None
+                )
             elif char in _TYPE_SHIFTED:
                 self.tap_key(_TYPE_SHIFTED[char], modifier="left_shift")
             else:
-                raise ValueError(f"Unsupported character for Linux uinput input: {char!r}")
+                raise ValueError(
+                    f"Unsupported character for Linux uinput input: {char!r}"
+                )
             if char_delay_s > 0:
                 self._sleeper(self._timing_sampler.sample_typing_delay(char_delay_s))
 
@@ -117,7 +146,9 @@ class LinuxUinputController(InputController):
 
     def _resolve(self, key: str, modifier: str | None) -> tuple[int, int | None]:
         code = evdev_code(key)
-        return code, evdev_code(modifier, modifier=True) if modifier is not None else None
+        return code, evdev_code(
+            modifier, modifier=True
+        ) if modifier is not None else None
 
 
 _UINPUT_PATH = "/dev/uinput"
@@ -170,7 +201,11 @@ class UinputKeyboard:
         fcntl.ioctl(fd, _UI_SET_EVBIT, _EV_KEY)
         for code in range(1, 249):
             fcntl.ioctl(fd, _UI_SET_KEYBIT, code)
-        fcntl.ioctl(fd, _UI_DEV_SETUP, struct.pack("HHHH80sI", _BUS_USB, 0x1234, 0x5678, 1, _DEVICE_NAME, 0))
+        fcntl.ioctl(
+            fd,
+            _UI_DEV_SETUP,
+            struct.pack("HHHH80sI", _BUS_USB, 0x1234, 0x5678, 1, _DEVICE_NAME, 0),
+        )
         fcntl.ioctl(fd, _UI_DEV_CREATE)
         self._fd = fd
         _default_sleep(_DEVICE_SETTLE_S)

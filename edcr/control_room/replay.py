@@ -26,7 +26,9 @@ class ReplayHost(Protocol):
 
     def _log(self, msg: str) -> None: ...
     def _save_saved_state(self) -> None: ...
-    def _dispatch_command(self, raw: str, *, skip_delay: bool | None = None) -> None: ...
+    def _dispatch_command(
+        self, raw: str, *, skip_delay: bool | None = None
+    ) -> None: ...
     def _dispatch_haul_loop(
         self,
         *,
@@ -110,7 +112,9 @@ def show_resume_picker(app: ReplayHost) -> None:
     option_list = app.query_one("#resume-list", OptionList)
     option_list.clear_options()
     option_list.add_options([item.label for item in app._resume_entries])
-    app._selected_resume_history_entry = app._resume_entries[0].entry if app._resume_entries else None
+    app._selected_resume_history_entry = (
+        app._resume_entries[0].entry if app._resume_entries else None
+    )
     sync_resume_widget_selection(app)
     app._resume_open = True
     app.query_one("#activity", RichLog).styles.display = "none"
@@ -226,7 +230,9 @@ def resume_toggle_default_selected(app: ReplayHost) -> None:
     if entry is None:
         return
     if entry.command != "haul" or _history.is_haul_search_entry(entry):
-        app._log("[dim]Only two-station haul loop entries can be saved as the default.[/]")
+        app._log(
+            "[dim]Only two-station haul loop entries can be saved as the default.[/]"
+        )
         return
     if default_haul_matches(app, entry):
         app._saved_state.default_haul = {}
@@ -277,7 +283,9 @@ def replay_history_entry(
             destination = str(entry.params.get("destination", "")).strip()
             if destination:
                 settle_value = entry.params.get("galaxy_map_settle")
-                settle_default = float(settle_value) if settle_value is not None else None
+                settle_default = (
+                    float(settle_value) if settle_value is not None else None
+                )
                 app._start_dest_prompt(
                     destination,
                     settle_default=settle_default,

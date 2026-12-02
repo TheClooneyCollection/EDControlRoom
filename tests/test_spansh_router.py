@@ -94,11 +94,13 @@ class TestPlotRouteEndToEnd(unittest.TestCase):
 
     def _make_transport(self) -> _MockTransport:
         job_id = self.queued["job"]
-        return _MockTransport([
-            (200, {"job": job_id}),
-            (200, self.queued),
-            (200, self.completed),
-        ])
+        return _MockTransport(
+            [
+                (200, {"job": job_id}),
+                (200, self.queued),
+                (200, self.completed),
+            ]
+        )
 
     def test_returns_spansh_route(self) -> None:
         transport = self._make_transport()
@@ -147,18 +149,20 @@ class TestPlotRouteTimeout(unittest.TestCase):
     def test_raises_timeout_error(self) -> None:
         queued = _load("spansh_hd232819_xinca_queued.json")
         job_id = queued["job"]
-        transport = _MockTransport([
-            (200, {"job": job_id}),
-            (200, queued),
-            (200, queued),
-            (200, queued),
-            (200, queued),
-            (200, queued),
-            (200, queued),
-            (200, queued),
-            (200, queued),
-            (200, queued),
-        ])
+        transport = _MockTransport(
+            [
+                (200, {"job": job_id}),
+                (200, queued),
+                (200, queued),
+                (200, queued),
+                (200, queued),
+                (200, queued),
+                (200, queued),
+                (200, queued),
+                (200, queued),
+                (200, queued),
+            ]
+        )
         client = httpx.Client(transport=transport, base_url="http://test")
         with self.assertRaises(TimeoutError):
             plot_route(

@@ -1,4 +1,5 @@
 """Read-only journal ledger. No inferred haul runs or application state."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -10,11 +11,17 @@ from typing import Any
 
 _JOURNAL_NAME = re.compile(r"Journal\.(\d{4}-\d{2}-\d{2}T\d{6})\.\d+\.log$")
 _OTHER_FLOWS = {
-    "ModuleBuy": ("BuyPrice", -1), "ModuleSell": ("SellPrice", 1),
-    "Repair": ("Cost", -1), "RepairAll": ("Cost", -1),
-    "RefuelAll": ("Cost", -1), "RefuelPartial": ("Cost", -1),
-    "MissionCompleted": ("Reward", 1), "RedeemVoucher": ("Amount", 1),
-    "PayFines": ("Amount", -1), "PayBounties": ("Amount", -1), "Resurrect": ("Cost", -1),
+    "ModuleBuy": ("BuyPrice", -1),
+    "ModuleSell": ("SellPrice", 1),
+    "Repair": ("Cost", -1),
+    "RepairAll": ("Cost", -1),
+    "RefuelAll": ("Cost", -1),
+    "RefuelPartial": ("Cost", -1),
+    "MissionCompleted": ("Reward", 1),
+    "RedeemVoucher": ("Amount", 1),
+    "PayFines": ("Amount", -1),
+    "PayBounties": ("Amount", -1),
+    "Resurrect": ("Cost", -1),
 }
 
 
@@ -79,7 +86,9 @@ def _amount(value: object) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
-def journal_trade_ledger(journal_dir: Path | None, since: datetime | None, until: datetime) -> JournalTradeLedger:
+def journal_trade_ledger(
+    journal_dir: Path | None, since: datetime | None, until: datetime
+) -> JournalTradeLedger:
     """Scan overlapping files and filter transactions by inclusive UTC instants.
 
     One preceding file-start group is scanned for continuing sessions/context.
@@ -100,7 +109,9 @@ def journal_trade_ledger(journal_dir: Path | None, since: datetime | None, until
             match = _JOURNAL_NAME.fullmatch(path.name)
             if match:
                 try:
-                    stamp = datetime.strptime(match[1], "%Y-%m-%dT%H%M%S").replace(tzinfo=timezone.utc)
+                    stamp = datetime.strptime(match[1], "%Y-%m-%dT%H%M%S").replace(
+                        tzinfo=timezone.utc
+                    )
                 except ValueError:
                     continue
                 candidates.append((stamp, path))
@@ -108,10 +119,15 @@ def journal_trade_ledger(journal_dir: Path | None, since: datetime | None, until
         reason = str(exc)
     candidates.sort()
     oldest = candidates[0][0] if candidates else None
-    preceding = max((stamp for stamp, _ in candidates if since is not None and stamp < since), default=None)
-    selected = [(stamp, path) for stamp, path in candidates if stamp <= until and (
-        since is None or stamp >= since or stamp == preceding
-    )]
+    preceding = max(
+        (stamp for stamp, _ in candidates if since is not None and stamp < since),
+        default=None,
+    )
+    selected = [
+        (stamp, path)
+        for stamp, path in candidates
+        if stamp <= until and (since is None or stamp >= since or stamp == preceding)
+    ]
     cost = revenue = buys = sells = margin = files = skipped = unreadable = 0
     margin_known = True
     first_event = last_event = None
@@ -147,7 +163,9 @@ def journal_trade_ledger(journal_dir: Path | None, since: datetime | None, until
                             markets[market_id] = station
                     elif name == "Undocked":
                         station = "unknown"
-                    balance = _amount(event.get("Credits" if name == "LoadGame" else "Balance"))
+                    balance = _amount(
+                        event.get("Credits" if name == "LoadGame" else "Balance")
+                    )
                     if name in {"LoadGame", "Status"} and balance is not None:
                         balances.append((when, balance))
                         if name == "LoadGame":
@@ -156,17 +174,30 @@ def journal_trade_ledger(journal_dir: Path | None, since: datetime | None, until
                         continue
                     if name in {"MarketBuy", "MarketSell"}:
                         buying = name == "MarketBuy"
-                        total = _amount(event.get("TotalCost" if buying else "TotalSale"))
+                        total = _amount(
+                            event.get("TotalCost" if buying else "TotalSale")
+                        )
                         tons = _amount(event.get("Count"))
                         if total is None or tons is None:
                             skipped += 1
                             continue
                         commodity = str(event.get("Type") or "unknown")
-                        group = commodities.setdefault(commodity, dict(tons_bought=0, tons_sold=0, cost=0,
-                                                                      revenue=0, sell_margin=0))
+                        group = commodities.setdefault(
+                            commodity,
+                            dict(
+                                tons_bought=0,
+                                tons_sold=0,
+                                cost=0,
+                                revenue=0,
+                                sell_margin=0,
+                            ),
+                        )
                         market_id = event.get("MarketID")
-                        trade_station = (markets.get(market_id, "unknown")
-                                         if isinstance(market_id, (int, str)) else station)
+                        trade_station = (
+                            markets.get(market_id, "unknown")
+                            if isinstance(market_id, (int, str))
+                            else station
+                        )
                         station_totals = stations.setdefault(trade_station, [0, 0])
                         if buying:
                             buys += 1
@@ -195,7 +226,9 @@ def journal_trade_ledger(journal_dir: Path | None, since: datetime | None, until
                         if amount is not None:
                             other_flows[name] = other_flows.get(name, 0) + sign * amount
                             if name == "ModuleBuy":
-                                other_flows[name] += _amount(event.get("SellPrice")) or 0
+                                other_flows[name] += (
+                                    _amount(event.get("SellPrice")) or 0
+                                )
         except OSError:
             unreadable += 1
     if journal_dir is not None and reason is None:
@@ -212,20 +245,42 @@ def journal_trade_ledger(journal_dir: Path | None, since: datetime | None, until
     before = [item for item in load_balances if since is not None and item[0] <= since]
     start = before[-1] if before else (load_balances[0] if load_balances else None)
     end = balances[-1] if balances else None
-    change = (end[1] - start[1] if start and end and end[0] > start[0]
-              and (since is None or end[0] >= since) else None)
+    change = (
+        end[1] - start[1]
+        if start and end and end[0] > start[0] and (since is None or end[0] >= since)
+        else None
+    )
     if selected and not files:
         reason = "journal files are unreadable"
     return JournalTradeLedger(
-        available=reason is None, reason=reason, buys=buys, sells=sells, cost=cost, revenue=revenue,
-        profit=revenue-cost, sell_margin=margin if margin_known else None,
-        commodities=tuple(LedgerCommodity(name, **group) for name, group in sorted(commodities.items())),
-        stations=tuple(LedgerStation(name, totals[0], totals[1]) for name, totals in sorted(stations.items())),
-        start_balance=start[1] if start else None, start_balance_at=start[0].isoformat() if start else None,
-        end_balance=end[1] if end else None, end_balance_at=end[0].isoformat() if end else None,
+        available=reason is None,
+        reason=reason,
+        buys=buys,
+        sells=sells,
+        cost=cost,
+        revenue=revenue,
+        profit=revenue - cost,
+        sell_margin=margin if margin_known else None,
+        commodities=tuple(
+            LedgerCommodity(name, **group)
+            for name, group in sorted(commodities.items())
+        ),
+        stations=tuple(
+            LedgerStation(name, totals[0], totals[1])
+            for name, totals in sorted(stations.items())
+        ),
+        start_balance=start[1] if start else None,
+        start_balance_at=start[0].isoformat() if start else None,
+        end_balance=end[1] if end else None,
+        end_balance_at=end[0].isoformat() if end else None,
         net_balance_change=change,
-        coverage=LedgerCoverage(first_event.isoformat() if first_event else None,
-                                last_event.isoformat() if last_event else None, files,
-                                bool(since is not None and oldest is not None and since < oldest), skipped, unreadable),
+        coverage=LedgerCoverage(
+            first_event.isoformat() if first_event else None,
+            last_event.isoformat() if last_event else None,
+            files,
+            bool(since is not None and oldest is not None and since < oldest),
+            skipped,
+            unreadable,
+        ),
         other_flows=other_flows,
     )

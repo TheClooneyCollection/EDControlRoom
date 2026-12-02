@@ -51,8 +51,9 @@ class ServiceStation:
     services_at: float
 
 
-def parse_service_query(params: Mapping[str, str], *, current_system: str,
-                        ship_pad: str) -> ServiceQuery:
+def parse_service_query(
+    params: Mapping[str, str], *, current_system: str, ship_pad: str
+) -> ServiceQuery:
     service = params.get("service", "").strip().lower()
     if not service:
         raise ValueError("service is required")
@@ -81,8 +82,11 @@ def parse_service_query(params: Mapping[str, str], *, current_system: str,
 
 
 def _order(station: ServiceStation) -> tuple[float, float, int]:
-    return (station.distance_ly, station.dist_ls if station.dist_ls is not None else math.inf,
-            station.market_id)
+    return (
+        station.distance_ly,
+        station.dist_ls if station.dist_ls is not None else math.inf,
+        station.market_id,
+    )
 
 
 def _hidden_reason(station: ServiceStation, query: ServiceQuery) -> str:
@@ -97,10 +101,13 @@ def _hidden_reason(station: ServiceStation, query: ServiceQuery) -> str:
     return ""
 
 
-def query_hub_services(db: Path, query: ServiceQuery, origin: tuple[float, float, float] | None
-                       ) -> tuple[list[ServiceStation], dict[str, int]]:
+def query_hub_services(
+    db: Path, query: ServiceQuery, origin: tuple[float, float, float] | None
+) -> tuple[list[ServiceStation], dict[str, int]]:
     """Count each exclusion once; retain all qualifying rows until merging."""
-    with closing(sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)) as connection:
+    with closing(
+        sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)
+    ) as connection:
         rows = connection.execute(
             "SELECT s.market_id, s.system_name, s.name, s.type, s.max_pad, s.dist_ls, "
             "seen.updated_at, y.x, y.y, y.z FROM station_service service "
@@ -111,11 +118,23 @@ def query_hub_services(db: Path, query: ServiceQuery, origin: tuple[float, float
     stations = []
     hidden = dict.fromkeys(("carrier", "pad", "radius", "no_coords"), 0)
     for mid, system, name, kind, pad, arrival, updated, x, y, z in rows:
-        distance = (math.dist(origin, (x, y, z))
-                    if origin is not None and all(value is not None for value in (x, y, z))
-                    else math.inf)
-        station = ServiceStation("hub", mid, system, name, kind, is_carrier_station(name, kind),
-                                 pad, arrival, distance, updated)
+        distance = (
+            math.dist(origin, (x, y, z))
+            if origin is not None and all(value is not None for value in (x, y, z))
+            else math.inf
+        )
+        station = ServiceStation(
+            "hub",
+            mid,
+            system,
+            name,
+            kind,
+            is_carrier_station(name, kind),
+            pad,
+            arrival,
+            distance,
+            updated,
+        )
         reason = _hidden_reason(station, query)
         if reason:
             hidden[reason] += 1
@@ -124,8 +143,9 @@ def query_hub_services(db: Path, query: ServiceQuery, origin: tuple[float, float
     return sorted(stations, key=_order), hidden
 
 
-def merge_stations(hub: list[ServiceStation], spansh: list[ServiceStation],
-                   query: ServiceQuery) -> tuple[list[ServiceStation], dict[str, int], int]:
+def merge_stations(
+    hub: list[ServiceStation], spansh: list[ServiceStation], query: ServiceQuery
+) -> tuple[list[ServiceStation], dict[str, int], int]:
     """Return the limited rows, local exclusions and qualifying merged total.
 
     Newer service observations win; equal timestamps prefer the hub. Hub inputs
@@ -147,18 +167,29 @@ def merge_stations(hub: list[ServiceStation], spansh: list[ServiceStation],
             hidden[reason] += 1
         else:
             stations.append(station)
-    return sorted(stations, key=_order)[:query.limit], hidden, len(stations)
+    return sorted(stations, key=_order)[: query.limit], hidden, len(stations)
 
 
-def services_payload(stations: list[ServiceStation], query: ServiceQuery,
-                     hidden: Mapping[str, int], hub_known: int, *, total: int, spansh_asked: bool,
-                     spansh_count: int | None, spansh_error: str, now: float) -> dict[str, Any]:
+def services_payload(
+    stations: list[ServiceStation],
+    query: ServiceQuery,
+    hidden: Mapping[str, int],
+    hub_known: int,
+    *,
+    total: int,
+    spansh_asked: bool,
+    spansh_count: int | None,
+    spansh_error: str,
+    now: float,
+) -> dict[str, Any]:
     return {
         "service": query.service,
         "label": SERVICE_LABELS.get(query.service, query.service),
         "query": asdict(query),
-        "stations": [dict(asdict(station), age_s=max(0.0, now - station.services_at))
-                     for station in stations],
+        "stations": [
+            dict(asdict(station), age_s=max(0.0, now - station.services_at))
+            for station in stations
+        ],
         "total": total,
         "hidden": dict(hidden),
         "hub_known": hub_known,

@@ -188,7 +188,9 @@ def build_report_lines(
         )
     ]
     for index, item in enumerate(ordered, start=1):
-        lines.append(f"{index:>2}. {item.seconds:>7.3f}s  [{item.outcome}]  {item.test_id}")
+        lines.append(
+            f"{index:>2}. {item.seconds:>7.3f}s  [{item.outcome}]  {item.test_id}"
+        )
     return lines
 
 
@@ -217,7 +219,11 @@ def main() -> int:
             "timings": [
                 asdict(item)
                 for item in sort_timings(
-                    filter_timings(result.timings, min_seconds=args.min_seconds, outcome=args.outcome),
+                    filter_timings(
+                        result.timings,
+                        min_seconds=args.min_seconds,
+                        outcome=args.outcome,
+                    ),
                     args.sort,
                 )[: args.top]
             ],

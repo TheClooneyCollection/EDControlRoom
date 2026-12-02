@@ -21,8 +21,12 @@ class NightModeTests(unittest.TestCase):
         self.logs = []
 
     def night(self):
-        return NightMode(settings_file=self.file, local_hour=lambda: self.hour[0], write_text=write_text,
-                         log=self.logs.append)
+        return NightMode(
+            settings_file=self.file,
+            local_hour=lambda: self.hour[0],
+            write_text=write_text,
+            log=self.logs.append,
+        )
 
     def test_on_by_default_and_quiet_from_22_to_9(self):
         night = self.night()
@@ -31,12 +35,17 @@ class NightModeTests(unittest.TestCase):
             self.hour[0] = hour
             quiet.append(night.quiet())
         self.assertEqual(quiet, [False, True, True, True, True, False])
-        self.assertEqual(night.settings(), {"enabled": True, "start_hour": 22, "end_hour": 9, "quiet": False})
+        self.assertEqual(
+            night.settings(),
+            {"enabled": True, "start_hour": 22, "end_hour": 9, "quiet": False},
+        )
 
     def test_switched_off_speaks_all_night_and_stays_off_after_restart(self):
         self.hour[0] = 23
         self.assertEqual(self.night().update({"enabled": False})["quiet"], False)
-        self.assertEqual(json.loads(self.file.read_text(encoding="utf-8")), {"enabled": False})
+        self.assertEqual(
+            json.loads(self.file.read_text(encoding="utf-8")), {"enabled": False}
+        )
         restarted = self.night()
         self.assertFalse(restarted.quiet())
         self.assertTrue(restarted.update({"enabled": True})["quiet"])
@@ -55,12 +64,26 @@ class NightModeTests(unittest.TestCase):
         with TestClient(server(night_mode=self.night())) as client:
             self.assertEqual(client.get("/api/recommend-night").status_code, 401)
             page = {"access_token": TOKEN}
-            self.assertTrue(client.get("/api/recommend-night", params=page).json()["quiet"])
-            self.assertEqual(client.post("/api/recommend-night", params=page, json={"enabled": 1}).status_code, 400)
-            off = client.post("/api/recommend-night", params=page, json={"enabled": False}).json()
+            self.assertTrue(
+                client.get("/api/recommend-night", params=page).json()["quiet"]
+            )
+            self.assertEqual(
+                client.post(
+                    "/api/recommend-night", params=page, json={"enabled": 1}
+                ).status_code,
+                400,
+            )
+            off = client.post(
+                "/api/recommend-night", params=page, json={"enabled": False}
+            ).json()
             self.assertEqual((off["enabled"], off["quiet"]), (False, False))
         with TestClient(server()) as client:
-            self.assertEqual(client.get("/api/recommend-night", params={"access_token": TOKEN}).status_code, 404)
+            self.assertEqual(
+                client.get(
+                    "/api/recommend-night", params={"access_token": TOKEN}
+                ).status_code,
+                404,
+            )
 
 
 if __name__ == "__main__":

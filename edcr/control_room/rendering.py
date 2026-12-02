@@ -62,7 +62,9 @@ def is_recent(ev: dict[str, Any], threshold_s: float = 120.0) -> bool:
         return True
     try:
         ev_time = datetime.strptime(ts, "%Y-%m-%dT%H:%M:%SZ")
-        return (datetime.now(UTC).replace(tzinfo=None) - ev_time).total_seconds() < threshold_s
+        return (
+            datetime.now(UTC).replace(tzinfo=None) - ev_time
+        ).total_seconds() < threshold_s
     except ValueError:
         return True
 
@@ -89,7 +91,9 @@ def read_cargo_inventory(journal_dir: Path) -> list[dict[str, Any]]:
     return read_cargo_inventory_with_retry(journal_dir)
 
 
-def cargo_summary_lines(inventory: list[dict[str, Any]], *, limit: int = 3) -> list[str]:
+def cargo_summary_lines(
+    inventory: list[dict[str, Any]], *, limit: int = 3
+) -> list[str]:
     rows = [item for item in inventory if int(item.get("Count", 0) or 0) > 0]
     rows.sort(
         key=lambda item: (
@@ -156,7 +160,11 @@ def status_panel_markup(view_model: StatusPanelViewModel) -> str:
     if ship.credits is not None:
         right_row("Balance", f"[green]{fmt_cr(ship.credits)}[/]")
     if ship.cargo_capacity is not None:
-        pct = round(ship.cargo_count / ship.cargo_capacity * 100) if ship.cargo_capacity else 0
+        pct = (
+            round(ship.cargo_count / ship.cargo_capacity * 100)
+            if ship.cargo_capacity
+            else 0
+        )
         right_row("Cargo", f"{ship.cargo_count} / {ship.cargo_capacity} t  ({pct}%)")
     elif ship.cargo_count:
         right_row("Cargo", f"{ship.cargo_count} t")
@@ -167,7 +175,9 @@ def status_panel_markup(view_model: StatusPanelViewModel) -> str:
         for line in summary[1:]:
             right_rows.append(f"{'':13}{line}")
 
-    left_width = max((len(Text.from_markup(line).plain) for line in left_rows), default=0)
+    left_width = max(
+        (len(Text.from_markup(line).plain) for line in left_rows), default=0
+    )
     paired: list[str] = []
     row_count = max(len(left_rows), len(right_rows))
     for idx in range(row_count):
@@ -192,9 +202,12 @@ def haul_panel_markup(
     stats = view_model.stats
     current_balance = view_model.current_balance
     today = view_model.today_totals
-    today_line = (f"Today {'+' if today.profit >= 0 else ''}{fmt_cr(today.profit)} ({today.completed_count} done, "
-                  f"{today.routine_failure_count} failures, {today.operator_abort_count} operator aborts)"
-                  if today is not None else "[dim]Today unavailable[/]")
+    today_line = (
+        f"Today {'+' if today.profit >= 0 else ''}{fmt_cr(today.profit)} ({today.completed_count} done, "
+        f"{today.routine_failure_count} failures, {today.operator_abort_count} operator aborts)"
+        if today is not None
+        else "[dim]Today unavailable[/]"
+    )
     if not stats.station_1_buying:
         session_elapsed = (
             now_fn() - stats.session_started_at
@@ -209,11 +222,13 @@ def haul_panel_markup(
             "average time, and session profit.",
         ]
         if session_elapsed is not None or session_profit != 0:
-            lines.extend([
-                "",
-                f"[dim]Session[/]  {escape(fmt_duration(session_elapsed))}",
-                f"[dim]Profit[/]   [green]{fmt_cr(session_profit)}[/]",
-            ])
+            lines.extend(
+                [
+                    "",
+                    f"[dim]Session[/]  {escape(fmt_duration(session_elapsed))}",
+                    f"[dim]Profit[/]   [green]{fmt_cr(session_profit)}[/]",
+                ]
+            )
         if current_balance is not None:
             lines.extend(["", f"[dim]Balance[/]  [green]{fmt_cr(current_balance)}[/]"])
         lines.append(today_line)
@@ -240,7 +255,8 @@ def haul_panel_markup(
 
     avg_elapsed = (
         stats.total_run_elapsed_s / stats.completed_runs
-        if stats.completed_runs > 0 else None
+        if stats.completed_runs > 0
+        else None
     )
     session_elapsed = (
         now_fn() - stats.session_started_at
@@ -263,7 +279,8 @@ def haul_panel_markup(
     row(
         "This run",
         f"[green]{fmt_cr(stats.current_run_profit)}[/]"
-        if stats.clean_run_active else "[dim]—[/]",
+        if stats.clean_run_active
+        else "[dim]—[/]",
     )
     row("Elapsed", escape(fmt_duration(current_elapsed)))
     row("Avg time", escape(fmt_duration(avg_elapsed)))
@@ -271,7 +288,8 @@ def haul_panel_markup(
     row(
         "Last run",
         f"[green]{fmt_cr(stats.last_run_profit)}[/]"
-        if stats.last_run_profit is not None else "[dim]—[/]",
+        if stats.last_run_profit is not None
+        else "[dim]—[/]",
     )
     if stats.last_run_profit_delta is not None:
         delta = stats.last_run_profit_delta
@@ -295,7 +313,9 @@ def haul_stats_markup(
     now_fn: Callable[[], float],
 ) -> str:
     return haul_panel_markup(
-        haul_panel_view_model(stats, current_balance=current_balance, today_totals=today_totals),
+        haul_panel_view_model(
+            stats, current_balance=current_balance, today_totals=today_totals
+        ),
         now_fn=now_fn,
     )
 
@@ -320,17 +340,21 @@ def market_panel_markup(view_model: MarketPanelViewModel) -> str:
     items = market.items
     if term:
         items = [
-            item for item in items
-            if term in loc(item, "Name").lower() or term in loc(item, "Category").lower()
+            item
+            for item in items
+            if term in loc(item, "Name").lower()
+            or term in loc(item, "Category").lower()
         ]
 
     buy = [
         (loc(item, "Name"), item.get("Stock", 0), item.get("BuyPrice", 0))
-        for item in items if item.get("Stock", 0) > 0
+        for item in items
+        if item.get("Stock", 0) > 0
     ]
     sell = [
         (loc(item, "Name"), item.get("Demand", 0), item.get("SellPrice", 0))
-        for item in items if _is_sell_market_item(item)
+        for item in items
+        if _is_sell_market_item(item)
     ]
 
     sections: list[str] = [header]
@@ -395,9 +419,11 @@ def trade_route_option_label(route: TradeRoute) -> str:
         detail_bits.append(f"ppu {route.profit_per_unit}")
     if route.profit_per_trip:
         detail_bits.append(f"trip {route.profit_per_trip}")
-    tail = f" [{ ' | '.join(detail_bits) }]" if detail_bits else ""
+    tail = f" [{' | '.join(detail_bits)}]" if detail_bits else ""
     prefix_text = f"[{prefix}] " if prefix else ""
-    return f"{prefix_text}{route.index}. {route.from_station} -> {route.to_station}{tail}"
+    return (
+        f"{prefix_text}{route.index}. {route.from_station} -> {route.to_station}{tail}"
+    )
 
 
 def trade_route_detail_markup(
@@ -407,7 +433,9 @@ def trade_route_detail_markup(
     searched_at: str,
     route_count: int,
 ) -> str:
-    def endpoint_text(label: str, station: str, system: str, station_distance: str | None) -> str:
+    def endpoint_text(
+        label: str, station: str, system: str, station_distance: str | None
+    ) -> str:
         station_label = escape(station)
         if station_distance:
             station_label += f" [dim]({escape(station_distance)})[/]"
@@ -427,8 +455,15 @@ def trade_route_detail_markup(
     lines = [header]
     for line in (
         join_columns(
-            endpoint_text("From", route.from_station, route.from_system, route.from_station_distance),
-            endpoint_text("To", route.to_station, route.to_system, route.to_station_distance),
+            endpoint_text(
+                "From",
+                route.from_station,
+                route.from_system,
+                route.from_station_distance,
+            ),
+            endpoint_text(
+                "To", route.to_station, route.to_system, route.to_station_distance
+            ),
         ),
         join_columns(
             (
@@ -443,16 +478,26 @@ def trade_route_detail_markup(
             ),
         ),
         join_columns(
-            f"[bold]Distance[/] {escape(route.distance_from_system)}" if route.distance_from_system else None,
-            f"[bold]Route[/] {escape(route.route_distance)}" if route.route_distance else None,
+            f"[bold]Distance[/] {escape(route.distance_from_system)}"
+            if route.distance_from_system
+            else None,
+            f"[bold]Route[/] {escape(route.route_distance)}"
+            if route.route_distance
+            else None,
         ),
         join_columns(
-            f"[bold]Per unit[/] {escape(route.profit_per_unit)}" if route.profit_per_unit else None,
+            f"[bold]Per unit[/] {escape(route.profit_per_unit)}"
+            if route.profit_per_unit
+            else None,
             None,
         ),
         join_columns(
-            f"[bold]Per trip[/] {escape(route.profit_per_trip)}" if route.profit_per_trip else None,
-            f"[bold]Per hour[/] {escape(route.profit_per_hour)}" if route.profit_per_hour else None,
+            f"[bold]Per trip[/] {escape(route.profit_per_trip)}"
+            if route.profit_per_trip
+            else None,
+            f"[bold]Per hour[/] {escape(route.profit_per_hour)}"
+            if route.profit_per_hour
+            else None,
         ),
     ):
         if line:
@@ -507,11 +552,21 @@ def activity_line(ev: dict[str, Any]) -> str | None:
 def haul_history_summary_lines(summary: HaulSummary, label: str) -> list[str]:
     """Compact query output shared by the control-room log and CLI."""
     completed = summary.completed
-    rate = fmt_cr(round(completed.profit_per_hour)) + "/h" if completed.profit_per_hour is not None else "n/a"
-    mean = fmt_cr(round(completed.mean_profit)) if completed.mean_profit is not None else "n/a"
+    rate = (
+        fmt_cr(round(completed.profit_per_hour)) + "/h"
+        if completed.profit_per_hour is not None
+        else "n/a"
+    )
+    mean = (
+        fmt_cr(round(completed.mean_profit))
+        if completed.mean_profit is not None
+        else "n/a"
+    )
     best = fmt_cr(completed.best_profit) if completed.best_profit is not None else "n/a"
     total_rate = (
-        fmt_cr(round(summary.all_in_profit_per_hour)) + "/h" if summary.all_in_profit_per_hour is not None else "n/a"
+        fmt_cr(round(summary.all_in_profit_per_hour)) + "/h"
+        if summary.all_in_profit_per_hour is not None
+        else "n/a"
     )
     lines = [
         f"[bold]Haul stats: {escape(label)}[/]",
@@ -525,8 +580,10 @@ def haul_history_summary_lines(summary: HaulSummary, label: str) -> list[str]:
         f"All-in: profit {fmt_cr(summary.all_in.profit)} | revenue {fmt_cr(summary.all_in.revenue)} | "
         f"cost {fmt_cr(summary.all_in.cost)}",
     ]
-    for category, reasons in (("Routine failure", summary.routine_failure_reasons),
-                              ("Operator abort", summary.operator_abort_reasons)):
+    for category, reasons in (
+        ("Routine failure", summary.routine_failure_reasons),
+        ("Operator abort", summary.operator_abort_reasons),
+    ):
         for reason, count in reasons.items():
             lines.append(f"{category} reason: {escape(reason)} ({count})")
     if completed.expected_count:
@@ -544,35 +601,63 @@ def haul_history_summary_lines(summary: HaulSummary, label: str) -> list[str]:
         )
     for item in summary.commodities:
         trade = item.all_in
-        lines.append(f"{escape(item.commodity)}: bought {trade.tons_bought}t / sold {trade.tons_sold}t | "
-                     f"cost {fmt_cr(trade.cost)} | revenue {fmt_cr(trade.revenue)}")
+        lines.append(
+            f"{escape(item.commodity)}: bought {trade.tons_bought}t / sold {trade.tons_sold}t | "
+            f"cost {fmt_cr(trade.cost)} | revenue {fmt_cr(trade.revenue)}"
+        )
     if summary.skipped_lines:
-        lines.append(f"[yellow]Skipped {summary.skipped_lines} invalid haul history lines.[/]")
+        lines.append(
+            f"[yellow]Skipped {summary.skipped_lines} invalid haul history lines.[/]"
+        )
     return lines
 
 
 def journal_ledger_lines(ledger: JournalTradeLedger) -> list[str]:
     if not ledger.available:
-        return [f"[dim]All trading (journal): unavailable ({escape(ledger.reason or 'no journal directory')}).[/]"]
-    margin = fmt_cr(ledger.sell_margin) if ledger.sell_margin is not None else "unknown purchase basis"
-    change = fmt_cr(ledger.net_balance_change) if ledger.net_balance_change is not None else "unknown"
+        return [
+            f"[dim]All trading (journal): unavailable ({escape(ledger.reason or 'no journal directory')}).[/]"
+        ]
+    margin = (
+        fmt_cr(ledger.sell_margin)
+        if ledger.sell_margin is not None
+        else "unknown purchase basis"
+    )
+    change = (
+        fmt_cr(ledger.net_balance_change)
+        if ledger.net_balance_change is not None
+        else "unknown"
+    )
     lines = [
         "[bold]All trading (journal)[/]",
         f"{ledger.buys} buys / {ledger.sells} sells | cost {fmt_cr(ledger.cost)} | "
         f"revenue {fmt_cr(ledger.revenue)} | trade profit {fmt_cr(ledger.profit)} | sell margin {margin}",
         f"Net balance change (observed snapshots): {change}",
     ]
-    top = sorted(ledger.commodities, key=lambda item: (
-        item.sell_margin is None, -(item.sell_margin or 0), item.commodity
-    ))[:5]
+    top = sorted(
+        ledger.commodities,
+        key=lambda item: (
+            item.sell_margin is None,
+            -(item.sell_margin or 0),
+            item.commodity,
+        ),
+    )[:5]
     if top:
-        lines.append("Top commodities by sell margin: " + "; ".join(
-            f"{escape(item.commodity)} {fmt_cr(item.sell_margin) if item.sell_margin is not None else 'unknown'}"
-            for item in top
-        ))
+        lines.append(
+            "Top commodities by sell margin: "
+            + "; ".join(
+                f"{escape(item.commodity)} {fmt_cr(item.sell_margin) if item.sell_margin is not None else 'unknown'}"
+                for item in top
+            )
+        )
     coverage = ledger.coverage
-    warning = " | window starts before oldest journal" if coverage.window_start_before_oldest_journal else ""
-    lines.append(f"[dim]Coverage: {coverage.files} files | {coverage.first_event_at or 'unknown'} to "
-                 f"{coverage.last_event_at or 'unknown'} | {coverage.skipped_lines} skipped lines | "
-                 f"{coverage.unreadable_files} unreadable files{warning}[/]")
+    warning = (
+        " | window starts before oldest journal"
+        if coverage.window_start_before_oldest_journal
+        else ""
+    )
+    lines.append(
+        f"[dim]Coverage: {coverage.files} files | {coverage.first_event_at or 'unknown'} to "
+        f"{coverage.last_event_at or 'unknown'} | {coverage.skipped_lines} skipped lines | "
+        f"{coverage.unreadable_files} unreadable files{warning}[/]"
+    )
     return lines

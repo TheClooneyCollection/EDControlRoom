@@ -52,7 +52,9 @@ def haul_panel_view_model(
     current_balance: int | None,
     today_totals: TodayHaulTotals | None,
 ) -> HaulPanelViewModel:
-    return HaulPanelViewModel(stats=stats, current_balance=current_balance, today_totals=today_totals)
+    return HaulPanelViewModel(
+        stats=stats, current_balance=current_balance, today_totals=today_totals
+    )
 
 
 def market_panel_view_model(
@@ -77,11 +79,19 @@ def trade_route_picker_view_model(
     highlighted_index = None
     if routes:
         selected_route = next(
-            (route for route in routes if route.index == picker_state.selected_route_index),
+            (
+                route
+                for route in routes
+                if route.index == picker_state.selected_route_index
+            ),
             routes[0],
         )
         highlighted_index = next(
-            (index for index, route in enumerate(routes) if route.index == selected_route.index),
+            (
+                index
+                for index, route in enumerate(routes)
+                if route.index == selected_route.index
+            ),
             0,
         )
     return TradeRoutePickerViewModel(

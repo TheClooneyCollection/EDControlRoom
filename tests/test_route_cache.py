@@ -11,7 +11,9 @@ def _route(source: str = "A", destination: str = "B") -> Route:
         system=source,
         star_class=None,
         neutron_boost=False,
-        x=0.0, y=0.0, z=0.0,
+        x=0.0,
+        y=0.0,
+        z=0.0,
         ly_from_prev=0.0,
         jumps_from_prev=0,
     )
@@ -23,7 +25,9 @@ def _route(source: str = "A", destination: str = "B") -> Route:
         source="spansh",
         source_system=source,
         destination_system=destination,
-        metadata=SpanshMetadata(efficiency=60, supercharge_multiplier=4, galaxy_map_visits=0),
+        metadata=SpanshMetadata(
+            efficiency=60, supercharge_multiplier=4, galaxy_map_visits=0
+        ),
     )
 
 

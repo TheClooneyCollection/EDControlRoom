@@ -74,7 +74,9 @@ def build_remote_observer_capabilities_payload(
         "browser_probe_url": browser_probe_url,
         "authentication_required": authentication_required,
         "authentication_scheme": authentication_scheme,
-        "authentication_supported_transports": list(authentication_supported_transports),
+        "authentication_supported_transports": list(
+            authentication_supported_transports
+        ),
         "authentication_query_parameter_name": authentication_query_parameter_name,
     }
 
@@ -82,7 +84,9 @@ def build_remote_observer_capabilities_payload(
 def validate_remote_observer_capabilities_payload(
     capabilities: Mapping[str, Any],
 ) -> str | None:
-    supported_command_message_types = capabilities.get("supported_command_message_types")
+    supported_command_message_types = capabilities.get(
+        "supported_command_message_types"
+    )
     if not _is_string_list(supported_command_message_types):
         return "supported_command_message_types must be a string list."
     missing_command_message_types = sorted(
@@ -106,11 +110,15 @@ def validate_remote_observer_capabilities_payload(
             f"{', '.join(missing_event_message_types)}"
         )
 
-    supported_response_message_types = capabilities.get("supported_response_message_types")
+    supported_response_message_types = capabilities.get(
+        "supported_response_message_types"
+    )
     if not _is_string_list(supported_response_message_types):
         return "supported_response_message_types must be a string list."
     missing_response_message_types = sorted(
-        set(SUPPORTED_RESPONSE_MESSAGE_TYPES).difference(supported_response_message_types)
+        set(SUPPORTED_RESPONSE_MESSAGE_TYPES).difference(
+            supported_response_message_types
+        )
     )
     if missing_response_message_types:
         return (
@@ -121,7 +129,9 @@ def validate_remote_observer_capabilities_payload(
     supported_message_types = capabilities.get("supported_message_types")
     if not _is_string_list(supported_message_types):
         return "supported_message_types must be a string list."
-    missing_message_types = sorted(set(SUPPORTED_MESSAGE_TYPES).difference(supported_message_types))
+    missing_message_types = sorted(
+        set(SUPPORTED_MESSAGE_TYPES).difference(supported_message_types)
+    )
     if missing_message_types:
         return f"does not support required message types: {', '.join(missing_message_types)}"
     expected_message_types = [
@@ -151,13 +161,19 @@ def validate_remote_observer_capabilities_payload(
 
     authentication_scheme = capabilities.get("authentication_scheme")
     if authentication_scheme != AUTHENTICATION_SCHEME_BEARER_TOKEN:
-        return f"advertises unsupported authentication scheme {authentication_scheme!r}."
+        return (
+            f"advertises unsupported authentication scheme {authentication_scheme!r}."
+        )
 
-    authentication_supported_transports = capabilities.get("authentication_supported_transports")
+    authentication_supported_transports = capabilities.get(
+        "authentication_supported_transports"
+    )
     if not _is_string_list(authentication_supported_transports):
         return "authentication_supported_transports must be a string list."
     missing_auth_transports = sorted(
-        set(REQUIRED_AUTHENTICATION_TRANSPORTS).difference(authentication_supported_transports)
+        set(REQUIRED_AUTHENTICATION_TRANSPORTS).difference(
+            authentication_supported_transports
+        )
     )
     if missing_auth_transports:
         return (
@@ -165,7 +181,9 @@ def validate_remote_observer_capabilities_payload(
             f"{', '.join(missing_auth_transports)}"
         )
 
-    authentication_query_parameter_name = capabilities.get("authentication_query_parameter_name")
+    authentication_query_parameter_name = capabilities.get(
+        "authentication_query_parameter_name"
+    )
     if authentication_query_parameter_name != ACCESS_TOKEN_QUERY_PARAMETER:
         return (
             "advertises unsupported authentication query parameter "

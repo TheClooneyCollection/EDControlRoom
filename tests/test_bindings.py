@@ -39,7 +39,12 @@ class BindingsTests(unittest.TestCase):
 
             bindings, missing = read_bindings(
                 bindings_path,
-                keys_to_obtain=["YawLeftButton", "HyperSuperCombination", "UI_Select", "UI_Back"],
+                keys_to_obtain=[
+                    "YawLeftButton",
+                    "HyperSuperCombination",
+                    "UI_Select",
+                    "UI_Back",
+                ],
             )
 
             self.assertEqual(bindings["YawLeftButton"].key, "A")

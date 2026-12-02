@@ -1,4 +1,5 @@
 """Deterministic timezone wiring for tests unrelated to the OS timezone adapter."""
+
 from datetime import timezone
 from unittest import addModuleCleanup
 from unittest.mock import patch

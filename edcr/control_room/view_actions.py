@@ -118,7 +118,11 @@ class TradeRoutePickerViewActions:
         if not route_indices or offset == 0:
             return
         selected_index = self._dependencies.selected_route_index()
-        current_position = route_indices.index(selected_index) if selected_index in route_indices else 0
+        current_position = (
+            route_indices.index(selected_index)
+            if selected_index in route_indices
+            else 0
+        )
         next_position = max(0, min(len(route_indices) - 1, current_position + offset))
         self._dependencies.set_selected_route_index(route_indices[next_position])
         self._dependencies.picker_changed()

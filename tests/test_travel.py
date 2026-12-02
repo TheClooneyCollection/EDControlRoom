@@ -34,7 +34,9 @@ def _runtime(
     announcements: list[tuple[AnnouncementId, dict[str, object]]] | None = None,
 ) -> HaulRuntime:
     if not (journal_dir / "Status.json").exists():
-        (journal_dir / "Status.json").write_text('{"Flags": 1, "GuiFocus": 0}', encoding="utf-8")
+        (journal_dir / "Status.json").write_text(
+            '{"Flags": 1, "GuiFocus": 0}', encoding="utf-8"
+        )
     return build_haul_runtime(
         controls=controls or FakeShipControls(),
         watcher=watcher or FakeWatcher([]),
@@ -74,9 +76,11 @@ def _runtime(
         sleeper=lambda _seconds: None,
         progress_fn=progress.append if progress is not None else noop_progress,
         announce_fn=(
-            lambda message_id, **values: announcements.append((message_id, values))
-            if announcements is not None
-            else None
+            lambda message_id, **values: (
+                announcements.append((message_id, values))
+                if announcements is not None
+                else None
+            )
         ),
     )
 
@@ -95,12 +99,16 @@ def _ticking_clock(start: float = 0.0, step: float = 1.0):
 class TravelRoutineTests(unittest.TestCase):
     def test_parse_travel_command_accepts_optional_station(self) -> None:
         self.assertEqual(parse_travel_command("Sol"), ("Sol", ""))
-        self.assertEqual(parse_travel_command("Sol / Abraham Lincoln"), ("Sol", "Abraham Lincoln"))
+        self.assertEqual(
+            parse_travel_command("Sol / Abraham Lincoln"), ("Sol", "Abraham Lincoln")
+        )
         self.assertEqual(parse_travel_command("Sol / "), ("Sol", ""))
         self.assertIsNone(parse_travel_command(""))
         self.assertIsNone(parse_travel_command(" / Abraham Lincoln"))
 
-    def test_same_system_supercruise_announces_station_and_opens_nav_panel(self) -> None:
+    def test_same_system_supercruise_announces_station_and_opens_nav_panel(
+        self,
+    ) -> None:
         controls = FakeShipControls()
         announcements: list[tuple[AnnouncementId, dict[str, object]]] = []
 
@@ -116,7 +124,9 @@ class TravelRoutineTests(unittest.TestCase):
                 + "\n",
                 encoding="utf-8",
             )
-            runtime = _runtime(journal_dir, controls=controls, announcements=announcements)
+            runtime = _runtime(
+                journal_dir, controls=controls, announcements=announcements
+            )
 
             with patch("edcr.routines.transit.dock") as dock_mock:
                 dock_mock.return_value = RoutineResult(
@@ -125,11 +135,15 @@ class TravelRoutineTests(unittest.TestCase):
                 )
                 result = travel_to_station(
                     runtime,
-                    destination=TravelDestination(system="Sol", station="Abraham Lincoln"),
+                    destination=TravelDestination(
+                        system="Sol", station="Abraham Lincoln"
+                    ),
                 )
 
         self.assertEqual(result.dispatch.status, "ok")
-        self.assertIn({"action": "FocusLeftPanel", "repeat": 1, "hold_s": 0.0}, controls.calls)
+        self.assertIn(
+            {"action": "FocusLeftPanel", "repeat": 1, "hold_s": 0.0}, controls.calls
+        )
         self.assertIn(
             (AnnouncementId.ARRIVAL_NEXT_STATION, {"station_name": "Abraham Lincoln"}),
             announcements,
@@ -138,11 +152,13 @@ class TravelRoutineTests(unittest.TestCase):
 
     def test_docked_start_uses_shared_undock_route_then_transit(self) -> None:
         controls = FakeShipControls()
-        watcher = FakeWatcher([
-            [],
-            [{"event": "Undocked", "StationName": "Jameson Memorial"}],
-            [{"event": "Music", "MusicTrack": "NoTrack"}],
-        ])
+        watcher = FakeWatcher(
+            [
+                [],
+                [{"event": "Undocked", "StationName": "Jameson Memorial"}],
+                [{"event": "Music", "MusicTrack": "NoTrack"}],
+            ]
+        )
 
         with tempfile.TemporaryDirectory() as tmp:
             journal_dir = Path(tmp)
@@ -153,7 +169,9 @@ class TravelRoutineTests(unittest.TestCase):
             runtime = _runtime(journal_dir, controls=controls, watcher=watcher)
 
             with (
-                patch("edcr.routines.transit.set_gal_map_destination") as set_route_mock,
+                patch(
+                    "edcr.routines.transit.set_gal_map_destination"
+                ) as set_route_mock,
                 patch("edcr.routines.travel._travel_transit") as transit_mock,
             ):
                 set_route_mock.return_value = RoutineResult(
@@ -166,18 +184,24 @@ class TravelRoutineTests(unittest.TestCase):
                 )
                 result = travel_to_station(
                     runtime,
-                    destination=TravelDestination(system="Sol", station="Abraham Lincoln"),
+                    destination=TravelDestination(
+                        system="Sol", station="Abraham Lincoln"
+                    ),
                 )
 
         self.assertEqual(result.dispatch.status, "ok")
         set_route_mock.assert_called_once()
         transit_mock.assert_called_once()
 
-    def test_system_only_travel_completes_after_arrival_without_station_docking(self) -> None:
+    def test_system_only_travel_completes_after_arrival_without_station_docking(
+        self,
+    ) -> None:
         progress: list[str] = []
-        watcher = FakeWatcher([
-            [{"event": "FSDJump", "StarSystem": "Sol"}],
-        ])
+        watcher = FakeWatcher(
+            [
+                [{"event": "FSDJump", "StarSystem": "Sol"}],
+            ]
+        )
 
         with tempfile.TemporaryDirectory() as tmp:
             journal_dir = Path(tmp)

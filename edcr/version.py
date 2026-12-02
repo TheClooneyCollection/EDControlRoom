@@ -69,7 +69,9 @@ def is_newer_version(candidate: str, current: str) -> bool:
     if candidate_key is None or current_key is None:
         return False
     width = max(len(candidate_key), len(current_key))
-    return candidate_key + (0,) * (width - len(candidate_key)) > current_key + (0,) * (width - len(current_key))
+    return candidate_key + (0,) * (width - len(candidate_key)) > current_key + (0,) * (
+        width - len(current_key)
+    )
 
 
 def _load_version_from_pyproject() -> str:

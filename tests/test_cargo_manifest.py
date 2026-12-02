@@ -27,7 +27,11 @@ class CargoManifestTests(unittest.TestCase):
                     json.dumps(
                         {
                             "Inventory": [
-                                {"Name": "bertrandite", "Name_Localised": "Bertrandite", "Count": 461},
+                                {
+                                    "Name": "bertrandite",
+                                    "Name_Localised": "Bertrandite",
+                                    "Count": 461,
+                                },
                             ]
                         }
                     ),
@@ -42,10 +46,14 @@ class CargoManifestTests(unittest.TestCase):
             [{"Name": "bertrandite", "Name_Localised": "Bertrandite", "Count": 461}],
         )
 
-    def test_read_cargo_inventory_does_not_retry_when_status_reports_empty_hold(self) -> None:
+    def test_read_cargo_inventory_does_not_retry_when_status_reports_empty_hold(
+        self,
+    ) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             journal_dir = Path(tmp)
-            (journal_dir / "Cargo.json").write_text(json.dumps({"Inventory": []}), encoding="utf-8")
+            (journal_dir / "Cargo.json").write_text(
+                json.dumps({"Inventory": []}), encoding="utf-8"
+            )
             (journal_dir / "Status.json").write_text(
                 json.dumps({"Flags": 0, "Cargo": 0}),
                 encoding="utf-8",

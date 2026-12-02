@@ -44,7 +44,9 @@ class RecordingStore:
 
     def counts(self):
         self.read.set()
-        return SimpleNamespace(markets=int(self.newest is not None), newest_market_at=self.newest)
+        return SimpleNamespace(
+            markets=int(self.newest is not None), newest_market_at=self.newest
+        )
 
     def import_database(self, path, *, min_updated_at):
         self.imported.append((path.read_bytes(), min_updated_at))
@@ -59,7 +61,16 @@ class SnapshotRefreshTests(unittest.TestCase):
             cls.database = connection.serialize()
         cls.payload = gzip.compress(cls.database)
 
-    def start(self, *, listener=False, newest=None, steps=(), fail=False, stop_download=False, url="https://example.invalid/manifest.json"):
+    def start(
+        self,
+        *,
+        listener=False,
+        newest=None,
+        steps=(),
+        fail=False,
+        stop_download=False,
+        url="https://example.invalid/manifest.json",
+    ):
         self.clock = 10000.0
         self.filename = "first.sqlite3.gz"
         self.requests = []
@@ -74,12 +85,20 @@ class SnapshotRefreshTests(unittest.TestCase):
             if self.fail:
                 raise OSError("offline\nretry later")
             if url.endswith("manifest.json"):
-                return io.BytesIO(json.dumps(dict(
-                    file=self.filename, created_at="1970-01-01T02:00:00Z",
-                    newest_market_at="1970-01-01T02:00:00Z", markets=2, prices=3,
-                    bytes=len(self.payload), sha256=hashlib.sha256(self.payload).hexdigest(),
-                    schema=SCHEMA_VERSION,
-                )).encode())
+                return io.BytesIO(
+                    json.dumps(
+                        dict(
+                            file=self.filename,
+                            created_at="1970-01-01T02:00:00Z",
+                            newest_market_at="1970-01-01T02:00:00Z",
+                            markets=2,
+                            prices=3,
+                            bytes=len(self.payload),
+                            sha256=hashlib.sha256(self.payload).hexdigest(),
+                            schema=SCHEMA_VERSION,
+                        )
+                    ).encode()
+                )
             if stop_download:
                 self.stop.set()
                 self.stop.finished.set()
@@ -90,15 +109,24 @@ class SnapshotRefreshTests(unittest.TestCase):
             self.logged.set()
 
         refresh = start_snapshot_refresh(
-            self.store, manifest_url=url, refresh_s=30, listener_on=listener if callable(listener) else lambda: listener,
-            max_age_s=1000, urlopen=open_url, now=lambda: self.clock, log=log, stop=self.stop,
+            self.store,
+            manifest_url=url,
+            refresh_s=30,
+            listener_on=listener if callable(listener) else lambda: listener,
+            max_age_s=1000,
+            urlopen=open_url,
+            now=lambda: self.clock,
+            log=log,
+            stop=self.stop,
         )
         self.addCleanup(refresh.stop)
         return refresh
 
     def test_enabling_listener_during_timer_wait_stops_further_downloads(self):
         active = []
-        refresh = self.start(listener=lambda: bool(active), steps=(lambda: active.append(True),))
+        refresh = self.start(
+            listener=lambda: bool(active), steps=(lambda: active.append(True),)
+        )
         refresh._thread.join(2)
         self.assertFalse(refresh._thread.is_alive())
         self.assertEqual(len(self.requests), 2)  # Only the startup manifest and data.
@@ -111,13 +139,20 @@ class SnapshotRefreshTests(unittest.TestCase):
         refresh.stop()
         self.assertEqual(self.stop.waits, [])
         status = refresh.status()
-        self.assertEqual((status["mode"], status["next_check_at"]), ("startup_only", None))
-        self.assertEqual((status["markets_imported"], status["prices_imported"]), (2, 3))
+        self.assertEqual(
+            (status["mode"], status["next_check_at"]), ("startup_only", None)
+        )
+        self.assertEqual(
+            (status["markets_imported"], status["prices_imported"]), (2, 3)
+        )
         self.assertEqual(len(self.store.imported), 1)
         self.assertIn("2 markets and 3 prices imported", self.logs[0])
 
     def test_recent_listener_store_and_disabled_url_do_not_download(self):
-        for url, newest in (("https://example.invalid/manifest.json", 9999), ("", None)):
+        for url, newest in (
+            ("https://example.invalid/manifest.json", 9999),
+            ("", None),
+        ):
             refresh = self.start(listener=True, newest=newest, url=url)
             if url:
                 self.assertTrue(self.store.read.wait(2))
@@ -128,9 +163,11 @@ class SnapshotRefreshTests(unittest.TestCase):
     def test_timer_skips_same_file_then_imports_changed_file(self):
         def unchanged():
             self.clock += 30
+
         def changed():
             self.clock += 30
             self.filename = "second.sqlite3.gz"
+
         refresh = self.start(steps=(unchanged, changed))
         self.assertTrue(self.stop.finished.wait(2))
         refresh.stop()
@@ -144,6 +181,7 @@ class SnapshotRefreshTests(unittest.TestCase):
         def recover():
             self.fail = False
             self.clock += 30
+
         refresh = self.start(fail=True, steps=(recover,))
         self.assertTrue(self.stop.finished.wait(2))
         refresh.stop()

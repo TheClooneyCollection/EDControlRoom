@@ -92,7 +92,9 @@ def _send_input(scan_code: int, is_key_up: bool) -> None:
     input_union.ki = KeyBdInput(0, scan_code & 0xFF, flags, 0, 0)
     event = Input(INPUT_KEYBOARD, input_union)
     ctypes.set_last_error(0)
-    sent = ctypes.windll.user32.SendInput(1, ctypes.pointer(event), ctypes.sizeof(event))
+    sent = ctypes.windll.user32.SendInput(
+        1, ctypes.pointer(event), ctypes.sizeof(event)
+    )
     if sent != 1:
         error_code = ctypes.get_last_error()
         if error_code:
@@ -196,12 +198,16 @@ def _find_hwnd_for_pid(pid: int) -> int | None:
 def _make_default_window_sender() -> WindowSenderFn:
     def sender(hwnd: int, scan_code: int, down: bool) -> None:
         if not _is_windows_available():
-            raise RuntimeError("Windows window-message backend is unavailable on this platform.")
+            raise RuntimeError(
+                "Windows window-message backend is unavailable on this platform."
+            )
         user32 = ctypes.windll.user32
         scan_low = scan_code & 0xFF
         vk_code = user32.MapVirtualKeyW(scan_low, MAPVK_VSC_TO_VK_EX)
         if vk_code == 0:
-            raise RuntimeError(f"Unable to map scan code 0x{scan_code:02X} to a virtual key.")
+            raise RuntimeError(
+                f"Unable to map scan code 0x{scan_code:02X} to a virtual key."
+            )
         lparam = 1 | (scan_low << 16)
         if scan_code in EXTENDED_KEYS:
             lparam |= 1 << 24
@@ -231,9 +237,17 @@ class WindowsInputController(InputController):
         timing_sampler: TimingSampler,
     ) -> None:
         self._sender = sender if sender is not None else _make_default_sender()
-        self._window_sender = window_sender if window_sender is not None else _make_default_window_sender()
-        self._pid_finder = pid_finder if pid_finder is not None else _find_pid_by_process_name
-        self._pid_window_finder = pid_window_finder if pid_window_finder is not None else _find_hwnd_for_pid
+        self._window_sender = (
+            window_sender
+            if window_sender is not None
+            else _make_default_window_sender()
+        )
+        self._pid_finder = (
+            pid_finder if pid_finder is not None else _find_pid_by_process_name
+        )
+        self._pid_window_finder = (
+            pid_window_finder if pid_window_finder is not None else _find_hwnd_for_pid
+        )
         self._sleeper = sleeper if sleeper is not None else _default_sleep
         self._timing_sampler = timing_sampler
         self._target = InputTargetState(platform="windows", mode="foreground")
@@ -250,7 +264,9 @@ class WindowsInputController(InputController):
         if mod_keycode is not None:
             self._dispatch_scan_code(mod_keycode, False)
 
-    def tap_key(self, key: str, modifier: str | None = None, hold_s: float = 0.0) -> None:
+    def tap_key(
+        self, key: str, modifier: str | None = None, hold_s: float = 0.0
+    ) -> None:
         keycode, mod_keycode = self._resolve(key, modifier)
         if mod_keycode is not None:
             self._dispatch_scan_code(mod_keycode, True)
@@ -293,7 +309,9 @@ class WindowsInputController(InputController):
             elif char == " ":
                 self.tap_key("space")
             elif char.lower() in KEY_CODES:
-                self.tap_key(char.lower(), modifier="left_shift" if char.isupper() else None)
+                self.tap_key(
+                    char.lower(), modifier="left_shift" if char.isupper() else None
+                )
             elif char in shifted:
                 self.tap_key(shifted[char], modifier="left_shift")
             else:

@@ -14,6 +14,7 @@ Before first use on a machine:
     uv sync --extra browsing
     uv run playwright install chromium
 """
+
 from __future__ import annotations
 
 import argparse
@@ -104,7 +105,9 @@ def main() -> None:
     if args.save_json:
         output_path = Path(args.save_json)
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text(json.dumps([route.__dict__ for route in routes], indent=2), encoding="utf-8")
+        output_path.write_text(
+            json.dumps([route.__dict__ for route in routes], indent=2), encoding="utf-8"
+        )
         print(f"Saved JSON to {output_path}")
 
 

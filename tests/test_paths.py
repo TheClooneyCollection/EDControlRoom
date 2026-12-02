@@ -25,8 +25,14 @@ class MacOSGamePathsTests(unittest.TestCase):
     def test_default_bindings_file_picks_newest_candidate_by_mtime(self) -> None:
         with TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
-            older = root / "BottleA/drive_c/users/crossover/AppData/Local/Frontier Developments/Elite Dangerous/Options/Bindings/Old.binds"
-            newer = root / "BottleB/drive_c/users/crossover/Local Settings/Application Data/Frontier Developments/Elite Dangerous/Options/Bindings/New.binds"
+            older = (
+                root
+                / "BottleA/drive_c/users/crossover/AppData/Local/Frontier Developments/Elite Dangerous/Options/Bindings/Old.binds"
+            )
+            newer = (
+                root
+                / "BottleB/drive_c/users/crossover/Local Settings/Application Data/Frontier Developments/Elite Dangerous/Options/Bindings/New.binds"
+            )
             older.parent.mkdir(parents=True)
             newer.parent.mkdir(parents=True)
             older.write_text("<Root />", encoding="utf-8")
@@ -46,7 +52,10 @@ class MacOSGamePathsTests(unittest.TestCase):
     def test_default_journal_dir_finds_cross_over_saved_games_directory(self) -> None:
         with TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
-            journal_dir = root / "BottleA/drive_c/users/crossover/Saved Games/Frontier Developments/Elite Dangerous"
+            journal_dir = (
+                root
+                / "BottleA/drive_c/users/crossover/Saved Games/Frontier Developments/Elite Dangerous"
+            )
             journal_dir.mkdir(parents=True)
 
             game_paths = _TestableMacOSGamePaths([root])
@@ -71,7 +80,9 @@ class WindowsGamePathsTests(unittest.TestCase):
         with TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             localappdata = root / "LocalAppData"
-            bindings_dir = localappdata / "Frontier Developments/Elite Dangerous/Options/Bindings"
+            bindings_dir = (
+                localappdata / "Frontier Developments/Elite Dangerous/Options/Bindings"
+            )
             bindings_dir.mkdir(parents=True)
             newer = bindings_dir / "A.binds"
             older = bindings_dir / "Z.binds"

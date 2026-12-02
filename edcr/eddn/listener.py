@@ -1,4 +1,5 @@
 """Background EDDN relay subscriber that keeps an `EddnStore` current."""
+
 from __future__ import annotations
 
 import json
@@ -8,7 +9,12 @@ import zlib
 from dataclasses import dataclass, replace
 from typing import Callable, Protocol
 
-from edcr.eddn.messages import MarketSnapshot, StationInfo, SystemPosition, parse_eddn_message
+from edcr.eddn.messages import (
+    MarketSnapshot,
+    StationInfo,
+    SystemPosition,
+    parse_eddn_message,
+)
 from edcr.eddn.store import EddnStore
 
 DEFAULT_RELAY = "tcp://eddn.edcd.io:9500"
@@ -39,7 +45,9 @@ class EddnListenerStats:
 def apply_payload(store: EddnStore, payload: bytes) -> list[type]:
     """Decode one relay frame and apply it; returns the update types applied."""
     envelope = json.loads(zlib.decompress(payload))
-    return [type(update) for update in parse_eddn_message(envelope) if store.apply(update)]
+    return [
+        type(update) for update in parse_eddn_message(envelope) if store.apply(update)
+    ]
 
 
 def open_zmq_socket(relay: str) -> EddnSocket:
@@ -92,7 +100,9 @@ class EddnListener:
             return self._stats
 
     def start(self) -> None:
-        self._thread = threading.Thread(target=self.run, name="eddn-listener", daemon=True)
+        self._thread = threading.Thread(
+            target=self.run, name="eddn-listener", daemon=True
+        )
         self._thread.start()
 
     def stop(self) -> None:
@@ -136,7 +146,11 @@ class EddnListener:
         try:
             applied = apply_payload(self._store, payload)
         except (ValueError, zlib.error, sqlite3.Error) as error:
-            self._update(messages=self._stats.messages + 1, errors=self._stats.errors + 1, last_error=str(error))
+            self._update(
+                messages=self._stats.messages + 1,
+                errors=self._stats.errors + 1,
+                last_error=str(error),
+            )
             return
         stats = self._stats
         self._update(

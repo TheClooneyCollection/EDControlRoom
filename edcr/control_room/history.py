@@ -24,10 +24,15 @@ def resume_detail(entry: CommandHistoryEntry) -> str:
 
 
 def is_haul_search_entry(entry: CommandHistoryEntry) -> bool:
-    return entry.command == "haul" and str(entry.params.get("mode", "")).strip().lower() == "search"
+    return (
+        entry.command == "haul"
+        and str(entry.params.get("mode", "")).strip().lower() == "search"
+    )
 
 
-def default_haul_matches(entry: CommandHistoryEntry, default_haul: Mapping[str, str]) -> bool:
+def default_haul_matches(
+    entry: CommandHistoryEntry, default_haul: Mapping[str, str]
+) -> bool:
     return (
         entry.command == "haul"
         and not is_haul_search_entry(entry)
@@ -49,7 +54,8 @@ def filtered_resume_entries(
 ) -> list[ReplaySelection]:
     needle = prefix.lower()
     matched = [
-        entry for entry in reversed(history)
+        entry
+        for entry in reversed(history)
         if not needle or entry.raw.lower().startswith(needle)
     ]
     if default_haul:

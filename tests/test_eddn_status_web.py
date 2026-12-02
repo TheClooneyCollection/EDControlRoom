@@ -1,4 +1,5 @@
 """EDDN banner flows through the shipped browser module's DOM and HTTP boundaries."""
+
 import shutil
 import unittest
 
@@ -14,7 +15,7 @@ class EddnStatusWebTests(unittest.TestCase):
         WEB_RUN.assert_passes(self)
 
 
-WEB_FLOW = r'''
+WEB_FLOW = r"""
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -87,10 +88,10 @@ const client = window.EDCREddnStatus.create({accessToken: () => 'secret'});
     assert.match(html, /id="eddn-banner"/);
   }
 })().catch(error => {console.error(error); process.exitCode = 1;});
-'''
+"""
 
 
-DATABASE_FLOW = r'''
+DATABASE_FLOW = r"""
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -297,7 +298,7 @@ function chooseFile() {
   await click('export'); await click('import'); await click('import-merge');
   assert.equal(requests.length, count);
 })().catch(error => {console.error(error); process.exitCode = 1;});
-'''
+"""
 
 
 DATABASE_RUN = NodeFlow(DATABASE_FLOW)

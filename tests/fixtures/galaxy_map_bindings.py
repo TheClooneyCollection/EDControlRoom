@@ -1,4 +1,5 @@
 """Keyboard/VKB cursor setup which also binds WASD to galaxy-map translation."""
+
 from xml.etree.ElementTree import Element, SubElement
 
 from edcr.bindings import REQUIRED_BINDINGS

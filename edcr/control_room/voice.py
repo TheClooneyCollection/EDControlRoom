@@ -1,11 +1,17 @@
 """`say` and `voice`: speak free text and tune the host Piper voice."""
+
 from __future__ import annotations
 
 from dataclasses import replace
 
 from rich.markup import escape
 
-from edcr.config import DEFAULT_CONFIG_PATH, PIPER_TUNING_KEYS, PiperVoiceConfig, save_piper_voice
+from edcr.config import (
+    DEFAULT_CONFIG_PATH,
+    PIPER_TUNING_KEYS,
+    PiperVoiceConfig,
+    save_piper_voice,
+)
 from edcr.control_room.interfaces import CommandHost
 from edcr.tts import piper_voice_models
 
@@ -23,14 +29,18 @@ def cmd_say(app: CommandHost, text: str) -> None:
     if app._tts.muted:
         return
     if not app._tts.say(line):
-        app._log("[yellow]TTS is off, nothing spoken.[/] [dim]Set tts.enabled = true and restart.[/]")
+        app._log(
+            "[yellow]TTS is off, nothing spoken.[/] [dim]Set tts.enabled = true and restart.[/]"
+        )
 
 
 def cmd_voice(app: CommandHost, rest: str) -> None:
     action, _, args = rest.strip().partition(" ")
     voice = app._tts.piper_voice
     if voice is None:
-        app._log("[yellow]No Piper voice is running.[/] [dim]Configure [tts.piper] and restart to tune the voice.[/]")
+        app._log(
+            "[yellow]No Piper voice is running.[/] [dim]Configure [tts.piper] and restart to tune the voice.[/]"
+        )
         return
     if not action:
         _log_voice(app, voice)
@@ -49,12 +59,16 @@ def cmd_voice(app: CommandHost, rest: str) -> None:
         )
         saved_path = save_piper_voice(target_path, voice)
         app._config = replace(app._config, tts=replace(app._config.tts, piper=voice))
-        app._log(f"[green]Voice saved:[/] [bold]{escape(voice.model.stem)}[/] [dim]({escape(str(saved_path))})[/]")
+        app._log(
+            f"[green]Voice saved:[/] [bold]{escape(voice.model.stem)}[/] [dim]({escape(str(saved_path))})[/]"
+        )
     else:
         app._log(f"[red]{escape(VOICE_USAGE)}[/]")
 
 
-def _voice_with_changes(app: CommandHost, voice: PiperVoiceConfig, pairs: list[str]) -> PiperVoiceConfig | None:
+def _voice_with_changes(
+    app: CommandHost, voice: PiperVoiceConfig, pairs: list[str]
+) -> PiperVoiceConfig | None:
     changes: dict[str, object] = {}
     for pair in pairs:
         key, sep, value = pair.partition("=")
@@ -62,7 +76,14 @@ def _voice_with_changes(app: CommandHost, voice: PiperVoiceConfig, pairs: list[s
             app._log(f"[red]{escape(VOICE_USAGE)}[/]")
             return None
         if key == "model":
-            model = next((path for path in piper_voice_models(voice.model) if path.stem == value), None)
+            model = next(
+                (
+                    path
+                    for path in piper_voice_models(voice.model)
+                    if path.stem == value
+                ),
+                None,
+            )
             if model is None:
                 app._log(f"[red]Unknown voice: {escape(value)}[/]")
                 return None
@@ -74,7 +95,9 @@ def _voice_with_changes(app: CommandHost, voice: PiperVoiceConfig, pairs: list[s
                 return None
             changes[key] = number
         else:
-            app._log(f"[red]Unknown voice setting: {escape(key)}[/] [dim]({', '.join(PIPER_TUNING_KEYS)})[/]")
+            app._log(
+                f"[red]Unknown voice setting: {escape(key)}[/] [dim]({', '.join(PIPER_TUNING_KEYS)})[/]"
+            )
             return None
     return replace(voice, **changes)
 
@@ -98,4 +121,6 @@ def _log_voice(app: CommandHost, voice: PiperVoiceConfig) -> None:
         for key in PIPER_TUNING_KEYS
     )
     voices = ", ".join(path.stem for path in piper_voice_models(voice.model))
-    app._log(f"[green]Voice:[/] [bold]{escape(voice.model.stem)}[/] [dim]{escape(tuning)}. Installed: {escape(voices)}[/]")
+    app._log(
+        f"[green]Voice:[/] [bold]{escape(voice.model.stem)}[/] [dim]{escape(tuning)}. Installed: {escape(voices)}[/]"
+    )

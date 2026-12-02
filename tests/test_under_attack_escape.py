@@ -7,17 +7,35 @@ from pathlib import Path
 
 from edcr.actions import ActionDispatchResult
 from edcr.routines.callbacks import noop_announce, noop_progress
-from edcr.routines.docking import UNDER_ATTACK_FLEE_AFTER_UNDOCK_S, _wait_for_clear_of_station, dock, undock
+from edcr.routines.docking import (
+    UNDER_ATTACK_FLEE_AFTER_UNDOCK_S,
+    _wait_for_clear_of_station,
+    dock,
+    undock,
+)
 from edcr.routines.transit import undock_and_route_to_system
 from edcr.tts import AnnouncementId
 from tests.fakes import FakeShipControls, FakeWatcher
 from tests.test_travel import _runtime, _ticking_clock
 
-_UNDOCKED = {"event": "Undocked", "StationName": "Voltaire Terminal", "StationType": "Dodec"}
+_UNDOCKED = {
+    "event": "Undocked",
+    "StationName": "Voltaire Terminal",
+    "StationType": "Dodec",
+}
 _UNDER_ATTACK = {"event": "UnderAttack", "Target": "You"}
 _SHIELDS_DOWN = {"event": "ShieldState", "ShieldsUp": False}
-_HULL_DAMAGE = {"event": "HullDamage", "Health": 0.8, "PlayerPilot": True, "Fighter": False}
-_NO_FIRE_ZONE_EXITED = {"event": "ReceiveText", "Message": "$STATION_NoFireZone_exited;", "Channel": "npc"}
+_HULL_DAMAGE = {
+    "event": "HullDamage",
+    "Health": 0.8,
+    "PlayerPilot": True,
+    "Fighter": False,
+}
+_NO_FIRE_ZONE_EXITED = {
+    "event": "ReceiveText",
+    "Message": "$STATION_NoFireZone_exited;",
+    "Channel": "npc",
+}
 
 
 def _wait(batches, *, time_fn, threats: list[dict[str, object]]):
@@ -38,7 +56,14 @@ class ClearOfStationThreatTests(unittest.TestCase):
             with self.subTest(damage=damage["event"]):
                 threats: list[dict[str, object]] = []
                 result = _wait(
-                    [[{"event": "Music", "MusicTrack": "Combat_Dogfight"}, _UNDER_ATTACK, _UNDER_ATTACK], [damage]],
+                    [
+                        [
+                            {"event": "Music", "MusicTrack": "Combat_Dogfight"},
+                            _UNDER_ATTACK,
+                            _UNDER_ATTACK,
+                        ],
+                        [damage],
+                    ],
                     time_fn=lambda: 1.0,
                     threats=threats,
                 )
@@ -61,7 +86,9 @@ class ClearOfStationThreatTests(unittest.TestCase):
     def test_station_clear_cue_while_under_attack_still_escapes(self) -> None:
         for cue in (_NO_FIRE_ZONE_EXITED, {"event": "Music", "MusicTrack": "NoTrack"}):
             with self.subTest(cue=cue["event"]):
-                result = _wait([[_UNDER_ATTACK], [cue]], time_fn=lambda: 1.0, threats=[])
+                result = _wait(
+                    [[_UNDER_ATTACK], [cue]], time_fn=lambda: 1.0, threats=[]
+                )
 
                 self.assertEqual(result.action, "UnderAttack")
 
@@ -85,7 +112,9 @@ class StandaloneUndockThreatTests(unittest.TestCase):
         result = undock(
             FakeShipControls(),
             FakeWatcher([[], [_UNDOCKED], [_UNDER_ATTACK, _SHIELDS_DOWN]]),
-            read_status_fn=lambda: SimpleNamespace(gui_focus=0, flags=SimpleNamespace(docked=True)),
+            read_status_fn=lambda: SimpleNamespace(
+                gui_focus=0, flags=SimpleNamespace(docked=True)
+            ),
             undock_timeout_s=10.0,
             no_track_timeout_s=10.0,
             step_delay_s=0.0,
@@ -107,13 +136,19 @@ class DockingThreatTests(unittest.TestCase):
 
         result = dock(
             controls,
-            FakeWatcher([
-                [],
-                [{"event": "DockingGranted", "LandingPad": 9}],
-                [{"event": "Music", "MusicTrack": "Combat_Dogfight"}, _UNDER_ATTACK, _UNDER_ATTACK],
-                [_SHIELDS_DOWN],
-                [{"event": "Docked", "StationName": "Voltaire Terminal"}],
-            ]),
+            FakeWatcher(
+                [
+                    [],
+                    [{"event": "DockingGranted", "LandingPad": 9}],
+                    [
+                        {"event": "Music", "MusicTrack": "Combat_Dogfight"},
+                        _UNDER_ATTACK,
+                        _UNDER_ATTACK,
+                    ],
+                    [_SHIELDS_DOWN],
+                    [{"event": "Docked", "StationName": "Voltaire Terminal"}],
+                ]
+            ),
             wait_for_supercruise_exit=False,
             max_retries=1,
             request_timeout_s=10.0,
@@ -126,7 +161,10 @@ class DockingThreatTests(unittest.TestCase):
         )
 
         self.assertEqual(result.dispatch.status, "ok")
-        self.assertEqual(result.trigger_event, {"event": "Docked", "StationName": "Voltaire Terminal"})
+        self.assertEqual(
+            result.trigger_event,
+            {"event": "Docked", "StationName": "Voltaire Terminal"},
+        )
         self.assertEqual(
             announcements,
             [AnnouncementId.AUTO_DOCKING_ENGAGED, AnnouncementId.UNDER_ATTACK],
@@ -142,7 +180,9 @@ class SupercruiseEscapeTests(unittest.TestCase):
         runtime = _runtime(
             Path(tmp.name),
             controls=controls,
-            watcher=FakeWatcher([[], [_UNDOCKED], [_UNDER_ATTACK, _SHIELDS_DOWN], *escape_batches]),
+            watcher=FakeWatcher(
+                [[], [_UNDOCKED], [_UNDER_ATTACK, _SHIELDS_DOWN], *escape_batches]
+            ),
             announcements=announcements,
         )
         result = undock_and_route_to_system(
@@ -160,7 +200,10 @@ class SupercruiseEscapeTests(unittest.TestCase):
 
         result, actions, announcements = self._undock_under_attack(
             controls=controls,
-            escape_batches=[[{"event": "StartJump", "JumpType": "Supercruise"}], [{"event": "SupercruiseEntry"}]],
+            escape_batches=[
+                [{"event": "StartJump", "JumpType": "Supercruise"}],
+                [{"event": "SupercruiseEntry"}],
+            ],
         )
 
         self.assertEqual(result.dispatch.status, "ok")
@@ -176,7 +219,9 @@ class SupercruiseEscapeTests(unittest.TestCase):
 
     def test_falls_back_to_fsd_toggle_when_supercruise_is_unbound(self) -> None:
         controls = FakeShipControls(
-            supercruise_result=ActionDispatchResult(action="Supercruise", status="missing_binding"),
+            supercruise_result=ActionDispatchResult(
+                action="Supercruise", status="missing_binding"
+            ),
         )
 
         result, actions, announcements = self._undock_under_attack(
@@ -189,11 +234,15 @@ class SupercruiseEscapeTests(unittest.TestCase):
         self.assertEqual(announcements[-1], AnnouncementId.SUPERCRUISE_ESCAPE_ALIGN)
 
     def test_aborts_when_fsd_never_engages(self) -> None:
-        result, _, announcements = self._undock_under_attack(controls=FakeShipControls(), escape_batches=[])
+        result, _, announcements = self._undock_under_attack(
+            controls=FakeShipControls(), escape_batches=[]
+        )
 
         self.assertEqual(result.dispatch.status, "error")
         self.assertEqual(result.action, "SupercruiseEscape")
-        self.assertEqual(announcements, [AnnouncementId.UNDER_ATTACK, AnnouncementId.HAUL_ABORTED])
+        self.assertEqual(
+            announcements, [AnnouncementId.UNDER_ATTACK, AnnouncementId.HAUL_ABORTED]
+        )
 
 
 if __name__ == "__main__":

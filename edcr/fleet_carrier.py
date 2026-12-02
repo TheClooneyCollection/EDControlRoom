@@ -4,6 +4,7 @@
 is; `CarrierJumpRequest` names the body and a jump still to come, `CarrierJumpCancelled` drops it.
 `CarrierJump` is left out: on foot or flying it carries no `CarrierID`, and `CarrierLocation` follows it.
 """
+
 from __future__ import annotations
 
 import json
@@ -16,8 +17,14 @@ from typing import Any, Iterable
 JUMP_RANGE_LY = 500.0
 Coords = tuple[float, float, float]
 
-_EVENTS = ("CarrierStats", "CarrierBuy", "CarrierLocation", "CarrierJumpRequest", "CarrierJumpCancelled",
-           "CarrierDockingPermission")
+_EVENTS = (
+    "CarrierStats",
+    "CarrierBuy",
+    "CarrierLocation",
+    "CarrierJumpRequest",
+    "CarrierJumpCancelled",
+    "CarrierDockingPermission",
+)
 
 
 @dataclass(frozen=True)
@@ -64,7 +71,9 @@ def _timestamp(text: Any) -> float | None:
         return None
 
 
-def carrier_positions(events: Iterable[tuple[float, dict[str, Any]]]) -> list[CarrierPosition]:
+def carrier_positions(
+    events: Iterable[tuple[float, dict[str, Any]]],
+) -> list[CarrierPosition]:
     """Each carrier we own (it has `CarrierStats` or `CarrierBuy`), from events in time order."""
     carriers: dict[int, dict[str, Any]] = {}
     owned: set[int] = set()
@@ -72,10 +81,23 @@ def carrier_positions(events: Iterable[tuple[float, dict[str, Any]]]) -> list[Ca
         carrier_id = event.get("CarrierID")
         if not isinstance(carrier_id, int):
             continue
-        state = carriers.setdefault(carrier_id, {"carrier_type": "FleetCarrier", "callsign": None, "name": None,
-                                                 "docking_access": None, "system": None, "system_address": None,
-                                                 "body_id": None, "body": None, "located_at": None,
-                                                 "pending": None, "bodies": {}, "fuel": None})
+        state = carriers.setdefault(
+            carrier_id,
+            {
+                "carrier_type": "FleetCarrier",
+                "callsign": None,
+                "name": None,
+                "docking_access": None,
+                "system": None,
+                "system_address": None,
+                "body_id": None,
+                "body": None,
+                "located_at": None,
+                "pending": None,
+                "bodies": {},
+                "fuel": None,
+            },
+        )
         if isinstance(event.get("CarrierType"), str):
             state["carrier_type"] = event["CarrierType"]
         name = event.get("event")
@@ -84,7 +106,9 @@ def carrier_positions(events: Iterable[tuple[float, dict[str, Any]]]) -> list[Ca
             state["callsign"] = event.get("Callsign") or state["callsign"]
             state["name"] = event.get("Name") or state["name"]
         if name in {"CarrierStats", "CarrierDockingPermission"}:
-            state["docking_access"] = event.get("DockingAccess") or state["docking_access"]
+            state["docking_access"] = (
+                event.get("DockingAccess") or state["docking_access"]
+            )
         if name == "CarrierStats" and isinstance(event.get("FuelLevel"), int):
             space = event.get("SpaceUsage")
             total = space.get("TotalCapacity") if isinstance(space, dict) else None
@@ -93,23 +117,40 @@ def carrier_positions(events: Iterable[tuple[float, dict[str, Any]]]) -> list[Ca
                 fuel_level=event["FuelLevel"],
                 jump_range_curr=_number(event.get("JumpRangeCurr")),
                 jump_range_max=_number(event.get("JumpRangeMax")),
-                used_space=total - free if isinstance(total, int) and isinstance(free, int) else None,
-                read_at=stamp, moved_since=False,
+                used_space=total - free
+                if isinstance(total, int) and isinstance(free, int)
+                else None,
+                read_at=stamp,
+                moved_since=False,
             )
         if name == "CarrierJumpRequest":
-            state["bodies"][(event.get("SystemAddress"), event.get("BodyID"))] = event.get("Body")
-            state["pending"] = PendingJump(system=str(event.get("SystemName") or ""), body=event.get("Body"),
-                                           departs_at=_timestamp(event.get("DepartureTime")))
+            state["bodies"][(event.get("SystemAddress"), event.get("BodyID"))] = (
+                event.get("Body")
+            )
+            state["pending"] = PendingJump(
+                system=str(event.get("SystemName") or ""),
+                body=event.get("Body"),
+                departs_at=_timestamp(event.get("DepartureTime")),
+            )
         elif name == "CarrierJumpCancelled":
             state["pending"] = None
         elif name == "CarrierLocation":
             fuel = state["fuel"]
             old_system, new_system = state["system"], event.get("StarSystem")
-            if (fuel is not None and stamp > fuel.read_at and old_system and new_system
-                    and old_system.casefold() != new_system.casefold()):
+            if (
+                fuel is not None
+                and stamp > fuel.read_at
+                and old_system
+                and new_system
+                and old_system.casefold() != new_system.casefold()
+            ):
                 state["fuel"] = replace(fuel, moved_since=True)
-            state.update(system=event.get("StarSystem"), system_address=event.get("SystemAddress"),
-                         body_id=event.get("BodyID"), located_at=stamp)
+            state.update(
+                system=event.get("StarSystem"),
+                system_address=event.get("SystemAddress"),
+                body_id=event.get("BodyID"),
+                located_at=stamp,
+            )
             # Arrived (or never left): a request to this spot is done.
             pending = state["pending"]
             if pending is not None and pending.system == state["system"]:
@@ -117,18 +158,20 @@ def carrier_positions(events: Iterable[tuple[float, dict[str, Any]]]) -> list[Ca
     positions = []
     for carrier_id in sorted(owned):
         state = carriers[carrier_id]
-        positions.append(CarrierPosition(
-            carrier_id=carrier_id,
-            carrier_type=state["carrier_type"],
-            callsign=state["callsign"],
-            name=state["name"],
-            docking_access=state["docking_access"],
-            system=state["system"],
-            body=state["bodies"].get((state["system_address"], state["body_id"])),
-            located_at=state["located_at"],
-            pending_jump=state["pending"],
-            fuel=state["fuel"],
-        ))
+        positions.append(
+            CarrierPosition(
+                carrier_id=carrier_id,
+                carrier_type=state["carrier_type"],
+                callsign=state["callsign"],
+                name=state["name"],
+                docking_access=state["docking_access"],
+                system=state["system"],
+                body=state["bodies"].get((state["system_address"], state["body_id"])),
+                located_at=state["located_at"],
+                pending_jump=state["pending"],
+                fuel=state["fuel"],
+            )
+        )
     return positions
 
 
@@ -151,7 +194,11 @@ def read_carrier_positions(db: sqlite3.Connection) -> list[CarrierPosition]:
 
 
 def _number(value: Any) -> float | None:
-    return float(value) if isinstance(value, (int, float)) and math.isfinite(value) else None
+    return (
+        float(value)
+        if isinstance(value, (int, float)) and math.isfinite(value)
+        else None
+    )
 
 
 def estimate_tritium(distance_ly: float, mass_t: int) -> int:
@@ -169,24 +216,44 @@ class JumpTarget:
     reason: str | None
 
 
-def jump_target(label: str, system: str, *, carrier: CarrierPosition,
-                carrier_coords: Coords | None, target_coords: Coords | None) -> JumpTarget:
+def jump_target(
+    label: str,
+    system: str,
+    *,
+    carrier: CarrierPosition,
+    carrier_coords: Coords | None,
+    target_coords: Coords | None,
+) -> JumpTarget:
     if not carrier.system:
         return JumpTarget(label, system, None, None, (), "Carrier position unknown")
     if carrier.system.casefold() == system.casefold():
         return JumpTarget(label, system, 0, None, (), None)
     if carrier_coords is None or target_coords is None:
         missing = carrier.system if carrier_coords is None else system
-        return JumpTarget(label, system, None, None, (), f"No coordinates for {missing}")
+        return JumpTarget(
+            label, system, None, None, (), f"No coordinates for {missing}"
+        )
     distance = math.dist(carrier_coords, target_coords)
     warnings = ["Over 500 Ly"] if distance > JUMP_RANGE_LY else []
     fuel = carrier.fuel
     if fuel is None:
-        return JumpTarget(label, system, distance, None, tuple(warnings),
-                          "No CarrierStats yet: open carrier management once")
+        return JumpTarget(
+            label,
+            system,
+            distance,
+            None,
+            tuple(warnings),
+            "No CarrierStats yet: open carrier management once",
+        )
     if fuel.used_space is None:
-        return JumpTarget(label, system, distance, None, tuple(warnings),
-                          "CarrierStats missing space usage")
+        return JumpTarget(
+            label,
+            system,
+            distance,
+            None,
+            tuple(warnings),
+            "CarrierStats missing space usage",
+        )
     tritium = estimate_tritium(distance, fuel.used_space + fuel.fuel_level)
     if tritium > fuel.fuel_level:
         warnings.append(f"Needs ~{tritium} t tritium, depot has {fuel.fuel_level} t")
@@ -202,15 +269,19 @@ def _coords(value: Any) -> Coords | None:
     return numbers[0], numbers[1], numbers[2]
 
 
-def read_system_coords(journal_db: sqlite3.Connection, market_db: sqlite3.Connection | None,
-                       names: Iterable[str]) -> dict[str, Coords]:
+def read_system_coords(
+    journal_db: sqlite3.Connection,
+    market_db: sqlite3.Connection | None,
+    names: Iterable[str],
+) -> dict[str, Coords]:
     """Case-insensitive lookup, returning requested spellings; market first, newest journal next."""
     requested = tuple(dict.fromkeys(names))
     found: dict[str, Coords] = {}
     if market_db is not None:
         for name in requested:
             row = market_db.execute(
-                "SELECT x, y, z FROM system WHERE name = ? COLLATE NOCASE", (name,),
+                "SELECT x, y, z FROM system WHERE name = ? COLLATE NOCASE",
+                (name,),
             ).fetchone()
             coords = _coords(tuple(row)) if row is not None else None
             if coords is not None:
@@ -226,7 +297,9 @@ def read_system_coords(journal_db: sqlite3.Connection, market_db: sqlite3.Connec
                 event = json.loads(body)
             except ValueError:
                 continue
-            if not isinstance(event, dict) or not isinstance(event.get("StarSystem"), str):
+            if not isinstance(event, dict) or not isinstance(
+                event.get("StarSystem"), str
+            ):
                 continue
             key = event["StarSystem"].casefold()
             if key not in missing:
@@ -237,4 +310,6 @@ def read_system_coords(journal_db: sqlite3.Connection, market_db: sqlite3.Connec
                 missing.remove(key)
                 if not missing:
                     break
-    return {name: found[name.casefold()] for name in requested if name.casefold() in found}
+    return {
+        name: found[name.casefold()] for name in requested if name.casefold() in found
+    }

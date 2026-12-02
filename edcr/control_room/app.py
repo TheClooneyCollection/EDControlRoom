@@ -39,6 +39,7 @@ Other:
     stop               freeze persisted haul session time/profit until hauling resumes or you start a new session
     q / quit           cancel active work if needed, then exit
 """
+
 from __future__ import annotations
 
 import argparse
@@ -61,7 +62,16 @@ from textual.app import ScreenStackError
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.events import MouseScrollDown, MouseScrollUp
-from textual.widgets import Footer, Header, Input, OptionList, RichLog, Static, Tab, Tabs
+from textual.widgets import (
+    Footer,
+    Header,
+    Input,
+    OptionList,
+    RichLog,
+    Static,
+    Tab,
+    Tabs,
+)
 
 from edcr.haul_phase_times import session_seconds
 from edcr.haul_search_config import HaulSearchConfigError, load_haul_search_config
@@ -125,23 +135,34 @@ from edcr.binding_lookup import load_binding_lookup
 from edcr.binding_names import format_binding_action_hint
 from edcr.eddn.messages import EddnUpdate, journal_event_updates
 from edcr.eddn.route_query import DEFAULT_LADEN_JUMP_RANGE_LY, laden_jump_range
-from edcr.runtime import RuntimeContext, build_runtime_context, load_config_with_fallback
+from edcr.runtime import (
+    RuntimeContext,
+    build_runtime_context,
+    load_config_with_fallback,
+)
 from edcr.ship_controls import DEFAULT_SHIP_CONTROL_ACTIONS, ShipControls
-from edcr.tts import AnnouncementId, TTSAnnouncer, format_credits_short, parse_announcement_id
+from edcr.tts import (
+    AnnouncementId,
+    TTSAnnouncer,
+    format_credits_short,
+    parse_announcement_id,
+)
 from edcr import version as _version
 
 
 # ── All actions needed across every supported routine ──────────────────────────
 
 _ALL_ROUTINE_ACTIONS = list(DEFAULT_SHIP_CONTROL_ACTIONS)
-_STARTUP_BINDING_WARNING_IGNORED_ACTIONS = frozenset({
-    "RollLeftButton",
-    "RollRightButton",
-    "PitchUpButton",
-    "PitchDownButton",
-    "YawLeftButton",
-    "YawRightButton",
-})
+_STARTUP_BINDING_WARNING_IGNORED_ACTIONS = frozenset(
+    {
+        "RollLeftButton",
+        "RollRightButton",
+        "PitchUpButton",
+        "PitchDownButton",
+        "YawLeftButton",
+        "YawRightButton",
+    }
+)
 
 _DEFAULT_COMMAND_PLACEHOLDER = "commands | help dock | replay | dock | undock | boost | escape | jump | buy <item> [N] | sell [item] | haul [commodity] | haul start | haul load | haul search [system] | haul search url <url> | haul route <n> | travel <system> [/ <station>] | pause | resume | multi_leg_haul <route> | dest <system> | home | set_input | set_pid | set_hwnd | market ... | instant | stats [window] | new_session | stop | say <text> | voice | reload_config | reload_keymap | q"
 _ACTIVITY_AUTO_FOLLOW_DEBOUNCE_SECONDS = 10.0
@@ -190,7 +211,9 @@ def _read_cargo_inventory(journal_dir: Path) -> list[dict[str, Any]]:
     return _rendering.read_cargo_inventory(journal_dir)
 
 
-def _cargo_summary_lines(inventory: list[dict[str, Any]], *, limit: int = 3) -> list[str]:
+def _cargo_summary_lines(
+    inventory: list[dict[str, Any]], *, limit: int = 3
+) -> list[str]:
     return _rendering.cargo_summary_lines(inventory, limit=limit)
 
 
@@ -465,7 +488,9 @@ class ControlRoomApp(App[None]):
         self._watcher_worker: Any | None = None
         self._routine_worker: Any | None = None
         self._time_fn: Callable[[], float] = time.monotonic
-        self._tts = TTSAnnouncer(self._config.tts, platform_name=self._config.runtime.platform)
+        self._tts = TTSAnnouncer(
+            self._config.tts, platform_name=self._config.runtime.platform
+        )
         self._version_source = version_source or DefaultVersionSource()
         self._current_version = self._version_source.get_current_version()
         self._current_commit = self._version_source.get_current_commit()
@@ -721,7 +746,9 @@ class ControlRoomApp(App[None]):
         self._runtime_state.haul_paused = value
 
     def _set_haul_phase(self, phase: str | None, station_index: int | None) -> None:
-        self._haul_stats.phase_times.transition(phase, station_index, session_seconds(self._haul_stats, self._time_fn()))
+        self._haul_stats.phase_times.transition(
+            phase, station_index, session_seconds(self._haul_stats, self._time_fn())
+        )
         if self._haul_stats.current_run is not None:
             self._haul_stats.current_run["phase"] = phase
             self._save_saved_state()
@@ -835,7 +862,9 @@ class ControlRoomApp(App[None]):
 
     def _mount_local_runtime(self) -> None:
         if self._journal_dir is None or self._market_path is None:
-            raise RuntimeError("Local control-room runtime requires a resolved journal directory.")
+            raise RuntimeError(
+                "Local control-room runtime requires a resolved journal directory."
+            )
         self._build_controls()
         self._log_bindings_status()
         self._load_saved_state()
@@ -891,7 +920,9 @@ class ControlRoomApp(App[None]):
                 ]
             activity = self.query_one("#activity", ActivityLog)
             activity.write(
-                _build_log_text(event.entry.message_text, timestamp=event.entry.timestamp)
+                _build_log_text(
+                    event.entry.message_text, timestamp=event.entry.timestamp
+                )
             )
             self._refresh_activity_title()
             return
@@ -910,7 +941,9 @@ class ControlRoomApp(App[None]):
             self._runtime_state.shutdown_requested = data.routine.shutdown_requested
             self._runtime_state.shutdown_finalized = data.routine.shutdown_finalized
         self._runtime_state.haul_phase = data.routine.haul_phase
-        self._runtime_state.haul_phase_station_index = data.routine.haul_phase_station_index
+        self._runtime_state.haul_phase_station_index = (
+            data.routine.haul_phase_station_index
+        )
         self._saved_state.default_haul = dict(data.command_history.default_haul)
         self._saved_state.history = list(data.command_history.history_entries)
         self._ship = ShipState(
@@ -950,7 +983,9 @@ class ControlRoomApp(App[None]):
         selected_trade_route = data.selected_trade_route or data.running_trade_route
         if selected_trade_route is not None:
             self._trade_routes = TradeRoutesData(routes=[selected_trade_route])
-            self._trade_route_picker_state.selected_route_index = selected_trade_route.index
+            self._trade_route_picker_state.selected_route_index = (
+                selected_trade_route.index
+            )
         self._tts.set_commander_name(data.ship.commander)
         if replace_activity:
             self._replace_activity_log(
@@ -982,7 +1017,9 @@ class ControlRoomApp(App[None]):
 
     def _build_controls(self) -> None:
         if self._ctx.binding_lookup is None or self._ctx.input_controller is None:
-            self._log("[yellow]Bindings not loaded — routine commands (dock/undock/buy/sell) unavailable[/]")
+            self._log(
+                "[yellow]Bindings not loaded — routine commands (dock/undock/buy/sell) unavailable[/]"
+            )
             return
         self._controls = ShipControls.from_binding_lookup(
             self._ctx.binding_lookup,
@@ -995,31 +1032,41 @@ class ControlRoomApp(App[None]):
     def _cmd_reload_keymap(self) -> None:
         # A running routine keeps the controls it started with, so swapping keys mid-run would mislead.
         if self._routine_active:
-            self._refuse_busy("[yellow]Stop the running routine before reload_keymap.[/]")
+            self._refuse_busy(
+                "[yellow]Stop the running routine before reload_keymap.[/]"
+            )
             return
         bindings_path = self._ctx.bindings.effective_path
         if bindings_path is None or not bindings_path.exists():
             self._log("[yellow]Bindings file unavailable; keymap not reloaded.[/]")
             return
         try:
-            binding_lookup = load_binding_lookup(bindings_path, actions=_ALL_ROUTINE_ACTIONS)
+            binding_lookup = load_binding_lookup(
+                bindings_path, actions=_ALL_ROUTINE_ACTIONS
+            )
         except Exception as exc:
             self._log(f"[red]Keymap reload failed: {escape(str(exc))}[/]")
             return
         self._ctx = replace(self._ctx, binding_lookup=binding_lookup)
         self._build_controls()
-        self._log("[green]Keymap reloaded.[/] [dim]Elite reads its bindings only at launch; restart the game for in-game changes.[/]")
+        self._log(
+            "[green]Keymap reloaded.[/] [dim]Elite reads its bindings only at launch; restart the game for in-game changes.[/]"
+        )
         self._log_bindings_status()
 
     def _cmd_reload_config(self) -> None:
         # Routines read their settings when they start, so a mid-run swap would only apply to some steps.
         if self._routine_active:
-            self._refuse_busy("[yellow]Stop the running routine before reload_config.[/]")
+            self._refuse_busy(
+                "[yellow]Stop the running routine before reload_config.[/]"
+            )
             return
         try:
             config = load_config(self._config_path)
         except Exception as exc:
-            self._log(f"[red]Config reload failed: {escape(str(exc))}[/] [dim]Kept the running config.[/]")
+            self._log(
+                f"[red]Config reload failed: {escape(str(exc))}[/] [dim]Kept the running config.[/]"
+            )
             return
         self._config = config
         self._ctx = replace(self._ctx, config=config)
@@ -1054,7 +1101,9 @@ class ControlRoomApp(App[None]):
             return
 
         if bindings_path:
-            for warning in read_galaxy_map_binding_conflicts(Path(bindings_path), self._ctx.binding_lookup):
+            for warning in read_galaxy_map_binding_conflicts(
+                Path(bindings_path), self._ctx.binding_lookup
+            ):
                 self._log(f"[yellow]Bindings warning — {escape(warning)}[/]")
 
         issues = {
@@ -1093,12 +1142,16 @@ class ControlRoomApp(App[None]):
         state = "on" if self._instant_mode else "off"
         self._log(f"[dim]Instant mode {state} — control with: instant[/]")
         if self._ctx.input_controller is not None:
-            if (self._ctx.input_controller.current_target().mode == "wine_helper"
-                    and not self._backend.exit_detaches_remote_session()):
+            if (
+                self._ctx.input_controller.current_target().mode == "wine_helper"
+                and not self._backend.exit_detaches_remote_session()
+            ):
                 try:
                     self._set_wine_helper_input_target()
                 except (RuntimeError, ValueError, OSError) as exc:
-                    self._log(f"[red]Wine helper startup failed: {escape(str(exc))} (input stays on wine_helper; fix and run set_input wine_helper)[/]")
+                    self._log(
+                        f"[red]Wine helper startup failed: {escape(str(exc))} (input stays on wine_helper; fix and run set_input wine_helper)[/]"
+                    )
             self._log(
                 f"[dim]Input target {escape(self._describe_input_target())} "
                 "— control with: set_input | set_pid | set_hwnd[/]"
@@ -1181,7 +1234,9 @@ class ControlRoomApp(App[None]):
 
     def _refresh_status(self) -> None:
         self.query_one("#status", Static).update(
-            Text.from_markup(_rendering.status_panel_markup(self._status_panel_view_model()))
+            Text.from_markup(
+                _rendering.status_panel_markup(self._status_panel_view_model())
+            )
         )
 
     def _laden_jump_range_ly(self) -> float:
@@ -1189,26 +1244,28 @@ class ControlRoomApp(App[None]):
         if self._ship.laden_jump_range_ly is not None:
             return self._ship.laden_jump_range_ly
         try:
-            return laden_jump_range({}, search_defaults=load_haul_search_config(), ship_laden_ly=None)
+            return laden_jump_range(
+                {}, search_defaults=load_haul_search_config(), ship_laden_ly=None
+            )
         except (OSError, HaulSearchConfigError, ValueError):
             return DEFAULT_LADEN_JUMP_RANGE_LY
 
     def _refresh_haul_stats(self) -> None:
         widget = self.query_one("#haul", Static)
-        widget.update(Text.from_markup(
-            _rendering.haul_panel_markup(
-                self._haul_panel_view_model(),
-                now_fn=self._time_fn,
+        widget.update(
+            Text.from_markup(
+                _rendering.haul_panel_markup(
+                    self._haul_panel_view_model(),
+                    now_fn=self._time_fn,
+                )
             )
-        ))
+        )
 
     def _refresh_market(self) -> None:
         self._sync_presented_market_from_current_data()
         view_model = self._market_panel_view_model()
         self.query_one("#market-content", Static).update(
-            Text.from_markup(
-                _rendering.market_panel_markup(view_model)
-            )
+            Text.from_markup(_rendering.market_panel_markup(view_model))
         )
 
     @staticmethod
@@ -1251,7 +1308,9 @@ class ControlRoomApp(App[None]):
             return
 
         view_model = self._trade_route_picker_view_model()
-        labels = [_rendering.trade_route_option_label(route) for route in view_model.routes]
+        labels = [
+            _rendering.trade_route_option_label(route) for route in view_model.routes
+        ]
         option_list.clear_options()
         option_list.add_options(labels)
         if view_model.routes:
@@ -1266,7 +1325,10 @@ class ControlRoomApp(App[None]):
                 first_label=labels[0] if labels else "",
             )
         if view_model.routes:
-            if self._selected_trade_route_index is None and view_model.selected_route is not None:
+            if (
+                self._selected_trade_route_index is None
+                and view_model.selected_route is not None
+            ):
                 self._selected_trade_route_index = view_model.selected_route.index
             option_list.highlighted = view_model.highlighted_index
             self._update_trade_route_detail(view_model.selected_route)
@@ -1301,7 +1363,14 @@ class ControlRoomApp(App[None]):
         selected_index = self._selected_trade_route_index
         if selected_index is None:
             return None
-        return next((route for route in self._trade_routes.routes if route.index == selected_index), None)
+        return next(
+            (
+                route
+                for route in self._trade_routes.routes
+                if route.index == selected_index
+            ),
+            None,
+        )
 
     def _update_trade_route_detail(self, route: TradeRoute | None) -> None:
         try:
@@ -1325,9 +1394,7 @@ class ControlRoomApp(App[None]):
             profit_per_hour=route.profit_per_hour,
             markup=markup,
         )
-        detail.update(
-            Text.from_markup(markup)
-        )
+        detail.update(Text.from_markup(markup))
 
     def _apply_replay_browser_visibility(self) -> None:
         try:
@@ -1362,7 +1429,9 @@ class ControlRoomApp(App[None]):
         elif hasattr(activity, "writes"):
             activity.writes = []
         for entry in entries:
-            activity.write(_build_log_text(entry.message_text, timestamp=entry.timestamp))
+            activity.write(
+                _build_log_text(entry.message_text, timestamp=entry.timestamp)
+            )
         self._protocol_activity_log = list(entries)
         self._refresh_activity_title()
 
@@ -1385,17 +1454,24 @@ class ControlRoomApp(App[None]):
             self._remember_activity_display_order(entry)
         return sorted(
             entries,
-            key=lambda entry: self._activity_display_order[self._activity_entry_key(entry)],
+            key=lambda entry: self._activity_display_order[
+                self._activity_entry_key(entry)
+            ],
         )
 
     def _trim_activity_display_order(self, entries: list[ActivityLogEntry]) -> None:
         retained = {self._activity_entry_key(entry) for entry in entries}
         self._activity_display_order = {
-            key: order for key, order in self._activity_display_order.items() if key in retained
+            key: order
+            for key, order in self._activity_display_order.items()
+            if key in retained
         }
 
     def _is_active_operator(self) -> bool:
-        return self._dependencies.data_source.current().session.client_role == "active_operator"
+        return (
+            self._dependencies.data_source.current().session.client_role
+            == "active_operator"
+        )
 
     def _check_routine_ready(self) -> bool:
         if self._backend.exit_detaches_remote_session():
@@ -1403,7 +1479,9 @@ class ControlRoomApp(App[None]):
                 self._log("[yellow]Observer session is read-only.[/]")
                 return False
             if self._routine_active:
-                self._refuse_busy("[yellow]A routine is already running — wait for it to finish[/]")
+                self._refuse_busy(
+                    "[yellow]A routine is already running — wait for it to finish[/]"
+                )
                 return False
             return True
         return _workers.check_routine_ready(self)
@@ -1441,7 +1519,8 @@ class ControlRoomApp(App[None]):
         if (
             not self._market.locked
             or force
-            or self._market_identity(market) == self._market_identity(self._presented_market)
+            or self._market_identity(market)
+            == self._market_identity(self._presented_market)
         ):
             self._presented_market = MarketData(
                 station=market.station,
@@ -1474,9 +1553,14 @@ class ControlRoomApp(App[None]):
         return _view_models.haul_panel_view_model(
             data.haul_session,
             current_balance=data.ship.credits,
-            today_totals=(None if self._backend.exit_detaches_remote_session() else
-                          self._haul_history_cache.current(self._config.control_room.haul_runs_file,
-                                                           now=datetime.now(SystemLocalTimezone()))),
+            today_totals=(
+                None
+                if self._backend.exit_detaches_remote_session()
+                else self._haul_history_cache.current(
+                    self._config.control_room.haul_runs_file,
+                    now=datetime.now(SystemLocalTimezone()),
+                )
+            ),
         )
 
     def _market_panel_view_model(self) -> _view_models.MarketPanelViewModel:
@@ -1505,7 +1589,9 @@ class ControlRoomApp(App[None]):
                 ]
         self._protocol_activity_log.append(entry)
         if len(self._protocol_activity_log) > self._activity_log_max_lines:
-            self._protocol_activity_log = self._protocol_activity_log[-self._activity_log_max_lines :]
+            self._protocol_activity_log = self._protocol_activity_log[
+                -self._activity_log_max_lines :
+            ]
         self._backend.publish_activity_log(entry)
         self._refresh_activity_title()
 
@@ -1544,7 +1630,9 @@ class ControlRoomApp(App[None]):
     def _finalize_completed_haul_run(self) -> None:
         _haul_tracking.finalize_completed_haul_run(self)
 
-    def _handle_haul_event(self, ev: dict[str, Any], *, station_before: str | None) -> None:
+    def _handle_haul_event(
+        self, ev: dict[str, Any], *, station_before: str | None
+    ) -> None:
         _haul_tracking.handle_haul_event(self, ev, station_before=station_before)
 
     def _announce_tts(self, message_id: AnnouncementId, /, **values: object) -> None:
@@ -1559,7 +1647,9 @@ class ControlRoomApp(App[None]):
             self._publish_announcement(message_id.value, rendered, dict(values))
         self._tts.announce(message_id, **values)
 
-    def _publish_announcement(self, announcement_id: str, text: str, values: dict[str, object]) -> None:
+    def _publish_announcement(
+        self, announcement_id: str, text: str, values: dict[str, object]
+    ) -> None:
         """Send a spoken line to pages and, on a peer, up to the hub."""
         announcement = build_announcement_event(
             announcement_id=announcement_id,
@@ -1568,23 +1658,36 @@ class ControlRoomApp(App[None]):
         )
         self._protocol_announcements.append(announcement)
         if len(self._protocol_announcements) > _PROTOCOL_ANNOUNCEMENT_CACHE_LIMIT:
-            self._protocol_announcements = self._protocol_announcements[-_PROTOCOL_ANNOUNCEMENT_CACHE_LIMIT :]
+            self._protocol_announcements = self._protocol_announcements[
+                -_PROTOCOL_ANNOUNCEMENT_CACHE_LIMIT:
+            ]
         self._backend.publish_announcement(announcement)
 
-    def _announce_tts_for_event(self, ev: dict[str, Any], *, station_before: str | None) -> None:
+    def _announce_tts_for_event(
+        self, ev: dict[str, Any], *, station_before: str | None
+    ) -> None:
         event = str(ev.get("event", ""))
         if event == "FSDTarget":
             system_name = str(ev.get("Name", "")).strip()
             if system_name:
-                self._announce_tts(AnnouncementId.FSD_TARGET_LOCKED, system_name=system_name)
+                self._announce_tts(
+                    AnnouncementId.FSD_TARGET_LOCKED, system_name=system_name
+                )
         elif event == "Docked":
             self._announce_tts(AnnouncementId.DOCKING_COMPLETE)
         elif event == "Undocked" and station_before and self._haul_stats.active:
             self._announce_tts(AnnouncementId.UNDOCKING)
-        elif event == "StartJump" and str(ev.get("JumpType", "")).lower() == "hyperspace":
-            system_name = str(ev.get("StarSystem", "")).strip() or str(self._ship.target or "").strip()
+        elif (
+            event == "StartJump" and str(ev.get("JumpType", "")).lower() == "hyperspace"
+        ):
+            system_name = (
+                str(ev.get("StarSystem", "")).strip()
+                or str(self._ship.target or "").strip()
+            )
             if system_name:
-                self._announce_tts(AnnouncementId.JUMP_INITIATED, system_name=system_name)
+                self._announce_tts(
+                    AnnouncementId.JUMP_INITIATED, system_name=system_name
+                )
         elif event == "FSDJump":
             system_name = str(ev.get("StarSystem", "")).strip()
             if system_name:
@@ -1596,7 +1699,9 @@ class ControlRoomApp(App[None]):
                 or str(ev.get("BodyName", "")).strip()
             )
             if station_name:
-                self._announce_tts(AnnouncementId.APPROACHING_STATION, station_name=station_name)
+                self._announce_tts(
+                    AnnouncementId.APPROACHING_STATION, station_name=station_name
+                )
         elif event == "MarketBuy":
             self._announce_tts(AnnouncementId.CARGO_LOADED)
         elif event == "MarketSell" and "TotalSale" in ev:
@@ -1661,7 +1766,9 @@ class ControlRoomApp(App[None]):
         if entry is None:
             return
         if entry.command != "haul" or _history.is_haul_search_entry(entry):
-            self._log("[dim]Only two-station haul loop entries can be saved as the default.[/]")
+            self._log(
+                "[dim]Only two-station haul loop entries can be saved as the default.[/]"
+            )
             return
         if _replay.default_haul_matches(self, entry):
             self._saved_state.default_haul = {}
@@ -1775,7 +1882,9 @@ class ControlRoomApp(App[None]):
             return
         if not self._exit_requested_once:
             self._exit_requested_once = True
-            self._log("[yellow]Ctrl-D received — press Ctrl-D again to exit control room.[/]")
+            self._log(
+                "[yellow]Ctrl-D received — press Ctrl-D again to exit control room.[/]"
+            )
             return
         self._exit_requested_once = False
         self._request_shutdown("Ctrl-D")
@@ -1801,29 +1910,41 @@ class ControlRoomApp(App[None]):
             return
         self._cancel_active_routine(source)
 
-    def _handle_routine_stop_request(self, source: str, *, stop_mode: RoutineStopMode) -> None:
+    def _handle_routine_stop_request(
+        self, source: str, *, stop_mode: RoutineStopMode
+    ) -> None:
         if self._cancel_prompt_flow(source):
             return
         self._cancel_active_routine(source, stop_mode=stop_mode)
 
     def _request_haul_pause(self, source: str) -> None:
         if self._active_routine_name != "haul" or not self._routine_active:
-            self._log(f"[yellow]{escape(source)} received — no active haul to pause.[/]")
+            self._log(
+                f"[yellow]{escape(source)} received — no active haul to pause.[/]"
+            )
             return
         if self._haul_paused:
-            self._log(f"[yellow]{escape(source)} received — haul is already paused at station.[/]")
+            self._log(
+                f"[yellow]{escape(source)} received — haul is already paused at station.[/]"
+            )
             return
         if self._haul_pause_requested:
-            self._log(f"[yellow]{escape(source)} received — haul pause is already pending.[/]")
+            self._log(
+                f"[yellow]{escape(source)} received — haul pause is already pending.[/]"
+            )
             return
         self._haul_pause_requested = True
-        self._log(f"[yellow]{escape(source)} received — haul will pause at the next station.[/]")
+        self._log(
+            f"[yellow]{escape(source)} received — haul will pause at the next station.[/]"
+        )
         self._announce_tts(AnnouncementId.HAUL_PAUSE_REQUESTED)
         self._publish_protocol_data_refresh()
 
     def _resume_haul(self, source: str) -> None:
         if self._active_routine_name != "haul" or not self._routine_active:
-            self._log(f"[yellow]{escape(source)} received — no active haul to resume.[/]")
+            self._log(
+                f"[yellow]{escape(source)} received — no active haul to resume.[/]"
+            )
             return
         if not self._haul_pause_requested and not self._haul_paused:
             self._log(f"[yellow]{escape(source)} received — haul is not paused.[/]")
@@ -1831,7 +1952,9 @@ class ControlRoomApp(App[None]):
         was_paused = self._haul_paused
         self._haul_pause_requested = False
         if not was_paused:
-            self._log(f"[yellow]{escape(source)} received — pending haul pause cancelled.[/]")
+            self._log(
+                f"[yellow]{escape(source)} received — pending haul pause cancelled.[/]"
+            )
         else:
             self._log(f"[yellow]{escape(source)} received — resuming haul.[/]")
         self._publish_protocol_data_refresh()
@@ -1842,7 +1965,9 @@ class ControlRoomApp(App[None]):
         if not self._haul_paused:
             self._haul_paused = True
             self._pause_haul_stats()
-            self._log(f"[yellow]Haul paused at station {station_index}; type `resume` to continue.[/]")
+            self._log(
+                f"[yellow]Haul paused at station {station_index}; type `resume` to continue.[/]"
+            )
             self._announce_tts(AnnouncementId.HAUL_PAUSED, station_index=station_index)
         self._publish_protocol_data_refresh()
 
@@ -1861,7 +1986,9 @@ class ControlRoomApp(App[None]):
             sleeper(0.5)
         self.call_from_thread(self._exit_haul_pause, station_index)
 
-    def _cancel_active_routine(self, source: str, *, stop_mode: RoutineStopMode = "toggle") -> None:
+    def _cancel_active_routine(
+        self, source: str, *, stop_mode: RoutineStopMode = "toggle"
+    ) -> None:
         if self._stop_haul_tracking(source):
             return
         if stop_mode == "after_run":
@@ -1873,12 +2000,16 @@ class ControlRoomApp(App[None]):
         if self._routine_worker is None:
             if self._backend.exit_detaches_remote_session() and self._routine_active:
                 self._dependencies.execution.cancel_active_routine()
-                self._log(f"[yellow]{escape(source)} received — cancelling active routine.[/]")
+                self._log(
+                    f"[yellow]{escape(source)} received — cancelling active routine.[/]"
+                )
                 return
             self._routine_active = False
             self._active_routine_name = None
             self._clear_pending_haul_stop()
-            self._log(f"[yellow]{escape(source)} received — no active routine to cancel.[/]")
+            self._log(
+                f"[yellow]{escape(source)} received — no active routine to cancel.[/]"
+            )
             return
         if self._active_routine_name == "haul" and not self._haul_stop_requested:
             self._haul_stop_requested = True
@@ -1887,7 +2018,10 @@ class ControlRoomApp(App[None]):
             )
             self._announce_tts(AnnouncementId.HAUL_STOP_AFTER_RUN)
             return
-        if self._active_routine_name == "multi_leg_haul" and not self._haul_stop_requested:
+        if (
+            self._active_routine_name == "multi_leg_haul"
+            and not self._haul_stop_requested
+        ):
             self._haul_stop_requested = True
             self._log(
                 f"[yellow]{escape(source)} received — multi-leg haul will stop at the next station boundary before departure.[/]"
@@ -1895,14 +2029,22 @@ class ControlRoomApp(App[None]):
             return
         if self._active_routine_name == "haul" and self._haul_stop_requested:
             self._haul_stop_requested = False
-            self._log(f"[yellow]{escape(source)} received again — cancelling haul immediately.[/]")
+            self._log(
+                f"[yellow]{escape(source)} received again — cancelling haul immediately.[/]"
+            )
             self._announce_tts(AnnouncementId.HAUL_CANCELLED)
-        elif self._active_routine_name == "multi_leg_haul" and self._haul_stop_requested:
+        elif (
+            self._active_routine_name == "multi_leg_haul" and self._haul_stop_requested
+        ):
             self._haul_stop_requested = False
-            self._log(f"[yellow]{escape(source)} received again — cancelling multi-leg haul immediately.[/]")
+            self._log(
+                f"[yellow]{escape(source)} received again — cancelling multi-leg haul immediately.[/]"
+            )
             self._announce_tts(AnnouncementId.HAUL_CANCELLED)
         else:
-            self._log(f"[yellow]{escape(source)} received — cancelling active routine.[/]")
+            self._log(
+                f"[yellow]{escape(source)} received — cancelling active routine.[/]"
+            )
             if self._active_routine_name in {"haul", "multi_leg_haul"}:
                 self._announce_tts(AnnouncementId.HAUL_CANCELLED)
         self._routine_worker.cancel()
@@ -1910,17 +2052,25 @@ class ControlRoomApp(App[None]):
     def _request_deferred_haul_stop(self, source: str) -> None:
         if self._routine_worker is None:
             if self._backend.exit_detaches_remote_session() and self._routine_active:
-                self._dependencies.execution.cancel_active_routine(stop_mode="after_run")
-                self._log(f"[yellow]{escape(source)} received — requesting haul stop after this run.[/]")
+                self._dependencies.execution.cancel_active_routine(
+                    stop_mode="after_run"
+                )
+                self._log(
+                    f"[yellow]{escape(source)} received — requesting haul stop after this run.[/]"
+                )
                 return
             self._routine_active = False
             self._active_routine_name = None
             self._clear_pending_haul_stop()
-            self._log(f"[yellow]{escape(source)} received — no active routine to stop.[/]")
+            self._log(
+                f"[yellow]{escape(source)} received — no active routine to stop.[/]"
+            )
             return
         if self._active_routine_name == "haul":
             if self._haul_stop_requested:
-                self._log(f"[yellow]{escape(source)} received — haul stop after this run is already pending.[/]")
+                self._log(
+                    f"[yellow]{escape(source)} received — haul stop after this run is already pending.[/]"
+                )
                 return
             self._haul_stop_requested = True
             self._log(
@@ -1930,7 +2080,9 @@ class ControlRoomApp(App[None]):
             return
         if self._active_routine_name == "multi_leg_haul":
             if self._haul_stop_requested:
-                self._log(f"[yellow]{escape(source)} received — multi-leg haul stop is already pending.[/]")
+                self._log(
+                    f"[yellow]{escape(source)} received — multi-leg haul stop is already pending.[/]"
+                )
                 return
             self._haul_stop_requested = True
             self._log(
@@ -1946,28 +2098,40 @@ class ControlRoomApp(App[None]):
         if self._routine_worker is None:
             if self._backend.exit_detaches_remote_session() and self._routine_active:
                 self._dependencies.execution.cancel_active_routine(stop_mode="now")
-                self._log(f"[yellow]{escape(source)} received — cancelling active routine immediately.[/]")
+                self._log(
+                    f"[yellow]{escape(source)} received — cancelling active routine immediately.[/]"
+                )
                 return
             self._routine_active = False
             self._active_routine_name = None
             self._clear_pending_haul_stop()
-            self._log(f"[yellow]{escape(source)} received — no active routine to cancel.[/]")
+            self._log(
+                f"[yellow]{escape(source)} received — no active routine to cancel.[/]"
+            )
             return
         active_name = self._active_routine_name
         self._clear_pending_haul_stop()
         if active_name == "haul":
-            self._log(f"[yellow]{escape(source)} received — cancelling haul immediately.[/]")
+            self._log(
+                f"[yellow]{escape(source)} received — cancelling haul immediately.[/]"
+            )
             self._announce_tts(AnnouncementId.HAUL_CANCELLED)
         elif active_name == "multi_leg_haul":
-            self._log(f"[yellow]{escape(source)} received — cancelling multi-leg haul immediately.[/]")
+            self._log(
+                f"[yellow]{escape(source)} received — cancelling multi-leg haul immediately.[/]"
+            )
             self._announce_tts(AnnouncementId.HAUL_CANCELLED)
         else:
-            self._log(f"[yellow]{escape(source)} received — cancelling active routine immediately.[/]")
+            self._log(
+                f"[yellow]{escape(source)} received — cancelling active routine immediately.[/]"
+            )
         self._routine_worker.cancel()
 
     def _stop_haul_tracking(self, source: str) -> bool:
         # Track only runs no routine, so every stop (now, after run, Ctrl-C) ends the tracking instead.
-        if self._routine_active or not (self._haul_stats.tracking and self._haul_stats.active):
+        if self._routine_active or not (
+            self._haul_stats.tracking and self._haul_stats.active
+        ):
             return False
         self._stop_haul_stats()
         self._log(f"[yellow]{escape(source)} received — stopped tracking the haul.[/]")
@@ -1997,7 +2161,9 @@ class ControlRoomApp(App[None]):
             command_input = self.query_one("#cmd", Input)
         except Exception:
             return
-        command_input.placeholder = "Enter = leave routine running | cancel = stop routine and exit | no = stay"
+        command_input.placeholder = (
+            "Enter = leave routine running | cancel = stop routine and exit | no = stay"
+        )
 
     def _handle_exit_prompt_input(self, raw: str) -> None:
         value = raw.strip().lower()
@@ -2033,7 +2199,10 @@ class ControlRoomApp(App[None]):
         handle.write(json.dumps(ev))
         handle.write("\n")
         self._journal_artifact_log_pending_writes += 1
-        if self._journal_artifact_log_pending_writes >= _JOURNAL_ARTIFACT_LOG_FLUSH_EVERY:
+        if (
+            self._journal_artifact_log_pending_writes
+            >= _JOURNAL_ARTIFACT_LOG_FLUSH_EVERY
+        ):
             self._flush_journal_artifact_log()
 
     def _debug_log(self, event: str, /, **fields: object) -> None:
@@ -2044,7 +2213,9 @@ class ControlRoomApp(App[None]):
         }
         try:
             self._debug_artifact_log_path.parent.mkdir(parents=True, exist_ok=True)
-            with self._debug_artifact_log_path.open("a", encoding="utf-8", buffering=1) as handle:
+            with self._debug_artifact_log_path.open(
+                "a", encoding="utf-8", buffering=1
+            ) as handle:
                 handle.write(json.dumps(payload, ensure_ascii=True))
                 handle.write("\n")
         except OSError:
@@ -2097,7 +2268,11 @@ class ControlRoomApp(App[None]):
         self.exit()
 
     def action_open_history(self) -> None:
-        if self._haul_prompt_step or self._haul_confirm_buy_station or self._dest_prompt_destination:
+        if (
+            self._haul_prompt_step
+            or self._haul_confirm_buy_station
+            or self._dest_prompt_destination
+        ):
             return
         if self._resume_open:
             self._close_resume_picker()
@@ -2172,7 +2347,11 @@ class ControlRoomApp(App[None]):
                 if self._resume_filter:
                     self._resume_filter = self._resume_filter[:-1]
                     self._refresh_resume_picker()
-            elif event.character and event.character.isprintable() and len(event.character) == 1:
+            elif (
+                event.character
+                and event.character.isprintable()
+                and len(event.character) == 1
+            ):
                 event.prevent_default()
                 self._resume_filter = self._resume_filter + event.character
                 self._refresh_resume_picker()
@@ -2185,7 +2364,11 @@ class ControlRoomApp(App[None]):
                 cmd_input.value = ""
                 self._handle_exit_prompt_input(raw)
             return
-        if self._haul_prompt_step or self._haul_confirm_buy_station or self._dest_prompt_destination:
+        if (
+            self._haul_prompt_step
+            or self._haul_confirm_buy_station
+            or self._dest_prompt_destination
+        ):
             if event.key == "enter":
                 event.prevent_default()
                 cmd_input = self.query_one("#cmd", Input)
@@ -2230,7 +2413,11 @@ class ControlRoomApp(App[None]):
             self._handle_exit_prompt_input(raw)
             return
 
-        if self._haul_prompt_step or self._haul_confirm_buy_station or self._dest_prompt_destination:
+        if (
+            self._haul_prompt_step
+            or self._haul_confirm_buy_station
+            or self._dest_prompt_destination
+        ):
             self._submit_prompt_input(raw)
             return
 
@@ -2331,7 +2518,9 @@ class ControlRoomApp(App[None]):
     def _handle_haul_confirm_prompt(self, value: str) -> None:
         self._dependencies.execution.handle_haul_confirm_prompt(value)
 
-    def _parse_optional_nonnegative_float(self, raw: str, *, default: float, label: str) -> float | None:
+    def _parse_optional_nonnegative_float(
+        self, raw: str, *, default: float, label: str
+    ) -> float | None:
         return _prompts.parse_optional_nonnegative_float(
             self,
             raw,
@@ -2339,20 +2528,27 @@ class ControlRoomApp(App[None]):
             label=label,
         )
 
-
-    def on_option_list_option_highlighted(self, message: OptionList.OptionHighlighted) -> None:
+    def on_option_list_option_highlighted(
+        self, message: OptionList.OptionHighlighted
+    ) -> None:
         if message.option_list.id == "resume-list":
             _replay.sync_selected_resume_entry_from_widget(self)
             self._update_resume_detail()
         elif message.option_list.id == "trade-route-list":
             highlighted = message.option_list.highlighted
-            if highlighted is None or highlighted < 0 or highlighted >= len(self._trade_routes.routes):
+            if (
+                highlighted is None
+                or highlighted < 0
+                or highlighted >= len(self._trade_routes.routes)
+            ):
                 return
             route = self._trade_routes.routes[highlighted]
             self._selected_trade_route_index = route.index
             self._update_trade_route_detail(route)
 
-    def on_option_list_option_selected(self, message: OptionList.OptionSelected) -> None:
+    def on_option_list_option_selected(
+        self, message: OptionList.OptionSelected
+    ) -> None:
         if message.option_list.id == "resume-list":
             self._resume_execute_selected()
         elif message.option_list.id == "trade-route-list":
@@ -2373,10 +2569,10 @@ def _is_loopback_ipv4(host: str) -> bool:
 # them to us. VPN tunnels (Cloudflare WARP in particular) park local endpoints
 # in 198.18/15, and CGNAT/link-local ranges are unreachable from the LAN too.
 _EXCLUDED_LAN_NETWORKS = (
-    ipaddress.ip_network("127.0.0.0/8"),      # loopback
-    ipaddress.ip_network("169.254.0.0/16"),   # link-local
-    ipaddress.ip_network("100.64.0.0/10"),    # CGNAT (also used by Tailscale)
-    ipaddress.ip_network("198.18.0.0/15"),    # RFC 2544 benchmark; used by WARP
+    ipaddress.ip_network("127.0.0.0/8"),  # loopback
+    ipaddress.ip_network("169.254.0.0/16"),  # link-local
+    ipaddress.ip_network("100.64.0.0/10"),  # CGNAT (also used by Tailscale)
+    ipaddress.ip_network("198.18.0.0/15"),  # RFC 2544 benchmark; used by WARP
 )
 
 _PRIVATE_LAN_NETWORKS = (
@@ -2438,7 +2634,9 @@ def _ranked_lan_hosts(candidates: list[str]) -> list[str]:
 def _detect_lan_host() -> str:
     candidates = _route_ipv4()
     try:
-        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET, socket.SOCK_STREAM):
+        for info in socket.getaddrinfo(
+            socket.gethostname(), None, socket.AF_INET, socket.SOCK_STREAM
+        ):
             candidates.append(info[4][0])
     except OSError:
         pass
@@ -2462,7 +2660,9 @@ def _no_lan_hosts() -> list[str]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="EDControlRoom Control Room — live TUI")
+    parser = argparse.ArgumentParser(
+        description="EDControlRoom Control Room — live TUI"
+    )
     parser.add_argument(
         "mode",
         nargs="?",
@@ -2471,7 +2671,11 @@ def main() -> None:
     )
     parser.add_argument("target", nargs="?", help="server host[:port] for connect mode")
     parser.add_argument("--config", default="config.toml")
-    parser.add_argument("--market", metavar="FILTER", help="initial market filter (e.g. --market aluminium)")
+    parser.add_argument(
+        "--market",
+        metavar="FILTER",
+        help="initial market filter (e.g. --market aluminium)",
+    )
     parser.add_argument("--host", help="serve bind host (default: 127.0.0.1)")
     parser.add_argument(
         "--lan",
@@ -2479,7 +2683,9 @@ def main() -> None:
         help="serve on the detected non-loopback LAN IPv4 address",
     )
     parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--token", help="shared access token for serve/connect observer mode")
+    parser.add_argument(
+        "--token", help="shared access token for serve/connect observer mode"
+    )
     parser.add_argument(
         "--no-tts",
         action="store_true",
@@ -2591,10 +2797,14 @@ def main() -> None:
     snapshot = None
     if store is not None and loaded.config.eddn.snapshot_url:
         snapshot = start_snapshot_refresh(
-            store, manifest_url=loaded.config.eddn.snapshot_url,
+            store,
+            manifest_url=loaded.config.eddn.snapshot_url,
             refresh_s=loaded.config.eddn.snapshot_refresh_hours * 3600,
-            listener_on=lambda: False, max_age_s=loaded.config.eddn.max_age_days * 86400,
-            urlopen=urlopen, now=time.time, log=snapshot_log,
+            listener_on=lambda: False,
+            max_age_s=loaded.config.eddn.max_age_days * 86400,
+            urlopen=urlopen,
+            now=time.time,
+            log=snapshot_log,
             stop=threading.Event(),
         )
     previous_sigint = signal.getsignal(signal.SIGINT)

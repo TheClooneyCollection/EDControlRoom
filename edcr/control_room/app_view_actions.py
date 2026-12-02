@@ -56,7 +56,11 @@ class ControlRoomAppTradeRoutePickerActionDependencies:
         if selected_index is None:
             return None
         return next(
-            (route for route in self._app._trade_routes.routes if route.index == selected_index),
+            (
+                route
+                for route in self._app._trade_routes.routes
+                if route.index == selected_index
+            ),
             None,
         )
 
@@ -91,5 +95,7 @@ class ControlRoomAppTradeRoutePickerActionDependencies:
 def build_control_room_app_view_actions(app: ControlRoomApp) -> ControlRoomViewActions:
     return ControlRoomViewActions(
         market=MarketPanelViewActions(ControlRoomAppMarketPanelActionDependencies(app)),
-        trade_routes=TradeRoutePickerViewActions(ControlRoomAppTradeRoutePickerActionDependencies(app)),
+        trade_routes=TradeRoutePickerViewActions(
+            ControlRoomAppTradeRoutePickerActionDependencies(app)
+        ),
     )

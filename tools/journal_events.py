@@ -1,4 +1,5 @@
 """Count the journal events in the store, per node and event, without starting the Control Room."""
+
 from __future__ import annotations
 
 import argparse
@@ -29,7 +30,9 @@ def main(argv: list[str] | None) -> int:
             " datetime(MAX(timestamp), 'unixepoch') FROM journal_event GROUP BY node_id ORDER BY 2 DESC"
         ).fetchall()
         for node_id, count, files, first, last in nodes:
-            print(f"{node_id}: {count:,} events in {files} files, {first} to {last} UTC")
+            print(
+                f"{node_id}: {count:,} events in {files} files, {first} to {last} UTC"
+            )
             for event, n in db.execute(
                 "SELECT event, COUNT(*) FROM journal_event WHERE node_id = ? GROUP BY event ORDER BY 2 DESC LIMIT ?",
                 (node_id, args.top),

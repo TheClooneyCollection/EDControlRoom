@@ -15,6 +15,7 @@ the node stops speaking its own callouts; see `edcr.hub.voice`).
 Peer to hub: `channel` (channel, message), `read_response` (id, status, body), `node_state` (state),
 and `callout` (text: each callout the node speaks, for the hub to voice; see `edcr.hub.voice`).
 """
+
 from __future__ import annotations
 
 import itertools
@@ -29,24 +30,41 @@ from edcr.hub.protocol import LinkReply
 from edcr.hub.voice import CALLOUT_FRAME, VOICE_MUTE_FRAME, callout_text
 
 # The page reads a hub relays to the node a page looks at; everything else the hub answers itself.
-NODE_READS = frozenset({
-    "/api/input-timing",
-    "/api/route-compare",
-    "/api/route-compare/config",
-    "/api/spansh-route",
-    # The node's own journal trade ledger, shown beside the hub's central haul history.
-    "/api/journal-ledger",
-})
+NODE_READS = frozenset(
+    {
+        "/api/input-timing",
+        "/api/route-compare",
+        "/api/route-compare/config",
+        "/api/spansh-route",
+        # The node's own journal trade ledger, shown beside the hub's central haul history.
+        "/api/journal-ledger",
+    }
+)
 # Reads that ask Spansh and can take minutes.
 SLOW_READS = frozenset({"/api/route-compare", "/api/spansh-route"})
 # The page actions a hub relays to the node a page drives (POST, JSON body).
 NODE_ACTIONS = frozenset({"/api/command", "/api/stop", "/api/input-timing"})
 # Session commands that search or plot and can take minutes; the rest answer at once.
-SLOW_COMMANDS = frozenset({"command.search_haul_routes", "command.dispatch_route_all_in_one",
-                           "command.dispatch_spansh_route"})
+SLOW_COMMANDS = frozenset(
+    {
+        "command.search_haul_routes",
+        "command.dispatch_route_all_in_one",
+        "command.dispatch_spansh_route",
+    }
+)
 # Frames from the hub that belong to the relay.
 ROUTE_RECOMMENDATION_FRAME = "route_recommendation"
-HUB_RELAY_FRAMES = frozenset({"channel_open", "channel_close", "channel_command", "read", "act", VOICE_MUTE_FRAME, ROUTE_RECOMMENDATION_FRAME})
+HUB_RELAY_FRAMES = frozenset(
+    {
+        "channel_open",
+        "channel_close",
+        "channel_command",
+        "read",
+        "act",
+        VOICE_MUTE_FRAME,
+        ROUTE_RECOMMENDATION_FRAME,
+    }
+)
 # Frames from a peer that belong to the relay.
 RELAY_FRAMES = frozenset({"channel", "read_response", "node_state"})
 
@@ -64,12 +82,16 @@ class NodeOffline(OSError):
 
 def relay_error(message_id: Any, error_code: str, error_message: str) -> dict[str, Any]:
     """A session `response.error` for a relayed command, shaped as the server's own."""
-    return protocol_message("response.error", {
-        "error_code": error_code,
-        "error_message": error_message,
-        "recommended_action": "Check the node and its activity log, then try again.",
-        "retryable": True,
-    }, correlation_message_id=str(message_id) if message_id is not None else None)
+    return protocol_message(
+        "response.error",
+        {
+            "error_code": error_code,
+            "error_message": error_message,
+            "recommended_action": "Check the node and its activity log, then try again.",
+            "retryable": True,
+        },
+        correlation_message_id=str(message_id) if message_id is not None else None,
+    )
 
 
 def node_state(data: object) -> dict[str, Any]:
@@ -81,10 +103,16 @@ def node_state(data: object) -> dict[str, Any]:
     return {
         "selected_route": asdict(selected) if selected is not None else None,
         "current_system": getattr(ship, "system", None) or "",
-        "ship": {"id": getattr(ship, "ship_id", None), "type": getattr(ship, "ship_type", None),
-                 "name": getattr(ship, "ship_name", None), "cargo_capacity": getattr(ship, "cargo_capacity", None),
-                 "laden_jump_range_ly": getattr(ship, "laden_jump_range_ly", None)},
-        "routine": getattr(routine, "active_routine_name", None) if getattr(routine, "routine_active", False) else None,
+        "ship": {
+            "id": getattr(ship, "ship_id", None),
+            "type": getattr(ship, "ship_type", None),
+            "name": getattr(ship, "ship_name", None),
+            "cargo_capacity": getattr(ship, "cargo_capacity", None),
+            "laden_jump_range_ly": getattr(ship, "laden_jump_range_ly", None),
+        },
+        "routine": getattr(routine, "active_routine_name", None)
+        if getattr(routine, "routine_active", False)
+        else None,
     }
 
 
@@ -117,7 +145,13 @@ class HubRelay:
     event loop; tests answer inside the call, so the lock is reentrant.
     """
 
-    def __init__(self, *, log: Callable[[str], None], read_timeout_s: float, slow_read_timeout_s: float) -> None:
+    def __init__(
+        self,
+        *,
+        log: Callable[[str], None],
+        read_timeout_s: float,
+        slow_read_timeout_s: float,
+    ) -> None:
         self._log = log
         self._read_timeout_s = read_timeout_s
         self._slow_read_timeout_s = slow_read_timeout_s
@@ -146,7 +180,9 @@ class HubRelay:
                 return
             del self._links[node_id]
             ended = self._end_node(node_id)
-            failed = [waiter for waiter in self._waiters.values() if waiter.node_id == node_id]
+            failed = [
+                waiter for waiter in self._waiters.values() if waiter.node_id == node_id
+            ]
             for waiter in failed:
                 waiter.error = "the link closed"
                 waiter.done.set()
@@ -154,7 +190,11 @@ class HubRelay:
             channel.end("the link closed")
 
     def _end_node(self, node_id: str) -> list[_Channel]:
-        ended = [channel_id for channel_id, channel in self._channels.items() if channel.node_id == node_id]
+        ended = [
+            channel_id
+            for channel_id, channel in self._channels.items()
+            if channel.node_id == node_id
+        ]
         return [self._channels.pop(channel_id) for channel_id in ended]
 
     def name(self, node_id: str) -> str:
@@ -173,7 +213,9 @@ class HubRelay:
                 return False
         return True
 
-    def open_channel(self, node_id: str, client_name: str, deliver: Deliver, end: End) -> str:
+    def open_channel(
+        self, node_id: str, client_name: str, deliver: Deliver, end: End
+    ) -> str:
         """Start streaming the node's session to a page; raises NodeOffline when it is not linked."""
         with self._lock:
             link = self._links.get(node_id)
@@ -182,7 +224,13 @@ class HubRelay:
             channel_id = f"channel-{next(self._ids)}"
             self._channels[channel_id] = _Channel(node_id, deliver, end)
             try:
-                link.send({"type": "channel_open", "channel": channel_id, "client_name": client_name})
+                link.send(
+                    {
+                        "type": "channel_open",
+                        "channel": channel_id,
+                        "client_name": client_name,
+                    }
+                )
             except Exception as exc:
                 self._channels.pop(channel_id, None)
                 raise NodeOffline(f"the link closed: {exc}") from exc
@@ -197,12 +245,18 @@ class HubRelay:
                 return
             try:
                 link.send({"type": "channel_close", "channel": channel_id})
-            except Exception:  # The link is going down; the peer drops every channel then.
+            except (
+                Exception
+            ):  # The link is going down; the peer drops every channel then.
                 pass
 
     def command_timeout_s(self, message_type: str) -> float:
         """How long a page waits for the node to answer a session command before it is told it failed."""
-        return self._slow_read_timeout_s if message_type in SLOW_COMMANDS else self._read_timeout_s
+        return (
+            self._slow_read_timeout_s
+            if message_type in SLOW_COMMANDS
+            else self._read_timeout_s
+        )
 
     def command(self, channel_id: str, message: dict[str, Any]) -> None:
         """Send a page's session command down its channel; the answer comes back as a channel message.
@@ -213,7 +267,13 @@ class HubRelay:
             if link is None:
                 raise NodeOffline("not linked to the hub")
             try:
-                link.send({"type": "channel_command", "channel": channel_id, "message": message})
+                link.send(
+                    {
+                        "type": "channel_command",
+                        "channel": channel_id,
+                        "message": message,
+                    }
+                )
             except Exception as exc:
                 raise NodeOffline(f"the link closed: {exc}") from exc
 
@@ -221,14 +281,20 @@ class HubRelay:
         """Answer one allowlisted page read on the node; blocks, raises NodeOffline."""
         if path not in NODE_READS:
             return LinkReply(403, {"detail": f"{path} is not read from other nodes"})
-        timeout_s = self._slow_read_timeout_s if path in SLOW_READS else self._read_timeout_s
-        return self._ask(node_id, {"type": "read", "path": path, "params": params}, timeout_s)
+        timeout_s = (
+            self._slow_read_timeout_s if path in SLOW_READS else self._read_timeout_s
+        )
+        return self._ask(
+            node_id, {"type": "read", "path": path, "params": params}, timeout_s
+        )
 
     def act(self, node_id: str, path: str, body: Any) -> LinkReply:
         """Run one allowlisted page action (command, stop) on the node; blocks, raises NodeOffline."""
         if path not in NODE_ACTIONS:
             return LinkReply(403, {"detail": f"{path} is not run on other nodes"})
-        return self._ask(node_id, {"type": "act", "path": path, "body": body}, self._read_timeout_s)
+        return self._ask(
+            node_id, {"type": "act", "path": path, "body": body}, self._read_timeout_s
+        )
 
     def _ask(self, node_id: str, frame: dict[str, Any], timeout_s: float) -> LinkReply:
         with self._lock:
@@ -259,13 +325,19 @@ class HubRelay:
             message = frame.get("message")
             with self._lock:
                 channel = self._channels.get(str(frame.get("channel")))
-            if channel is not None and channel.node_id == node_id and isinstance(message, dict):
+            if (
+                channel is not None
+                and channel.node_id == node_id
+                and isinstance(message, dict)
+            ):
                 channel.deliver(message)
         elif kind == "read_response":
             with self._lock:
                 waiter = self._waiters.get(str(frame.get("id")))
             if waiter is not None and waiter.node_id == node_id:
-                waiter.reply = LinkReply(int(frame.get("status") or 0), frame.get("body"))
+                waiter.reply = LinkReply(
+                    int(frame.get("status") or 0), frame.get("body")
+                )
                 waiter.done.set()
 
 
@@ -355,7 +427,9 @@ class PeerRelay:
             self._mute(frame.get("muted") is True)
         elif kind == ROUTE_RECOMMENDATION_FRAME:
             try:
-                recommendation = RouteRecommendations.from_payload(frame["recommendations"])
+                recommendation = RouteRecommendations.from_payload(
+                    frame["recommendations"]
+                )
             except (KeyError, TypeError, ValueError) as exc:
                 self._log(f"Invalid route recommendation: {exc}")
             else:
@@ -390,13 +464,18 @@ class PeerRelay:
                 return
             self._muted = muted
             self._set_muted(muted)
-        self._log("The hub voices this node: its own speakers are muted" if muted
-                  else "This node speaks its own callouts again")
+        self._log(
+            "The hub voices this node: its own speakers are muted"
+            if muted
+            else "This node speaks its own callouts again"
+        )
 
     def _queue_command(self, channel_id: str, message: Any) -> None:
         with self._lock:
             if channel_id not in self._channels:
-                self._log(f"Hub command for channel {channel_id}, which is not open here: dropped")
+                self._log(
+                    f"Hub command for channel {channel_id}, which is not open here: dropped"
+                )
                 return
             self._commands.setdefault(channel_id, []).append(message)
             if channel_id in self._running:
@@ -417,18 +496,33 @@ class PeerRelay:
             if answer is not None:
                 with self._lock:
                     if channel_id in self._channels:
-                        self._try_send({"type": "channel", "channel": channel_id, "message": answer})
+                        self._try_send(
+                            {
+                                "type": "channel",
+                                "channel": channel_id,
+                                "message": answer,
+                            }
+                        )
 
     def _command(self, channel_id: str, message: Any) -> dict[str, Any] | None:
-        if not isinstance(message, dict) or not str(message.get("message_type", "")).startswith("command."):
-            message_id = message.get("message_id") if isinstance(message, dict) else None
-            return relay_error(message_id, "invalid_command", "Only command messages run on a node.")
+        if not isinstance(message, dict) or not str(
+            message.get("message_type", "")
+        ).startswith("command."):
+            message_id = (
+                message.get("message_id") if isinstance(message, dict) else None
+            )
+            return relay_error(
+                message_id, "invalid_command", "Only command messages run on a node."
+            )
         try:
             return self._answer_command(channel_id, message)
         except Exception as exc:  # One failed command must not end the link.
             self._log(f"Hub command {message.get('message_type')} failed: {exc}")
-            return relay_error(message.get("message_id"), "command_execution_failed",
-                               str(exc) or type(exc).__name__)
+            return relay_error(
+                message.get("message_id"),
+                "command_execution_failed",
+                str(exc) or type(exc).__name__,
+            )
 
     def _open(self, channel_id: str) -> None:
         # Held while the first messages go out, so broker events wait behind the hydrate.
@@ -442,11 +536,19 @@ class PeerRelay:
             def deliver(message: dict[str, Any]) -> None:
                 with self._lock:
                     if channel_id in self._channels:
-                        self._try_send({"type": "channel", "channel": channel_id, "message": message})
+                        self._try_send(
+                            {
+                                "type": "channel",
+                                "channel": channel_id,
+                                "message": message,
+                            }
+                        )
 
             self._channels[channel_id] = self._add_listener(deliver)
             for message in self._open_session(channel_id):
-                self._try_send({"type": "channel", "channel": channel_id, "message": message})
+                self._try_send(
+                    {"type": "channel", "channel": channel_id, "message": message}
+                )
 
     def _read(self, read_id: Any, path: str, params: Any) -> None:
         if path not in NODE_READS:
@@ -455,11 +557,20 @@ class PeerRelay:
             reply = LinkReply(400, {"detail": "read params must be an object"})
         else:
             try:
-                reply = self._answer_read(path, {str(key): str(value) for key, value in params.items()})
+                reply = self._answer_read(
+                    path, {str(key): str(value) for key, value in params.items()}
+                )
             except Exception as exc:  # One failed read must not end the link.
                 self._log(f"Hub read {path} failed: {exc}")
                 reply = LinkReply(500, {"detail": str(exc) or type(exc).__name__})
-        self._try_send({"type": "read_response", "id": read_id, "status": reply.status, "body": reply.body})
+        self._try_send(
+            {
+                "type": "read_response",
+                "id": read_id,
+                "status": reply.status,
+                "body": reply.body,
+            }
+        )
 
     def _act(self, read_id: Any, path: str, body: Any) -> None:
         if path not in NODE_ACTIONS:
@@ -470,7 +581,14 @@ class PeerRelay:
             except Exception as exc:  # One failed action must not end the link.
                 self._log(f"Hub action {path} failed: {exc}")
                 reply = LinkReply(500, {"detail": str(exc) or type(exc).__name__})
-        self._try_send({"type": "read_response", "id": read_id, "status": reply.status, "body": reply.body})
+        self._try_send(
+            {
+                "type": "read_response",
+                "id": read_id,
+                "status": reply.status,
+                "body": reply.body,
+            }
+        )
 
     def _on_event(self, message: dict[str, Any]) -> None:
         text = callout_text(message)
@@ -494,5 +612,7 @@ class PeerRelay:
             return
         try:
             send(frame)
-        except Exception:  # A broken link: the link thread notices and tears every channel down.
+        except (
+            Exception
+        ):  # A broken link: the link thread notices and tears every channel down.
             pass

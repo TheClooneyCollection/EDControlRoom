@@ -1,4 +1,5 @@
 """Haul routine launchers."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -128,7 +129,8 @@ def cmd_haul(
         start_selected_haul_route(
             app,
             skip_delay=skip_delay,
-            raw_command=raw_command or f"{'!' if skip_delay else ''}haul {action}".strip(),
+            raw_command=raw_command
+            or f"{'!' if skip_delay else ''}haul {action}".strip(),
             track=action == "track",
         )
         return
@@ -146,12 +148,15 @@ def cmd_haul(
             app,
             route_index=route_index,
             skip_delay=skip_delay,
-            raw_command=raw_command or f"{'!' if skip_delay else ''}haul route {route_index}".strip(),
+            raw_command=raw_command
+            or f"{'!' if skip_delay else ''}haul route {route_index}".strip(),
         )
         return
     if parts and parts[0].lower() == "search":
         if app._routine_active:
-            app._refuse_busy("[yellow]A routine is already running — wait for it to finish[/]")
+            app._refuse_busy(
+                "[yellow]A routine is already running — wait for it to finish[/]"
+            )
             return
         search_rest = parts[1].strip() if len(parts) > 1 else ""
         if search_rest.lower().startswith("url "):
@@ -169,30 +174,42 @@ def cmd_haul(
                 system_name=system_name,
                 query_params=query_params,
                 skip_delay=skip_delay,
-                raw_command=raw_command or f"{'!' if skip_delay else ''}haul search url {query_url}".strip(),
+                raw_command=raw_command
+                or f"{'!' if skip_delay else ''}haul search url {query_url}".strip(),
             )
             return
         if search_rest.lower() == "home":
             system_name = app._config.control_room.home_system.strip()
             if not system_name:
-                app._log(f"[red]{escape(error_text.render(app._config, 'home_not_set'))}[/]")
+                app._log(
+                    f"[red]{escape(error_text.render(app._config, 'home_not_set'))}[/]"
+                )
                 return
         else:
-            system_name = search_rest if search_rest else (app._ship.system or "").strip()
+            system_name = (
+                search_rest if search_rest else (app._ship.system or "").strip()
+            )
         if not system_name:
-            app._log("[red]haul search needs a system name, or the current ship system must be known.[/]")
+            app._log(
+                "[red]haul search needs a system name, or the current ship system must be known.[/]"
+            )
             return
         app._start_haul_search_prompt(
             system_name=system_name,
             seed=None,
             skip_delay=skip_delay,
-            raw_command=raw_command or f"{'!' if skip_delay else ''}haul search {system_name}".strip(),
+            raw_command=raw_command
+            or f"{'!' if skip_delay else ''}haul search {system_name}".strip(),
         )
         return
     if not app._check_routine_ready():
         return
     if parts and parts[0].lower() == "load":
-        source = Path(parts[1].strip()) if len(parts) > 1 and parts[1].strip() else DEFAULT_HAUL_CONFIG_PATH
+        source = (
+            Path(parts[1].strip())
+            if len(parts) > 1 and parts[1].strip()
+            else DEFAULT_HAUL_CONFIG_PATH
+        )
         try:
             app._haul_params = load_haul_config(source)
         except (FileNotFoundError, HaulConfigError) as exc:
@@ -202,7 +219,8 @@ def cmd_haul(
         dispatch_haul_loop(
             app,
             skip_delay=skip_delay,
-            raw_command=raw_command or f"{'!' if skip_delay else ''}haul load {source}".strip(),
+            raw_command=raw_command
+            or f"{'!' if skip_delay else ''}haul load {source}".strip(),
         )
         return
     if not station_1_buying:
@@ -228,7 +246,9 @@ def load_haul_from_trade_route(
     skip_delay: bool = False,
     raw_command: str | None = None,
 ) -> None:
-    route = next((item for item in app._trade_routes.routes if item.index == route_index), None)
+    route = next(
+        (item for item in app._trade_routes.routes if item.index == route_index), None
+    )
     if route is None:
         app._log(f"[red]No trade-route result #{route_index} is loaded.[/]")
         return
@@ -275,7 +295,9 @@ def start_selected_haul_route(
 ) -> None:
     route = selected_or_saved_trade_route(app)
     if route is None:
-        app._log("[red]No selected haul route is available. Run `haul search`, select a result, then use `haul start`.[/]")
+        app._log(
+            "[red]No selected haul route is available. Run `haul search`, select a result, then use `haul start`.[/]"
+        )
         return
     if not route.source_buy_commodity:
         app._log(
@@ -305,7 +327,9 @@ def track_haul(
 ) -> None:
     """Track only: count the commander's own hauling from the journal, with no routine and no keys."""
     if app._routine_active:
-        app._refuse_busy("[yellow]A routine is already running: stop it before tracking[/]")
+        app._refuse_busy(
+            "[yellow]A routine is already running: stop it before tracking[/]"
+        )
         return
     app._clear_pending_haul_stop()
     app._set_haul_phase(None, None)
@@ -327,7 +351,10 @@ def track_haul(
 def selected_or_saved_trade_route(app: HaulHost) -> TradeRoute | None:
     selected_index = app._selected_trade_route_index
     if selected_index is not None:
-        route = next((item for item in app._trade_routes.routes if item.index == selected_index), None)
+        route = next(
+            (item for item in app._trade_routes.routes if item.index == selected_index),
+            None,
+        )
         if route is not None:
             return route
     return app._saved_state.selected_trade_route
@@ -351,7 +378,9 @@ def open_trade_route_picker(app: HaulHost) -> None:
     if not app._trade_routes.routes:
         return
     app._trade_route_picker_open = True
-    if app._selected_trade_route_index not in {route.index for route in app._trade_routes.routes}:
+    if app._selected_trade_route_index not in {
+        route.index for route in app._trade_routes.routes
+    }:
         app._selected_trade_route_index = app._trade_routes.routes[0].index
     app._refresh_trade_routes()
 
@@ -363,7 +392,9 @@ def close_trade_route_picker(app: HaulHost) -> None:
     app._refresh_trade_routes()
 
 
-def _set_trade_routes_loading(app: HaulHost, *, system_name: str, query_url: str) -> None:
+def _set_trade_routes_loading(
+    app: HaulHost, *, system_name: str, query_url: str
+) -> None:
     app._trade_routes = TradeRoutesData(
         system_name=system_name,
         query_url=query_url,
@@ -395,7 +426,9 @@ def _set_trade_routes_loaded(app: HaulHost, result) -> None:
             first_route_profit_per_hour=(
                 first_route.profit_per_hour if first_route is not None else None
             ),
-            first_route_raw_text=(first_route.raw_text if first_route is not None else ""),
+            first_route_raw_text=(
+                first_route.raw_text if first_route is not None else ""
+            ),
         )
     app._trade_routes = TradeRoutesData(
         system_name=result.system_name,
@@ -405,7 +438,9 @@ def _set_trade_routes_loaded(app: HaulHost, result) -> None:
         error=None,
         routes=list(result.routes),
     )
-    app._selected_trade_route_index = app._trade_routes.routes[0].index if app._trade_routes.routes else None
+    app._selected_trade_route_index = (
+        app._trade_routes.routes[0].index if app._trade_routes.routes else None
+    )
     app._trade_route_picker_open = bool(app._trade_routes.routes)
     app._presented_trade_route_query_url = result.query_url
     app._presented_trade_route_searched_at = result.searched_at
@@ -413,7 +448,9 @@ def _set_trade_routes_loaded(app: HaulHost, result) -> None:
     app._publish_protocol_data_refresh()
 
 
-def _set_trade_routes_error(app: HaulHost, *, system_name: str, query_url: str, message: str) -> None:
+def _set_trade_routes_error(
+    app: HaulHost, *, system_name: str, query_url: str, message: str
+) -> None:
     app._trade_routes = TradeRoutesData(
         system_name=system_name,
         query_url=query_url,
@@ -450,7 +487,8 @@ def dispatch_haul_search(
     }
     app._record_history_entry(
         CommandHistoryEntry(
-            raw=raw_command or f"{'!' if skip_delay else ''}haul search {system_name}".strip(),
+            raw=raw_command
+            or f"{'!' if skip_delay else ''}haul search {system_name}".strip(),
             command="haul",
             params=history_params,
             timestamp=now_iso(),
@@ -508,13 +546,17 @@ def dispatch_haul_loop(
     station_1 = app._haul_params.get("station_1", "")
     station_1_system = app._haul_params.get("station_1_system", "")
     station_1_manual_landing = _haul_param_as_bool(
-        app._haul_params.get("station_1_manual_landing", app._haul_params.get("station_1_on_land", ""))
+        app._haul_params.get(
+            "station_1_manual_landing", app._haul_params.get("station_1_on_land", "")
+        )
     )
     station_2_buying = app._haul_params.get("station_2_buying", "")
     station_2 = app._haul_params.get("station_2", "")
     station_2_system = app._haul_params.get("station_2_system", "")
     station_2_manual_landing = _haul_param_as_bool(
-        app._haul_params.get("station_2_manual_landing", app._haul_params.get("station_2_on_land", ""))
+        app._haul_params.get(
+            "station_2_manual_landing", app._haul_params.get("station_2_on_land", "")
+        )
     )
     route_profit_per_trip = app._haul_params.get("route_profit_per_trip", "")
     galaxy_map_settle_raw = app._haul_params.get("galaxy_map_settle", "")
@@ -522,17 +564,23 @@ def dispatch_haul_loop(
 
     if not station_1 and app._ship.station:
         station_1 = app._ship.station
-        app._log(f"[dim]Station 1 defaulting to current station: [cyan]{escape(station_1)}[/][/]")
+        app._log(
+            f"[dim]Station 1 defaulting to current station: [cyan]{escape(station_1)}[/][/]"
+        )
     if not station_1_system and app._ship.system:
         station_1_system = app._ship.system
-        app._log(f"[dim]Station 1 system defaulting to current system: [cyan]{escape(station_1_system)}[/][/]")
+        app._log(
+            f"[dim]Station 1 system defaulting to current system: [cyan]{escape(station_1_system)}[/][/]"
+        )
     if (
         (not station_1_buying and not station_2_buying)
         or not station_1
         or not station_2
         or not station_2_system
     ):
-        app._log(f"[red]{escape(error_text.render(app._config, 'haul_params_required'))}[/]")
+        app._log(
+            f"[red]{escape(error_text.render(app._config, 'haul_params_required'))}[/]"
+        )
         return
 
     if app._haul_params.get("mode") == "track":
@@ -599,24 +647,30 @@ def dispatch_haul_loop(
     )
     app._clear_pending_haul_stop()
 
-    app._record_history_entry(CommandHistoryEntry(
-        raw=raw_command or f"{'!' if skip_delay else ''}haul {station_1_buying}",
-        command="haul",
-        params={
-            "station_1_buying": station_1_buying,
-            "station_1": station_1,
-            "station_1_system": station_1_system,
-            "station_1_manual_landing": "true" if station_1_manual_landing else "false",
-            "station_2_buying": station_2_buying,
-            "station_2": station_2,
-            "station_2_system": station_2_system,
-            "station_2_manual_landing": "true" if station_2_manual_landing else "false",
-            "route_profit_per_trip": route_profit_per_trip,
-            "galaxy_map_settle": str(galaxy_map_settle),
-            "dock_timeout": str(dock_timeout),
-        },
-        timestamp=now_iso(),
-    ))
+    app._record_history_entry(
+        CommandHistoryEntry(
+            raw=raw_command or f"{'!' if skip_delay else ''}haul {station_1_buying}",
+            command="haul",
+            params={
+                "station_1_buying": station_1_buying,
+                "station_1": station_1,
+                "station_1_system": station_1_system,
+                "station_1_manual_landing": "true"
+                if station_1_manual_landing
+                else "false",
+                "station_2_buying": station_2_buying,
+                "station_2": station_2,
+                "station_2_system": station_2_system,
+                "station_2_manual_landing": "true"
+                if station_2_manual_landing
+                else "false",
+                "route_profit_per_trip": route_profit_per_trip,
+                "galaxy_map_settle": str(galaxy_map_settle),
+                "dock_timeout": str(dock_timeout),
+            },
+            timestamp=now_iso(),
+        )
+    )
 
     label_parts = [
         (
@@ -639,7 +693,9 @@ def dispatch_haul_loop(
     if station_2_manual_landing:
         label_parts.append("station 2 landing: [cyan]manual[/]")
     if route_profit_per_trip:
-        label_parts.append(f"route trip profit: [green]{escape(route_profit_per_trip)}[/]")
+        label_parts.append(
+            f"route trip profit: [green]{escape(route_profit_per_trip)}[/]"
+        )
     label_parts.append(f"map settle: [cyan]{galaxy_map_settle:.1f}s[/]")
     label_parts.append(f"dock timeout: [cyan]{dock_timeout:.1f}s[/]")
 
@@ -664,7 +720,9 @@ def dispatch_haul_loop(
             route=route,
             stop_requested_fn=lambda: app._haul_stop_requested,
             pause_requested_fn=lambda: app._haul_pause_requested,
-            pause_fn=lambda phase: app._wait_for_haul_resume(_project_two_way_phase(phase)[1] or 0),
+            pause_fn=lambda phase: app._wait_for_haul_resume(
+                _project_two_way_phase(phase)[1] or 0
+            ),
             phase_updated_fn=lambda phase: app.call_from_thread(
                 set_routine_haul_phase,
                 app,
@@ -727,12 +785,14 @@ def dispatch_multi_leg_haul(
         request_timeout_s=20.0,
     )
     app._clear_pending_haul_stop()
-    app._record_history_entry(CommandHistoryEntry(
-        raw=raw_command or f"{'!' if skip_delay else ''}multi_leg_haul {source}",
-        command="multi_leg_haul",
-        params={"source": source},
-        timestamp=now_iso(),
-    ))
+    app._record_history_entry(
+        CommandHistoryEntry(
+            raw=raw_command or f"{'!' if skip_delay else ''}multi_leg_haul {source}",
+            command="multi_leg_haul",
+            params={"source": source},
+            timestamp=now_iso(),
+        )
+    )
 
     route_label = f"{definition.route_name} ({definition.total_legs} legs)"
     route_source = definition.source_provider or "json"

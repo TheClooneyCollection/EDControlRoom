@@ -9,7 +9,9 @@ def event_from_message(
     message_type = str(message.get("message_type", ""))
     payload = _mapping(message.get("payload", {}))
     if message_type == "event.activity_log_appended":
-        return ActivityLogAppendedEvent(entry=_activity_log_entry(_mapping(payload["entry"])))
+        return ActivityLogAppendedEvent(
+            entry=_activity_log_entry(_mapping(payload["entry"]))
+        )
     if message_type == "event.announcement_emitted":
         raw_values = payload.get("message_values", {})
         values_mapping = _mapping(raw_values) if isinstance(raw_values, dict) else {}

@@ -1,4 +1,5 @@
 """Write, publish or fetch a compressed market snapshot and manifest."""
+
 from __future__ import annotations
 
 import argparse
@@ -38,9 +39,17 @@ def main(argv: list[str] | None) -> int:
     write = commands.add_parser("write", help="Write a snapshot from a database")
     write.add_argument("db_path", type=Path)
     write.add_argument("out_dir", type=Path)
-    write.add_argument("--no-services", action="store_true", help="Exclude station services")
-    write.add_argument("--keep", type=positive_int, help="Keep the newest N snapshots (default: keep all)")
-    publishing = commands.add_parser("publish", help="Publish to an S3-compatible bucket")
+    write.add_argument(
+        "--no-services", action="store_true", help="Exclude station services"
+    )
+    write.add_argument(
+        "--keep",
+        type=positive_int,
+        help="Keep the newest N snapshots (default: keep all)",
+    )
+    publishing = commands.add_parser(
+        "publish", help="Publish to an S3-compatible bucket"
+    )
     publishing.add_argument("db_path", type=Path)
     publishing.add_argument("--work-dir", type=Path)
     publishing.add_argument("--keep", type=int)
@@ -48,23 +57,42 @@ def main(argv: list[str] | None) -> int:
     fetching = commands.add_parser("fetch", help="Download and merge a market snapshot")
     fetching.add_argument("manifest_url")
     fetching.add_argument("db_path", type=Path)
-    fetching.add_argument("--max-age-days", type=float, default=EddnConfig().max_age_days)
+    fetching.add_argument(
+        "--max-age-days", type=float, default=EddnConfig().max_age_days
+    )
     args = parser.parse_args(argv)
     started = perf_counter()
     try:
         if args.command == "fetch":
             with closing(EddnStore.open(args.db_path)) as store:
-                result = fetch_and_import(args.manifest_url, store, urlopen=urlopen, now=time,
-                                          max_age_s=args.max_age_days * 86400, known_file=None)
+                result = fetch_and_import(
+                    args.manifest_url,
+                    store,
+                    urlopen=urlopen,
+                    now=time,
+                    max_age_s=args.max_age_days * 86400,
+                    known_file=None,
+                )
             assert result is not None
-            age = time() - datetime.fromisoformat(result.created_at.replace("Z", "+00:00")).timestamp()
-            print(f"{result.file}: {result.bytes / 1_000_000:.2f} MB, snapshot age {age / 3600:.1f} h, "
-                  f"imported {result.counts.markets} markets, {result.counts.prices} prices, "
-                  f"{result.seconds:.3f} seconds")
+            age = (
+                time()
+                - datetime.fromisoformat(
+                    result.created_at.replace("Z", "+00:00")
+                ).timestamp()
+            )
+            print(
+                f"{result.file}: {result.bytes / 1_000_000:.2f} MB, snapshot age {age / 3600:.1f} h, "
+                f"imported {result.counts.markets} markets, {result.counts.prices} prices, "
+                f"{result.seconds:.3f} seconds"
+            )
             return 0
         if args.command == "write":
-            manifest = write_snapshot(args.db_path, args.out_dir, now=lambda: datetime.now(timezone.utc),
-                                      include_services=not args.no_services)
+            manifest = write_snapshot(
+                args.db_path,
+                args.out_dir,
+                now=lambda: datetime.now(timezone.utc),
+                include_services=not args.no_services,
+            )
             if args.keep is not None:
                 prune_snapshots(args.out_dir, args.keep)
         else:
@@ -76,19 +104,29 @@ def main(argv: list[str] | None) -> int:
                 settings = replace(settings, work_dir=args.work_dir)
 
             def show_upload(item: Upload) -> None:
-                print(f"PUT s3://{settings.bucket}/{item.key}  {item.path.stat().st_size} B  "
-                      f"{item.content_type}  {item.cache_control}")
+                print(
+                    f"PUT s3://{settings.bucket}/{item.key}  {item.path.stat().st_size} B  "
+                    f"{item.content_type}  {item.cache_control}"
+                )
 
             uploader = show_upload if args.dry_run else boto3_uploader(settings)
-            manifest = publish(args.db_path, settings.work_dir, settings, upload=uploader,
-                               now=lambda: datetime.now(timezone.utc)).manifest
+            manifest = publish(
+                args.db_path,
+                settings.work_dir,
+                settings,
+                upload=uploader,
+                now=lambda: datetime.now(timezone.utc),
+            ).manifest
     except Exception as error:
         # CLI boundary includes optional SDK/network errors without importing botocore.
         print("Snapshot failed: " + " ".join(str(error).splitlines()), file=sys.stderr)
         return 1
     print(json.dumps(manifest))
-    print(f"{manifest['markets']} markets, {manifest['prices']} prices, "
-          f"{manifest['bytes'] / 1_000_000:.2f} MB, {perf_counter() - started:.3f} seconds", file=sys.stderr)
+    print(
+        f"{manifest['markets']} markets, {manifest['prices']} prices, "
+        f"{manifest['bytes'] / 1_000_000:.2f} MB, {perf_counter() - started:.3f} seconds",
+        file=sys.stderr,
+    )
     return 0
 
 

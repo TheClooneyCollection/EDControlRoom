@@ -37,7 +37,9 @@ def _waypoint(system: str, *, neutron: bool = False) -> RouteWaypoint:
         system=system,
         star_class=None,
         neutron_boost=neutron,
-        x=0.0, y=0.0, z=0.0,
+        x=0.0,
+        y=0.0,
+        z=0.0,
         ly_from_prev=0.0,
         jumps_from_prev=1,
     )
@@ -53,7 +55,9 @@ def _route(systems: list[tuple[str, bool]]) -> Route:
         source="spansh",
         source_system=systems[0][0],
         destination_system=systems[-1][0],
-        metadata=SpanshMetadata(efficiency=60, supercharge_multiplier=6, galaxy_map_visits=len(systems) - 1),
+        metadata=SpanshMetadata(
+            efficiency=60, supercharge_multiplier=6, galaxy_map_visits=len(systems) - 1
+        ),
     )
 
 
@@ -124,10 +128,12 @@ class SpanshRouteTests(unittest.TestCase):
     def test_happy_path_two_hops_announces_neutron(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             journal_dir = Path(tmp)
-            watcher = FakeWatcher([
-                [{"event": "FSDJump", "StarSystem": "Neutron A"}],
-                [{"event": "FSDJump", "StarSystem": "Xinca"}],
-            ])
+            watcher = FakeWatcher(
+                [
+                    [{"event": "FSDJump", "StarSystem": "Neutron A"}],
+                    [{"event": "FSDJump", "StarSystem": "Xinca"}],
+                ]
+            )
             announcements: list[tuple[AnnouncementId, dict]] = []
             runtime = _runtime(
                 journal_dir,
@@ -140,28 +146,40 @@ class SpanshRouteTests(unittest.TestCase):
                 route=_route([("Sol", False), ("Neutron A", True), ("Xinca", False)]),
             )
         self.assertEqual(result.dispatch.status, "ok")
-        neutron_events = [a for a in announcements if a[0] == AnnouncementId.SPANSH_NEUTRON_WAYPOINT_SET]
+        neutron_events = [
+            a
+            for a in announcements
+            if a[0] == AnnouncementId.SPANSH_NEUTRON_WAYPOINT_SET
+        ]
         self.assertEqual(len(neutron_events), 1)
         self.assertEqual(neutron_events[0][1]["system_name"], "Neutron A")
-        completes = [a for a in announcements if a[0] == AnnouncementId.SPANSH_ROUTE_COMPLETE]
+        completes = [
+            a for a in announcements if a[0] == AnnouncementId.SPANSH_ROUTE_COMPLETE
+        ]
         self.assertEqual(len(completes), 1)
         self.assertEqual(completes[0][1]["system_name"], "Xinca")
 
     def test_arrival_short_circuits_regardless_of_elapsed_time(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             journal_dir = Path(tmp)
+
             # time_fn jumps forward by an hour per tick to prove there is no
             # per-hop deadline gating the arrival wait.
             def fast_time():
                 t = [0.0]
+
                 def now() -> float:
                     value = t[0]
                     t[0] += 3600.0
                     return value
+
                 return now
-            watcher = FakeWatcher([
-                [{"event": "FSDJump", "StarSystem": "Xinca"}],
-            ])
+
+            watcher = FakeWatcher(
+                [
+                    [{"event": "FSDJump", "StarSystem": "Xinca"}],
+                ]
+            )
             runtime = RoutineRuntime(
                 controls=FakeShipControls(),
                 watcher=watcher,
@@ -187,31 +205,43 @@ class SpanshRouteTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             journal_dir = Path(tmp)
             _write_market_json(journal_dir, station="Jameson Memorial", system="Sol")
-            watcher = FakeWatcher([
-                [{"event": "FSDJump", "StarSystem": "Neutron A"}],
-                [{"event": "FSDJump", "StarSystem": "Xinca"}],
-            ])
+            watcher = FakeWatcher(
+                [
+                    [{"event": "FSDJump", "StarSystem": "Neutron A"}],
+                    [{"event": "FSDJump", "StarSystem": "Xinca"}],
+                ]
+            )
             runtime = _runtime(journal_dir, FakeShipControls(), watcher)
-            with patch(
-                "edcr.routines.spansh_route.undock_and_route_to_system",
-                return_value=_ok_result("undock_and_route_to_system"),
-            ) as undock_mock, patch(
-                "edcr.routines.spansh_route.depart_system_to_route"
-            ) as depart_mock, patch(
-                "edcr.routines.spansh_route.set_galaxy_map_destination_for_transit",
-                return_value=True,
-            ) as set_map_mock:
+            with (
+                patch(
+                    "edcr.routines.spansh_route.undock_and_route_to_system",
+                    return_value=_ok_result("undock_and_route_to_system"),
+                ) as undock_mock,
+                patch(
+                    "edcr.routines.spansh_route.depart_system_to_route"
+                ) as depart_mock,
+                patch(
+                    "edcr.routines.spansh_route.set_galaxy_map_destination_for_transit",
+                    return_value=True,
+                ) as set_map_mock,
+            ):
                 result = fly_spansh_route(
                     runtime,
-                    route=_route([("Sol", False), ("Neutron A", False), ("Xinca", False)]),
+                    route=_route(
+                        [("Sol", False), ("Neutron A", False), ("Xinca", False)]
+                    ),
                 )
         self.assertEqual(result.dispatch.status, "ok")
         undock_mock.assert_called_once()
-        self.assertEqual(undock_mock.call_args.kwargs["destination_system"], "Neutron A")
+        self.assertEqual(
+            undock_mock.call_args.kwargs["destination_system"], "Neutron A"
+        )
         depart_mock.assert_not_called()
         # Waypoint 1 should not be double-set via the galaxy-map primitive;
         # only remaining waypoints (index 2+) get set here.
-        set_systems = [call.kwargs["destination_system"] for call in set_map_mock.call_args_list]
+        set_systems = [
+            call.kwargs["destination_system"] for call in set_map_mock.call_args_list
+        ]
         self.assertEqual(set_systems, ["Xinca"])
 
     def test_normal_space_start_uses_depart_primitive_for_first_hop(self) -> None:
@@ -221,36 +251,51 @@ class SpanshRouteTests(unittest.TestCase):
             # in_space -> normal_space.
             log = journal_dir / "Journal.2026-07-13T000000.01.log"
             log.write_text(
-                json.dumps({"event": "Location", "StarSystem": "Sol", "Docked": False}) + "\n",
+                json.dumps({"event": "Location", "StarSystem": "Sol", "Docked": False})
+                + "\n",
                 encoding="utf-8",
             )
-            watcher = FakeWatcher([
-                [{"event": "FSDJump", "StarSystem": "Neutron A"}],
-                [{"event": "FSDJump", "StarSystem": "Xinca"}],
-            ])
+            watcher = FakeWatcher(
+                [
+                    [{"event": "FSDJump", "StarSystem": "Neutron A"}],
+                    [{"event": "FSDJump", "StarSystem": "Xinca"}],
+                ]
+            )
             runtime = _runtime(journal_dir, FakeShipControls(), watcher)
-            with patch(
-                "edcr.routines.spansh_route.read_ship_position"
-            ) as position_mock, patch(
-                "edcr.routines.spansh_route.undock_and_route_to_system"
-            ) as undock_mock, patch(
-                "edcr.routines.spansh_route.depart_system_to_route",
-                return_value=_ok_result("depart_system"),
-            ) as depart_mock, patch(
-                "edcr.routines.spansh_route.set_galaxy_map_destination_for_transit",
-                return_value=True,
-            ) as set_map_mock:
+            with (
+                patch("edcr.routines.spansh_route.read_ship_position") as position_mock,
+                patch(
+                    "edcr.routines.spansh_route.undock_and_route_to_system"
+                ) as undock_mock,
+                patch(
+                    "edcr.routines.spansh_route.depart_system_to_route",
+                    return_value=_ok_result("depart_system"),
+                ) as depart_mock,
+                patch(
+                    "edcr.routines.spansh_route.set_galaxy_map_destination_for_transit",
+                    return_value=True,
+                ) as set_map_mock,
+            ):
                 from edcr.routines.transit import ShipPosition
-                position_mock.return_value = ShipPosition(status="normal_space", station="", system="Sol")
+
+                position_mock.return_value = ShipPosition(
+                    status="normal_space", station="", system="Sol"
+                )
                 result = fly_spansh_route(
                     runtime,
-                    route=_route([("Sol", False), ("Neutron A", False), ("Xinca", False)]),
+                    route=_route(
+                        [("Sol", False), ("Neutron A", False), ("Xinca", False)]
+                    ),
                 )
         self.assertEqual(result.dispatch.status, "ok")
         depart_mock.assert_called_once()
-        self.assertEqual(depart_mock.call_args.kwargs["destination_system"], "Neutron A")
+        self.assertEqual(
+            depart_mock.call_args.kwargs["destination_system"], "Neutron A"
+        )
         undock_mock.assert_not_called()
-        set_systems = [call.kwargs["destination_system"] for call in set_map_mock.call_args_list]
+        set_systems = [
+            call.kwargs["destination_system"] for call in set_map_mock.call_args_list
+        ]
         self.assertEqual(set_systems, ["Xinca"])
 
     def test_docked_start_propagates_undock_failure(self) -> None:
@@ -260,7 +305,9 @@ class SpanshRouteTests(unittest.TestCase):
             runtime = _runtime(journal_dir, FakeShipControls(), FakeWatcher([]))
             failure = RoutineResult(
                 action="undock",
-                dispatch=ActionDispatchResult(action="undock", status="error", reason="stuck"),
+                dispatch=ActionDispatchResult(
+                    action="undock", status="error", reason="stuck"
+                ),
             )
             with patch(
                 "edcr.routines.spansh_route.undock_and_route_to_system",

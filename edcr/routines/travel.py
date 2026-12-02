@@ -28,10 +28,16 @@ class TravelDestination:
 
     @property
     def label(self) -> str:
-        return f"{self.station} ({self.system})" if self.station and self.system else self.station or self.system
+        return (
+            f"{self.station} ({self.system})"
+            if self.station and self.system
+            else self.station or self.system
+        )
 
 
-def travel_to_station(runtime: RoutineRuntime, *, destination: TravelDestination) -> RoutineResult:
+def travel_to_station(
+    runtime: RoutineRuntime, *, destination: TravelDestination
+) -> RoutineResult:
     if not destination.system.strip():
         raise ValueError("travel destination system is required")
 
@@ -42,7 +48,9 @@ def travel_to_station(runtime: RoutineRuntime, *, destination: TravelDestination
         f"status={position.status}, station={position.station!r}, system={position.system!r}, "
         f"target={destination.label!r}"
     )
-    if not destination.station.strip() and _same_system(position.system, destination.system):
+    if not destination.station.strip() and _same_system(
+        position.system, destination.system
+    ):
         return _travel_system_arrival(runtime, destination, assume_arrived=True)
 
     if position.status == "docked":
@@ -95,10 +103,14 @@ def travel_to_station(runtime: RoutineRuntime, *, destination: TravelDestination
                 failure = guard_hardpoints(runtime)
                 if failure is not None:
                     return failure
-                runtime.progress_fn("Route confirmed from supercruise - engaging hyperspace...")
+                runtime.progress_fn(
+                    "Route confirmed from supercruise - engaging hyperspace..."
+                )
                 engage_fsd_and_confirm_charging(runtime, supercruise_fallback=False)
             else:
-                runtime.progress_fn("Skipping automatic FSD engage because the galaxy-map route is unconfirmed.")
+                runtime.progress_fn(
+                    "Skipping automatic FSD engage because the galaxy-map route is unconfirmed."
+                )
         if not destination.station.strip():
             return _travel_system_arrival(
                 runtime,
@@ -111,7 +123,9 @@ def travel_to_station(runtime: RoutineRuntime, *, destination: TravelDestination
             assume_arrived=_same_system(position.system, destination.system),
         )
 
-    runtime.progress_fn("Travel start location is unknown; waiting for route or approach journal events.")
+    runtime.progress_fn(
+        "Travel start location is unknown; waiting for route or approach journal events."
+    )
     if not destination.station.strip():
         return _travel_system_arrival(runtime, destination, assume_arrived=False)
     return _travel_transit(runtime, destination, assume_arrived=False)
@@ -126,7 +140,9 @@ def _travel_system_arrival(
     if assume_arrived:
         runtime.progress_fn(f"Already in {destination.system} system; travel complete.")
     else:
-        runtime.progress_fn(f"Waiting for hyperspace arrival in {destination.system} system...")
+        runtime.progress_fn(
+            f"Waiting for hyperspace arrival in {destination.system} system..."
+        )
         arrival_observed, pending_events = wait_for_arrival_or_approach_event(
             runtime.watcher,
             destination_system=destination.system,
@@ -170,7 +186,9 @@ def _travel_transit(
     if result.dispatch.status == "ok":
         return RoutineResult(
             action="travel",
-            dispatch=ActionDispatchResult(action="travel", status="ok", reason=result.dispatch.reason),
+            dispatch=ActionDispatchResult(
+                action="travel", status="ok", reason=result.dispatch.reason
+            ),
             details={
                 "system": destination.system,
                 "station": destination.station,
@@ -180,7 +198,9 @@ def _travel_transit(
     return result
 
 
-def _set_route_from_supercruise(runtime: RoutineRuntime, destination_system: str) -> bool:
+def _set_route_from_supercruise(
+    runtime: RoutineRuntime, destination_system: str
+) -> bool:
     runtime.progress_fn(f"Setting galaxy map destination: {destination_system}...")
     return set_galaxy_map_destination_for_transit(
         runtime=runtime,

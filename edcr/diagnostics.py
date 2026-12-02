@@ -19,7 +19,9 @@ class DiagnosticsOptions:
     repeat: int = 1
 
 
-def run_diagnostics(config: AppConfig, options: DiagnosticsOptions) -> dict[str, object]:
+def run_diagnostics(
+    config: AppConfig, options: DiagnosticsOptions
+) -> dict[str, object]:
     runtime = build_runtime_context(config)
     try:
         effective_journal_dir = runtime.journal.effective_path
@@ -77,12 +79,17 @@ def run_diagnostics(config: AppConfig, options: DiagnosticsOptions) -> dict[str,
                     "resolved_count": len(bindings),
                     "missing_count": len(missing),
                 }
-                result["bindings"] = {name: binding.to_dict() for name, binding in sorted(bindings.items())}
+                result["bindings"] = {
+                    name: binding.to_dict()
+                    for name, binding in sorted(bindings.items())
+                }
                 result["missing_bindings"] = missing
         else:
             result["bindings_result"] = {
                 "status": "not_available",
-                "path": str(effective_bindings_file) if effective_bindings_file else None,
+                "path": str(effective_bindings_file)
+                if effective_bindings_file
+                else None,
                 "reason": runtime.bindings.effective["reason"],
             }
 

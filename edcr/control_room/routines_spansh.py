@@ -1,4 +1,5 @@
 """Neutron travel routine launcher."""
+
 from __future__ import annotations
 
 from rich.markup import escape
@@ -38,29 +39,44 @@ def dispatch_spansh_route(
         galaxy_map_settle_s=app._config.controls.galaxy_map_settle_seconds,
     )
 
-    destination_system = route.destination_system or (route.waypoints[-1].system if route.waypoints else "")
+    destination_system = route.destination_system or (
+        route.waypoints[-1].system if route.waypoints else ""
+    )
 
-    app._record_history_entry(CommandHistoryEntry(
-        raw=raw_command or _spansh_raw_command(destination_system=destination_system, station=station, skip_delay=skip_delay),
-        command="spansh_route",
-        params={
-            "destination_system": destination_system,
-            "station": station,
-            "waypoint_count": str(len(route.waypoints)),
-        },
-        timestamp=now_iso(),
-    ))
+    app._record_history_entry(
+        CommandHistoryEntry(
+            raw=raw_command
+            or _spansh_raw_command(
+                destination_system=destination_system,
+                station=station,
+                skip_delay=skip_delay,
+            ),
+            command="spansh_route",
+            params={
+                "destination_system": destination_system,
+                "station": station,
+                "waypoint_count": str(len(route.waypoints)),
+            },
+            timestamp=now_iso(),
+        )
+    )
 
     app._start_delayed_routine(
-        description=_spansh_description(destination_system=destination_system, station=station),
-        start_message=_spansh_start_message(destination_system=destination_system, station=station),
+        description=_spansh_description(
+            destination_system=destination_system, station=station
+        ),
+        start_message=_spansh_start_message(
+            destination_system=destination_system, station=station
+        ),
         skip_delay=skip_delay,
         fn=lambda: fly_spansh_route(runtime, route=route, station=station),
         active_routine_name="spansh_route",
     )
 
 
-def _spansh_raw_command(*, destination_system: str, station: str, skip_delay: bool) -> str:
+def _spansh_raw_command(
+    *, destination_system: str, station: str, skip_delay: bool
+) -> str:
     prefix = "!" if skip_delay else ""
     if station:
         return f"{prefix}spansh {destination_system} / {station}"

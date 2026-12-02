@@ -8,7 +8,15 @@ from typing import Any, Callable, Protocol
 from edcr.control_room.models import HaulStats, RuntimeUIState, ShipState
 from edcr.control_room.rendering import fmt_duration
 from edcr.control_room_state import ControlRoomState
-from edcr.haul_history import WARNING_IDS, begin_run, abort_run, close_run, record_event, snapshot_duration, utc_timestamp
+from edcr.haul_history import (
+    WARNING_IDS,
+    begin_run,
+    abort_run,
+    close_run,
+    record_event,
+    snapshot_duration,
+    utc_timestamp,
+)
 from edcr.routines import RoutineResult
 from edcr.status import ShipStatus
 from edcr.tts import AnnouncementId, format_credits_short
@@ -32,15 +40,21 @@ class HaulTrackingHost(Protocol):
     def _laden_jump_range_ly(self) -> float: ...
     def _refresh_haul_stats(self) -> None: ...
     def _save_saved_state(self) -> None: ...
-    def _announce_tts(self, message_id: AnnouncementId, /, **values: object) -> None: ...
+    def _announce_tts(
+        self, message_id: AnnouncementId, /, **values: object
+    ) -> None: ...
     def _set_haul_phase(self, phase: str | None, station_index: int | None) -> None: ...
 
 
 def ship_record(ship: ShipState, laden_jump_range_ly: float) -> dict[str, Any]:
     """The ship a haul run is flown in, as stored on its history row."""
     return {
-        "id": ship.ship_id, "type": ship.ship_type, "name": ship.ship_name, "ident": ship.ship_ident,
-        "cargo_capacity": ship.cargo_capacity, "max_jump_range_ly": ship.max_jump_range_ly,
+        "id": ship.ship_id,
+        "type": ship.ship_type,
+        "name": ship.ship_name,
+        "ident": ship.ship_ident,
+        "cargo_capacity": ship.cargo_capacity,
+        "max_jump_range_ly": ship.max_jump_range_ly,
         "laden_jump_range_ly": laden_jump_range_ly,
     }
 
@@ -61,11 +75,25 @@ def start_haul_stats(
         and app._ship.station
         and app._ship.station.lower() == station_1.lower()
     )
-    timing_route = tuple(str(value).casefold() for value in (
-        station_1, station_2, station_1_buying, station_2_buying, app._ship.ship_id, tracking, 'journal-stages-v1'))
+    timing_route = tuple(
+        str(value).casefold()
+        for value in (
+            station_1,
+            station_2,
+            station_1_buying,
+            station_2_buying,
+            app._ship.ship_id,
+            tracking,
+            "journal-stages-v1",
+        )
+    )
     previous = app._haul_stats
-    if previous.suspended and previous.current_run is not None and _same_haul(
-        previous, (station_1_buying, station_2_buying, station_1, station_2)
+    if (
+        previous.suspended
+        and previous.current_run is not None
+        and _same_haul(
+            previous, (station_1_buying, station_2_buying, station_1, station_2)
+        )
     ):
         if previous.phase_times.route != timing_route:
             previous.phase_times = PhaseTimes(route=timing_route)
@@ -73,23 +101,38 @@ def start_haul_stats(
         previous.active = True
         previous.paused = True
         previous.tracking = tracking
-        previous.expected_profit_per_trip = parse_credit_amount(expected_profit_per_trip_text)
+        previous.expected_profit_per_trip = parse_credit_amount(
+            expected_profit_per_trip_text
+        )
         previous.expected_profit_per_trip_text = expected_profit_per_trip_text
         app._log("[green]Continuing the haul run left open when the haul ended.[/]")
         # Docking back at station 1 by hand while the haul was ended logs no `Docked` here.
-        returned = at_station_1 and previous.clean_run_active and not previous.docked_back_at_station_1
+        returned = (
+            at_station_1
+            and previous.clean_run_active
+            and not previous.docked_back_at_station_1
+        )
         if returned:
             previous.docked_back_at_station_1 = True
         resume_haul_stats(app)
         if returned and _sold_at_station_1_on_return(previous):
             finalize_completed_haul_run(app)
         return
-    abort_run(app._haul_stats, "new haul started over stale run", utc_timestamp(None), app._time_fn())
+    abort_run(
+        app._haul_stats,
+        "new haul started over stale run",
+        utc_timestamp(None),
+        app._time_fn(),
+    )
     if not previous.session_active or previous.suspended:
         previous = HaulStats(pending_runs=previous.pending_runs)
     started_at = app._time_fn()
     expected_profit_per_trip = parse_credit_amount(expected_profit_per_trip_text)
-    phase_times = previous.phase_times if previous.phase_times.route == timing_route else PhaseTimes(route=timing_route)
+    phase_times = (
+        previous.phase_times
+        if previous.phase_times.route == timing_route
+        else PhaseTimes(route=timing_route)
+    )
     app._haul_stats = HaulStats(
         phase_times=phase_times,
         pending_runs=previous.pending_runs,
@@ -127,22 +170,37 @@ def _sold_at_station_1_on_return(stats: HaulStats) -> bool:
     legs = (stats.current_run or {}).get("legs") or []
     station_1, station_2 = stats.station_1.casefold(), stats.station_2.casefold()
     visited_2 = any(leg["station"].casefold() == station_2 for leg in legs[:-1])
-    return bool(legs) and visited_2 and legs[-1]["station"].casefold() == station_1 and bool(legs[-1]["sells"])
+    return (
+        bool(legs)
+        and visited_2
+        and legs[-1]["station"].casefold() == station_1
+        and bool(legs[-1]["sells"])
+    )
 
 
 def _same_haul(stats: HaulStats, haul: tuple[str, str, str, str]) -> bool:
-    current = (stats.station_1_buying, stats.station_2_buying, stats.station_1, stats.station_2)
+    current = (
+        stats.station_1_buying,
+        stats.station_2_buying,
+        stats.station_1,
+        stats.station_2,
+    )
     return all(a.casefold() == b.casefold() for a, b in zip(current, haul))
 
 
 def _ensure_run(app: HaulTrackingHost) -> dict[str, Any]:
     stats = app._haul_stats
-    begin_run(stats, utc_timestamp(None), partial_start=not (
-        stats.clean_run_active or (
-            (app._ship.station or "").casefold() == stats.station_1.casefold()
-            and stats.waiting_for_station_1_departure
-        )
-    ))
+    begin_run(
+        stats,
+        utc_timestamp(None),
+        partial_start=not (
+            stats.clean_run_active
+            or (
+                (app._ship.station or "").casefold() == stats.station_1.casefold()
+                and stats.waiting_for_station_1_departure
+            )
+        ),
+    )
     row = stats.current_run
     assert row is not None
     row["ship"] = ship_record(app._ship, app._laden_jump_range_ly())
@@ -150,7 +208,9 @@ def _ensure_run(app: HaulTrackingHost) -> dict[str, Any]:
     for index in (1, 2):
         key = f"system_{index}"
         if not row["route"][key]:
-            row["route"][key] = app._saved_state.default_haul.get(f"station_{index}_system") or None
+            row["route"][key] = (
+                app._saved_state.default_haul.get(f"station_{index}_system") or None
+            )
     return row
 
 
@@ -163,13 +223,33 @@ def record_haul_warning(app: HaulTrackingHost, message_id: AnnouncementId) -> No
 
 # Keep only diagnostic scalars, never arbitrary objects or journal payloads. The fixed
 # key set and 512-character strings bound the row size even for malformed details.
-_FAILURE_DETAIL_KEYS = frozenset({
-    "phase", "exception_type", "attempt", "attempts", "attempt_count", "max_retries",
-    "gui_focus", "actual_gui_focus", "expected_gui_focus", "actual_focus", "expected_focus",
-    "docked", "confirm_launch_timeout_s", "dock_timeout_s", "undock_timeout_s",
-    "no_track_timeout_s", "timeout_s", "market_error", "expected_count", "actual_count",
-    "target", "side", "amount",
-})
+_FAILURE_DETAIL_KEYS = frozenset(
+    {
+        "phase",
+        "exception_type",
+        "attempt",
+        "attempts",
+        "attempt_count",
+        "max_retries",
+        "gui_focus",
+        "actual_gui_focus",
+        "expected_gui_focus",
+        "actual_focus",
+        "expected_focus",
+        "docked",
+        "confirm_launch_timeout_s",
+        "dock_timeout_s",
+        "undock_timeout_s",
+        "no_track_timeout_s",
+        "timeout_s",
+        "market_error",
+        "expected_count",
+        "actual_count",
+        "target",
+        "side",
+        "amount",
+    }
+)
 
 
 def failure_details(details: dict[str, Any]) -> tuple[dict[str, Any], int, list[str]]:
@@ -183,14 +263,19 @@ def failure_details(details: dict[str, Any]) -> tuple[dict[str, Any], int, list[
             retained[key] = value[:512]
             if len(value) > 512:
                 truncated.append(key)
-        elif (value is None or type(value) is bool
-              or (type(value) is int and value.bit_length() <= 64)
-              or (type(value) is float and math.isfinite(value))):
+        elif (
+            value is None
+            or type(value) is bool
+            or (type(value) is int and value.bit_length() <= 64)
+            or (type(value) is float and math.isfinite(value))
+        ):
             retained[key] = value
     return retained, len(details) - len(retained), truncated
 
 
-def fail_haul_run(app: HaulTrackingHost, result: RoutineResult, status: ShipStatus | None) -> None:
+def fail_haul_run(
+    app: HaulTrackingHost, result: RoutineResult, status: ShipStatus | None
+) -> None:
     """Persist a detected failure, including failures before the first trade."""
     if not app._haul_stats.active:
         return
@@ -355,7 +440,9 @@ def parse_credit_amount(value: str | None) -> int | None:
     return int(round(amount * multiplier))
 
 
-def _compare_completed_run_to_expected_route(app: HaulTrackingHost, stats: HaulStats) -> None:
+def _compare_completed_run_to_expected_route(
+    app: HaulTrackingHost, stats: HaulStats
+) -> None:
     expected = stats.expected_profit_per_trip
     actual = stats.last_run_profit
     if expected is None or actual is None:
@@ -400,7 +487,9 @@ def handle_haul_event(
 
     event = ev.get("event", "")
     current_station = ev.get("StationName") or station_before or app._ship.station
-    at_station_1 = bool(current_station and current_station.lower() == stats.station_1.lower())
+    at_station_1 = bool(
+        current_station and current_station.lower() == stats.station_1.lower()
+    )
     at_station_2 = bool(
         stats.station_2
         and current_station
@@ -409,22 +498,38 @@ def handle_haul_event(
 
     _track_phase(app, event, at_station_1=at_station_1, at_station_2=at_station_2)
 
-    if (at_station_1 and stats.current_run is not None
-            and stats.current_run.get("partial_start")
-            and (event == "Undocked" or (event == "MarketBuy" and stats.waiting_for_station_1_departure))):
+    if (
+        at_station_1
+        and stats.current_run is not None
+        and stats.current_run.get("partial_start")
+        and (
+            event == "Undocked"
+            or (event == "MarketBuy" and stats.waiting_for_station_1_departure)
+        )
+    ):
         abort_run(stats, "resumed mid-run, not a clean run", None, app._time_fn())
 
     if at_station_1 or at_station_2 or event in {"MarketBuy", "MarketSell"}:
-        record_event(stats, ev, current_station or "", ev.get("StarSystem") or app._ship.system or "")
+        record_event(
+            stats,
+            ev,
+            current_station or "",
+            ev.get("StarSystem") or app._ship.system or "",
+        )
         if stats.current_run is not None:
             stats.current_run["phase"] = app._runtime_state.haul_phase
             # A row saved before ship tracking, or begun before the Loadout arrived, gets its ship here.
             if (stats.current_run.get("ship") or {}).get("id") is None:
-                stats.current_run["ship"] = ship_record(app._ship, app._laden_jump_range_ly())
+                stats.current_run["ship"] = ship_record(
+                    app._ship, app._laden_jump_range_ly()
+                )
             for index in (1, 2):
                 key = f"system_{index}"
                 if not stats.current_run["route"][key]:
-                    stats.current_run["route"][key] = app._saved_state.default_haul.get(f"station_{index}_system") or None
+                    stats.current_run["route"][key] = (
+                        app._saved_state.default_haul.get(f"station_{index}_system")
+                        or None
+                    )
 
     if event == "Undocked" and at_station_1:
         if stats.current_run_started_at is None:
@@ -434,13 +539,18 @@ def handle_haul_event(
         stats.waiting_for_station_1_departure = False
         stats.resumed_mid_run = False
         stats.docked_back_at_station_1 = False
-    elif event == "Docked" and ev.get("StationName", "").lower() == stats.station_1.lower():
+    elif (
+        event == "Docked"
+        and ev.get("StationName", "").lower() == stats.station_1.lower()
+    ):
         if stats.clean_run_active and stats.current_run_started_at is not None:
             stats.current_run_elapsed_s = app._time_fn() - stats.current_run_started_at
             stats.docked_back_at_station_1 = True
         elif stats.resumed_mid_run:
             if stats.current_run_started_at is not None:
-                stats.current_run_elapsed_s = app._time_fn() - stats.current_run_started_at
+                stats.current_run_elapsed_s = (
+                    app._time_fn() - stats.current_run_started_at
+                )
             stats.resumed_mid_run = False
             stats.waiting_for_station_1_departure = True
     elif event == "MarketBuy" and "TotalCost" in ev:
@@ -486,7 +596,9 @@ _TRACKED_PHASES = {
 _STATION_EVENTS = {"MarketBuy", "Undocked", "Docked", "MarketSell"}
 
 
-def _track_phase(app: HaulTrackingHost, event: str, *, at_station_1: bool, at_station_2: bool) -> None:
+def _track_phase(
+    app: HaulTrackingHost, event: str, *, at_station_1: bool, at_station_2: bool
+) -> None:
     phase = _TRACKED_PHASES.get(event)
     if phase is None:
         return
@@ -507,7 +619,9 @@ def _track_phase(app: HaulTrackingHost, event: str, *, at_station_1: bool, at_st
     app._set_haul_phase(phase, station_index)
 
 
-def set_routine_haul_phase(app: HaulTrackingHost, phase: str, station_index: int) -> None:
+def set_routine_haul_phase(
+    app: HaulTrackingHost, phase: str, station_index: int
+) -> None:
     """Routine callbacks start station work; journal events own flight boundaries."""
     current = app._runtime_state.haul_phase
     current_station = app._runtime_state.haul_phase_station_index

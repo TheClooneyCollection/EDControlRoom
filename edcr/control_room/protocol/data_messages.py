@@ -86,7 +86,9 @@ def data_read_model_from_message(message: dict[str, Any]) -> ControlRoomDataRead
     if not is_control_room_data_message(message):
         raise ValueError("Not a supported Control Room data message.")
     if message.get("message_type") != CONTROL_ROOM_HYDRATE:
-        raise ValueError(f"Unsupported data read model message type: {message.get('message_type')!r}")
+        raise ValueError(
+            f"Unsupported data read model message type: {message.get('message_type')!r}"
+        )
     payload = _mapping(message.get("payload", {}))
     return data_read_model_from_payload(payload)
 
@@ -147,7 +149,9 @@ def _market(payload: dict[str, Any]) -> MarketData:
         system=str(payload.get("system", "")),
         timestamp=str(payload.get("timestamp", "")),
         market_id=_optional_int(payload.get("market_id")),
-        items=list(payload.get("items", [])) if isinstance(payload.get("items"), list) else [],
+        items=list(payload.get("items", []))
+        if isinstance(payload.get("items"), list)
+        else [],
         locked=bool(payload.get("locked", False)),
     )
 
@@ -163,7 +167,9 @@ def _haul_stats(payload: dict[str, Any]) -> HaulStats:
         session_active=bool(payload.get("session_active", False)),
         active=bool(payload.get("active", False)),
         clean_run_active=bool(payload.get("clean_run_active", False)),
-        waiting_for_station_1_departure=bool(payload.get("waiting_for_station_1_departure", False)),
+        waiting_for_station_1_departure=bool(
+            payload.get("waiting_for_station_1_departure", False)
+        ),
         resumed_mid_run=bool(payload.get("resumed_mid_run", False)),
         docked_back_at_station_1=bool(payload.get("docked_back_at_station_1", False)),
         current_run_started_at=_optional_float(payload.get("current_run_started_at")),
@@ -201,7 +207,9 @@ def _command_history(payload: dict[str, Any]) -> CommandHistoryReadModel:
                 command=str(_mapping(entry).get("command", "")),
                 params={
                     str(key): str(value)
-                    for key, value in _mapping(_mapping(entry).get("params", {})).items()
+                    for key, value in _mapping(
+                        _mapping(entry).get("params", {})
+                    ).items()
                 },
                 timestamp=str(_mapping(entry).get("timestamp", "")),
             )
@@ -240,7 +248,9 @@ def _routine(payload: dict[str, Any]) -> RoutineReadModel:
         shutdown_finalized=bool(payload.get("shutdown_finalized", False)),
         haul_phase=_optional_str(payload.get("haul_phase")),
         haul_phase_station_index=_optional_int(payload.get("haul_phase_station_index")),
-        haul_phase_timings=payload.get("haul_phase_timings") if isinstance(payload.get("haul_phase_timings"), dict) else {},
+        haul_phase_timings=payload.get("haul_phase_timings")
+        if isinstance(payload.get("haul_phase_timings"), dict)
+        else {},
     )
 
 
@@ -267,7 +277,9 @@ def _server_status(payload: dict[str, Any]) -> ServerStatusReadModel:
         if isinstance(capability_names, (list, tuple))
         else (),
         operator_mode=str(payload.get("operator_mode", "")),
-        input_target_summary=str(payload.get("input_target_summary", "foreground window")),
+        input_target_summary=str(
+            payload.get("input_target_summary", "foreground window")
+        ),
         web_form_defaults={
             str(key): str(value)
             for key, value in _mapping(payload.get("web_form_defaults", {})).items()
@@ -287,7 +299,9 @@ def _voice(payload: dict[str, Any]) -> VoiceReadModel:
         speech_on=bool(payload.get("speech_on", False)),
         piper=bool(payload.get("piper", False)),
         voice=str(payload.get("voice", "")),
-        voices=tuple(str(item) for item in voices) if isinstance(voices, (list, tuple)) else (),
+        voices=tuple(str(item) for item in voices)
+        if isinstance(voices, (list, tuple))
+        else (),
         settings=settings,
         phrase_presets={
             str(key): str(value)

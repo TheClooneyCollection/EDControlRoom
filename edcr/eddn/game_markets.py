@@ -1,4 +1,5 @@
 """Our own Market.json captures, written into the EDDN store by the same newest-wins rule as EDDN."""
+
 from __future__ import annotations
 
 import threading
@@ -20,7 +21,9 @@ class GameMarketImport:
     written: bool
 
 
-def import_game_markets(store: EddnStore, recent_markets_file: Path) -> list[GameMarketImport]:
+def import_game_markets(
+    store: EddnStore, recent_markets_file: Path
+) -> list[GameMarketImport]:
     """Write each captured market whose game timestamp is not older than the stored one.
 
     A newer snapshot replaces the station's whole price list, as an EDDN message does, so stale rows
@@ -29,13 +32,19 @@ def import_game_markets(store: EddnStore, recent_markets_file: Path) -> list[Gam
     return import_markets(store, load_recent_markets(recent_markets_file))
 
 
-def import_markets(store: EddnStore, markets: tuple[MarketSnapshot, ...]) -> list[GameMarketImport]:
+def import_markets(
+    store: EddnStore, markets: tuple[MarketSnapshot, ...]
+) -> list[GameMarketImport]:
     """Write captured markets, from our own file or pushed by a peer Control Room, then commit."""
     results = []
     for game in markets:
         snapshot = market_snapshot_from_game(game)
         if snapshot is not None:
-            results.append(GameMarketImport(game.station, game.system, game.timestamp, store.apply(snapshot)))
+            results.append(
+                GameMarketImport(
+                    game.station, game.system, game.timestamp, store.apply(snapshot)
+                )
+            )
         station_type = station_type_from_game(game)
         if station_type is not None:
             store.apply(station_type)
@@ -44,7 +53,9 @@ def import_markets(store: EddnStore, markets: tuple[MarketSnapshot, ...]) -> lis
 
 
 def import_summary(results: list[GameMarketImport]) -> str:
-    written = [f"{result.station} ({result.timestamp})" for result in results if result.written]
+    written = [
+        f"{result.station} ({result.timestamp})" for result in results if result.written
+    ]
     kept = len(results) - len(written)
     return f"our markets: {len(written)} written{': ' + ', '.join(written) if written else ''}; {kept} already in the DB"
 
@@ -61,7 +72,9 @@ def import_game_markets_every(
     watch_file(
         recent_markets_file,
         interval_s,
-        lambda path: log(f"Market DB {import_summary(import_game_markets(store, path))}"),
+        lambda path: log(
+            f"Market DB {import_summary(import_game_markets(store, path))}"
+        ),
         stop=stop,
         log=log,
         name="game-markets",

@@ -5,7 +5,9 @@ from edcr.timing import TimingSampler
 from edcr.config import InputConfig
 
 
-def build_input_controller(platform_name: str, *, input_config: InputConfig, timing_sampler: TimingSampler) -> InputController | None:
+def build_input_controller(
+    platform_name: str, *, input_config: InputConfig, timing_sampler: TimingSampler
+) -> InputController | None:
     normalized = platform_name.lower()
     if input_config.target == "wine_helper" and normalized != "macos":
         raise RuntimeError("wine_helper input is only supported on macOS.")
@@ -14,7 +16,10 @@ def build_input_controller(platform_name: str, *, input_config: InputConfig, tim
 
         from .wine_helper import build_wine_helper
 
-        controller = MacOSInputController(timing_sampler=timing_sampler, wine_helper=build_wine_helper(input_config.wine_helper))
+        controller = MacOSInputController(
+            timing_sampler=timing_sampler,
+            wine_helper=build_wine_helper(input_config.wine_helper),
+        )
         if input_config.target == "wine_helper":
             # Diagnostics and remote clients build controllers too; only the local host starts the helper.
             controller.select_wine_helper_mode()

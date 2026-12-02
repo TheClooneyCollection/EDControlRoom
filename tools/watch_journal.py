@@ -26,7 +26,9 @@ LOG_PATH = Path("artifacts/journal-watcher.log")
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Watch Elite Dangerous journal events")
-    parser.add_argument("--all", action="store_true", help="print all events, not just filtered ones")
+    parser.add_argument(
+        "--all", action="store_true", help="print all events, not just filtered ones"
+    )
     args = parser.parse_args()
 
     loaded = load_config_with_fallback("config.toml")

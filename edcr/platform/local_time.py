@@ -1,4 +1,5 @@
 """System-local timezone adapter, including offsets at past calendar boundaries."""
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone, tzinfo
@@ -13,7 +14,9 @@ class SystemLocalTimezone(tzinfo):
     """
 
     def utcoffset(self, dt: datetime | None) -> timedelta | None:
-        return dt.replace(tzinfo=None).astimezone().utcoffset() if dt is not None else None
+        return (
+            dt.replace(tzinfo=None).astimezone().utcoffset() if dt is not None else None
+        )
 
     def tzname(self, dt: datetime | None) -> str | None:
         return dt.replace(tzinfo=None).astimezone().tzname() if dt is not None else None
@@ -29,4 +32,6 @@ class SystemLocalTimezone(tzinfo):
     def fromutc(self, dt: datetime) -> datetime:
         if dt.tzinfo is not self:
             raise ValueError("fromutc requires this timezone")
-        return datetime.fromtimestamp(dt.replace(tzinfo=timezone.utc).timestamp()).replace(tzinfo=self)
+        return datetime.fromtimestamp(
+            dt.replace(tzinfo=timezone.utc).timestamp()
+        ).replace(tzinfo=self)

@@ -1,4 +1,5 @@
 """EDDN listener writing into the server's market store, run as a background service inside the Control Room server."""
+
 from __future__ import annotations
 
 import threading
@@ -32,12 +33,17 @@ class EddnService:
     _stop_status: threading.Event = field(default_factory=threading.Event)
 
     def status(self) -> dict[str, Any]:
-        return {"listener": asdict(self.listener.stats()), "store": asdict(self.store.counts())}
+        return {
+            "listener": asdict(self.listener.stats()),
+            "store": asdict(self.store.counts()),
+        }
 
     def status_line(self) -> str:
         return status_line(self.listener.stats(), self.store.counts())
 
-    def report_status_every(self, interval_s: float, log: Callable[[str], None]) -> None:
+    def report_status_every(
+        self, interval_s: float, log: Callable[[str], None]
+    ) -> None:
         def report() -> None:
             while not self._stop_status.wait(interval_s):
                 log(f"EDDN {self.status_line()}")
@@ -73,8 +79,11 @@ class EddnServiceHolder:
 
     def status(self) -> dict[str, Any]:
         with self._lock:
-            return ({"enabled": True, **self._service.status()} if self._service is not None
-                    else {"enabled": False})
+            return (
+                {"enabled": True, **self._service.status()}
+                if self._service is not None
+                else {"enabled": False}
+            )
 
     def close(self) -> None:
         with self._lock:

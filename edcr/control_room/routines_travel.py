@@ -1,4 +1,5 @@
 """Travel routine launcher."""
+
 from __future__ import annotations
 
 from rich.markup import escape
@@ -82,18 +83,25 @@ def dispatch_travel(
         dock_timeout_s=app._config.controls.haul_dock_timeout_seconds,
         galaxy_map_settle_s=app._config.controls.galaxy_map_settle_seconds,
     )
-    destination = TravelDestination(system=system, station=station, manual_landing=manual_landing)
+    destination = TravelDestination(
+        system=system, station=station, manual_landing=manual_landing
+    )
 
-    app._record_history_entry(CommandHistoryEntry(
-        raw=raw_command or _travel_raw_command(system=system, station=station, skip_delay=skip_delay),
-        command="travel",
-        params={
-            "system": system,
-            "station": station,
-            "manual_landing": manual_landing,
-        },
-        timestamp=now_iso(),
-    ))
+    app._record_history_entry(
+        CommandHistoryEntry(
+            raw=raw_command
+            or _travel_raw_command(
+                system=system, station=station, skip_delay=skip_delay
+            ),
+            command="travel",
+            params={
+                "system": system,
+                "station": station,
+                "manual_landing": manual_landing,
+            },
+            timestamp=now_iso(),
+        )
+    )
 
     app._start_delayed_routine(
         description=_travel_description(system=system, station=station),
@@ -106,7 +114,11 @@ def dispatch_travel(
 
 def _travel_raw_command(*, system: str, station: str, skip_delay: bool) -> str:
     prefix = "!" if skip_delay else ""
-    return f"{prefix}travel {system} / {station}" if station else f"{prefix}travel {system}"
+    return (
+        f"{prefix}travel {system} / {station}"
+        if station
+        else f"{prefix}travel {system}"
+    )
 
 
 def _travel_description(*, system: str, station: str) -> str:

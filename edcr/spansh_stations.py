@@ -17,8 +17,15 @@ PostJson = Callable[[str, dict[str, Any], float], object]
 SYSTEM_SEARCH_URL = "https://spansh.co.uk/api/systems/search"
 SEARCH_URL = "https://spansh.co.uk/api/stations/search"
 NON_CARRIER_TYPES = (
-    "Asteroid base", "Coriolis Starport", "Ocellus Starport", "Orbis Starport",
-    "Outpost", "Planetary Outpost", "Planetary Port", "Settlement", "Mega ship",
+    "Asteroid base",
+    "Coriolis Starport",
+    "Ocellus Starport",
+    "Orbis Starport",
+    "Outpost",
+    "Planetary Outpost",
+    "Planetary Port",
+    "Settlement",
+    "Mega ship",
 )
 
 
@@ -29,11 +36,19 @@ def post_json(url: str, body: dict[str, Any], timeout: float) -> object:
     return response.json()
 
 
-def lookup_system_coordinates(name: str, post: PostJson) -> tuple[float, float, float] | None:
+def lookup_system_coordinates(
+    name: str, post: PostJson
+) -> tuple[float, float, float] | None:
     """Find one exact system name; transport and malformed responses reach the caller."""
-    response = post(SYSTEM_SEARCH_URL, {
-        "filters": {"name": {"value": name}}, "size": 1, "page": 0,
-    }, 10.0)
+    response = post(
+        SYSTEM_SEARCH_URL,
+        {
+            "filters": {"name": {"value": name}},
+            "size": 1,
+            "page": 0,
+        },
+        10.0,
+    )
     if not isinstance(response, dict):
         raise ValueError("Spansh response: expected an object")
     if "error" in response:
@@ -42,11 +57,18 @@ def lookup_system_coordinates(name: str, post: PostJson) -> tuple[float, float, 
     if not isinstance(rows, list):
         raise ValueError("Spansh response: results must be a list")
     for row in rows:
-        if not isinstance(row, dict) or str(row.get("name", "")).casefold() != name.casefold():
+        if (
+            not isinstance(row, dict)
+            or str(row.get("name", "")).casefold() != name.casefold()
+        ):
             continue
         coordinates = tuple(row.get(axis) for axis in ("x", "y", "z"))
-        if any(isinstance(value, bool) or not isinstance(value, (int, float))
-               or not math.isfinite(value) for value in coordinates):
+        if any(
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            for value in coordinates
+        ):
             raise ValueError("Spansh response: invalid system coordinates")
         return tuple(float(value) for value in coordinates)
     return None
@@ -55,7 +77,12 @@ def lookup_system_coordinates(name: str, post: PostJson) -> tuple[float, float, 
 def spansh_search_body(query: CheapestQuery, commodity_name: str) -> dict[str, Any]:
     """Build static search filters; search_cheapest resolves the age against now."""
     filters: dict[str, Any] = {
-        "market": [{"name": commodity_name, "supply": {"comparison": ">=", "value": query.min_supply}}],
+        "market": [
+            {
+                "name": commodity_name,
+                "supply": {"comparison": ">=", "value": query.min_supply},
+            }
+        ],
     }
     if query.pad == "L":
         filters["has_large_pad"] = {"value": True}
@@ -105,11 +132,15 @@ def _offer(row: object, query: CheapestQuery, commodity_name: str) -> MarketOffe
     if not isinstance(row, dict):
         raise ValueError("Spansh response: station row must be an object")
     market = row.get("market")
-    if not isinstance(market, list) or any(not isinstance(item, dict) for item in market):
+    if not isinstance(market, list) or any(
+        not isinstance(item, dict) for item in market
+    ):
         raise ValueError("Spansh response: market must be a list of objects")
     matches = [item for item in market if item.get("commodity") == commodity_name]
     if len(matches) != 1:
-        raise ValueError(f"Spansh response: expected one market entry for {commodity_name}")
+        raise ValueError(
+            f"Spansh response: expected one market entry for {commodity_name}"
+        )
     item = matches[0]
     station_type = _text(row, "type")
     large_pad = row.get("has_large_pad")
@@ -123,9 +154,14 @@ def _offer(row: object, query: CheapestQuery, commodity_name: str) -> MarketOffe
         station_type=station_type,
         is_carrier="Carrier" in station_type,
         max_pad="L" if large_pad else "",
-        dist_ls=(None if row.get("distance_to_arrival") is None else
-                 _number(row["distance_to_arrival"], "distance_to_arrival")),
-        distance_ly=(_number(row.get("distance"), "distance") if query.reference_system else None),
+        dist_ls=(
+            None
+            if row.get("distance_to_arrival") is None
+            else _number(row["distance_to_arrival"], "distance_to_arrival")
+        ),
+        distance_ly=(
+            _number(row.get("distance"), "distance") if query.reference_system else None
+        ),
         buy_price=_number(item.get("buy_price"), "buy_price", integer=True),
         supply=_number(item.get("supply"), "supply", integer=True),
         updated_at=_timestamp(row.get("market_updated_at")),
@@ -133,13 +169,18 @@ def _offer(row: object, query: CheapestQuery, commodity_name: str) -> MarketOffe
     )
 
 
-def search_cheapest(query: CheapestQuery, commodity_name: str, post: PostJson,
-                    *, now: float) -> tuple[list[MarketOffer], int, int]:
+def search_cheapest(
+    query: CheapestQuery, commodity_name: str, post: PostJson, *, now: float
+) -> tuple[list[MarketOffer], int, int]:
     body = spansh_search_body(query, commodity_name)
     body["filters"]["market_updated_at"] = {
         "comparison": "<=>",
-        "value": [datetime.fromtimestamp(now - query.max_age_hours * 3600, timezone.utc).isoformat(),
-                  datetime.fromtimestamp(now, timezone.utc).isoformat()],
+        "value": [
+            datetime.fromtimestamp(
+                now - query.max_age_hours * 3600, timezone.utc
+            ).isoformat(),
+            datetime.fromtimestamp(now, timezone.utc).isoformat(),
+        ],
     }
     response = post(SEARCH_URL, body, 10.0)
     if not isinstance(response, dict):
@@ -162,7 +203,9 @@ def search_cheapest(query: CheapestQuery, commodity_name: str, post: PostJson,
     return offers, int(count), skipped
 
 
-def search_service(query: ServiceQuery, spansh_name: str, post: PostJson) -> tuple[list[ServiceStation], int]:
+def search_service(
+    query: ServiceQuery, spansh_name: str, post: PostJson
+) -> tuple[list[ServiceStation], int]:
     """Fetch one distance-sorted page; malformed results reach the caller visibly.
 
     Spansh computes distances from the named reference without a coordinate lookup.
@@ -175,10 +218,17 @@ def search_service(query: ServiceQuery, spansh_name: str, post: PostJson) -> tup
         filters["type"] = {"value": list(NON_CARRIER_TYPES)}
     if query.pad == "L":
         filters["has_large_pad"] = {"value": True}
-    response = post(SEARCH_URL, {
-        "filters": filters, "sort": [{"distance": {"direction": "asc"}}],
-        "size": 50, "page": 0, "reference_system": query.reference_system,
-    }, 10.0)
+    response = post(
+        SEARCH_URL,
+        {
+            "filters": filters,
+            "sort": [{"distance": {"direction": "asc"}}],
+            "size": 50,
+            "page": 0,
+            "reference_system": query.reference_system,
+        },
+        10.0,
+    )
     if not isinstance(response, dict):
         raise ValueError("Spansh response: expected an object")
     if "error" in response:
@@ -195,11 +245,16 @@ def search_service(query: ServiceQuery, spansh_name: str, post: PostJson) -> tup
             raise ValueError("Spansh response: station row must be an object")
         services = row.get("services")
         if not isinstance(services, list) or not any(
-            isinstance(service, dict) and service.get("name") == spansh_name for service in services
+            isinstance(service, dict) and service.get("name") == spansh_name
+            for service in services
         ):
             raise ValueError(f"Spansh response: missing service {spansh_name}")
         pad = ""
-        for field, size in (("large_pads", "L"), ("medium_pads", "M"), ("small_pads", "S")):
+        for field, size in (
+            ("large_pads", "L"),
+            ("medium_pads", "M"),
+            ("small_pads", "S"),
+        ):
             if row.get(field) is not None:
                 number = _number(row[field], field, integer=True)
                 if number and not pad:
@@ -210,12 +265,22 @@ def search_service(query: ServiceQuery, spansh_name: str, post: PostJson) -> tup
             updated = _timestamp(row.get("updated_at"))
         except ValueError as exc:
             raise ValueError("Spansh response: invalid updated_at") from exc
-        stations.append(ServiceStation(
-            source="spansh", market_id=_number(row.get("market_id"), "market_id", integer=True),
-            system_name=_text(row, "system_name"), station_name=name, station_type=kind,
-            is_carrier=kind == "Fleet Carrier" or is_carrier_station(name, kind), max_pad=pad,
-            dist_ls=(None if row.get("distance_to_arrival") is None else
-                     _number(row["distance_to_arrival"], "distance_to_arrival")),
-            distance_ly=_number(row.get("distance"), "distance"), services_at=updated,
-        ))
+        stations.append(
+            ServiceStation(
+                source="spansh",
+                market_id=_number(row.get("market_id"), "market_id", integer=True),
+                system_name=_text(row, "system_name"),
+                station_name=name,
+                station_type=kind,
+                is_carrier=kind == "Fleet Carrier" or is_carrier_station(name, kind),
+                max_pad=pad,
+                dist_ls=(
+                    None
+                    if row.get("distance_to_arrival") is None
+                    else _number(row["distance_to_arrival"], "distance_to_arrival")
+                ),
+                distance_ly=_number(row.get("distance"), "distance"),
+                services_at=updated,
+            )
+        )
     return stations, int(count)

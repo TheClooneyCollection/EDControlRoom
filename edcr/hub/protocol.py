@@ -5,13 +5,20 @@ Peer to hub: `hello` (node_id, name, version), `item` (seq, kind, body: an outbo
 (seq; `error` when the hub dropped a bad item), `nack` (seq, error: kept, sent again on the next
 connection), `response` (id, status, body), `pong` and `error` (detail; the hub then closes).
 """
+
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from typing import Any, Protocol
 
 from edcr.eddn.messages import (
-    CarrierName, CarrierSighting, EddnUpdate, MarketSnapshot, StationInfo, StationTypeSeen, SystemPosition,
+    CarrierName,
+    CarrierSighting,
+    EddnUpdate,
+    MarketSnapshot,
+    StationInfo,
+    StationTypeSeen,
+    SystemPosition,
 )
 
 PEER_LINK_PATH = "/api/peer-link"
@@ -68,7 +75,12 @@ class LinkReply:
 
 
 def response_frame(request_id: str, reply: LinkReply) -> dict[str, Any]:
-    return {"type": "response", "id": request_id, "status": reply.status, "body": reply.body}
+    return {
+        "type": "response",
+        "id": request_id,
+        "status": reply.status,
+        "body": reply.body,
+    }
 
 
 _UPDATE_KINDS: dict[str, type] = {

@@ -3,6 +3,7 @@
 A line is identified by its node, journal file and line number, so a line passed on twice is
 stored once. Chat and the friends list never get in.
 """
+
 from __future__ import annotations
 
 import json
@@ -33,6 +34,7 @@ CREATE INDEX IF NOT EXISTS journal_event_time ON journal_event (event, timestamp
 @dataclass(frozen=True)
 class JournalLine:
     """One complete journal line and its 1-based number in its file."""
+
     line: int
     text: str
 
@@ -46,7 +48,12 @@ def parse_line(text: str) -> tuple[float, str] | None:
     if not isinstance(event, dict):
         return None
     name, stamp = event.get("event"), event.get("timestamp")
-    if not isinstance(name, str) or not name or name in SKIPPED_EVENTS or not isinstance(stamp, str):
+    if (
+        not isinstance(name, str)
+        or not name
+        or name in SKIPPED_EVENTS
+        or not isinstance(stamp, str)
+    ):
         return None
     try:
         return datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp(), name

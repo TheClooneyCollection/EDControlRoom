@@ -8,7 +8,11 @@ from edcr.haul_phase_times import session_seconds
 from edcr.control_room.routine_stop import RoutineStopMode
 from edcr.control_room_state import CommandHistoryEntry
 from edcr.haul_search_config import HaulSearchConfigError, load_haul_search_config
-from edcr.inara.trade_routes import TradeRoute, parse_surface_stations, trade_route_search_defaults
+from edcr.inara.trade_routes import (
+    TradeRoute,
+    parse_surface_stations,
+    trade_route_search_defaults,
+)
 from edcr.config import PIPER_TUNING_KEYS
 from edcr.routing.types import Route
 from edcr.tts import piper_model_defaults, piper_voice_models
@@ -50,7 +54,9 @@ class RoutineReadModel:
     shutdown_finalized: bool
     haul_phase: str | None = None
     haul_phase_station_index: int | None = None
-    haul_phase_timings: dict[str, dict[str, float | int | None]] = field(default_factory=dict)
+    haul_phase_timings: dict[str, dict[str, float | int | None]] = field(
+        default_factory=dict
+    )
 
 
 @dataclass(frozen=True)
@@ -79,6 +85,7 @@ class ServerStatusReadModel:
 @dataclass(frozen=True)
 class VoiceReadModel:
     """Host speech state for the web Voice panel."""
+
     speech_on: bool = False
     piper: bool = False
     voice: str = ""
@@ -160,7 +167,9 @@ class ControlRoomExecution(Protocol):
 
     def handle_haul_confirm_prompt(self, value: str) -> None: ...
 
-    def cancel_active_routine(self, *, stop_mode: RoutineStopMode = "toggle") -> None: ...
+    def cancel_active_routine(
+        self, *, stop_mode: RoutineStopMode = "toggle"
+    ) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -198,7 +207,9 @@ class LocalControlRoomDataSource:
                 )
             ),
             routine=RoutineReadModel(
-                haul_phase_timings=app._haul_stats.phase_times.snapshot(session_seconds(app._haul_stats, now)),
+                haul_phase_timings=app._haul_stats.phase_times.snapshot(
+                    session_seconds(app._haul_stats, now)
+                ),
                 routine_active=app._runtime_state.routine_active,
                 active_routine_name=app._runtime_state.active_routine_name,
                 haul_stop_requested=app._runtime_state.haul_stop_requested,
@@ -211,15 +222,19 @@ class LocalControlRoomDataSource:
                 haul_phase=(
                     app._runtime_state.haul_phase
                     if (app._haul_stats.active and app._haul_stats.tracking)
-                    or (app._runtime_state.routine_active
-                        and app._runtime_state.active_routine_name == "haul")
+                    or (
+                        app._runtime_state.routine_active
+                        and app._runtime_state.active_routine_name == "haul"
+                    )
                     else None
                 ),
                 haul_phase_station_index=(
                     app._runtime_state.haul_phase_station_index
                     if (app._haul_stats.active and app._haul_stats.tracking)
-                    or (app._runtime_state.routine_active
-                        and app._runtime_state.active_routine_name == "haul")
+                    or (
+                        app._runtime_state.routine_active
+                        and app._runtime_state.active_routine_name == "haul"
+                    )
                     else None
                 ),
             ),
@@ -242,7 +257,8 @@ class LocalControlRoomDataSource:
             ),
             home_system=app._config.control_room.home_system,
             voice=_voice_read_model(app),
-            selected_trade_route=_selected_trade_route(app) or app._saved_state.selected_trade_route,
+            selected_trade_route=_selected_trade_route(app)
+            or app._saved_state.selected_trade_route,
             running_trade_route=app._saved_state.running_trade_route,
         )
 
@@ -260,7 +276,9 @@ def _voice_read_model(app: ControlRoomApp) -> VoiceReadModel:
         voice=piper_voice.model.stem,
         voices=tuple(model.stem for model in piper_voice_models(piper_voice.model)),
         settings={
-            key: value if (value := getattr(piper_voice, key)) is not None else defaults[key]
+            key: value
+            if (value := getattr(piper_voice, key)) is not None
+            else defaults[key]
             for key in PIPER_TUNING_KEYS
         },
         phrase_presets=presets,
@@ -287,14 +305,29 @@ def _web_form_defaults(app: ControlRoomApp) -> dict[str, str]:
         search_defaults["cargo_capacity"] = str(app._ship.cargo_capacity)
 
     min_landing_pad = search_defaults.get("min_landing_pad", "").strip().lower()
-    use_surface_stations = parse_surface_stations(search_defaults.get("use_surface_stations", ""), default="no") or "no"
+    use_surface_stations = (
+        parse_surface_stations(
+            search_defaults.get("use_surface_stations", ""), default="no"
+        )
+        or "no"
+    )
     order_by = search_defaults.get("order_by", "").strip()
     controls = getattr(getattr(app, "_config", None), "controls", None)
     return {
         "startingCapital": str(app._ship.credits or ""),
         "cargoCapacity": search_defaults.get("cargo_capacity", ""),
         "maxRouteDistanceLy": search_defaults.get("max_route_distance_ly", ""),
-        "recommendMaxRouteLy": str(getattr(getattr(getattr(getattr(app, "_config", None), "eddn", None), "recommend", None), "max_route_ly", 100)),
+        "recommendMaxRouteLy": str(
+            getattr(
+                getattr(
+                    getattr(getattr(app, "_config", None), "eddn", None),
+                    "recommend",
+                    None,
+                ),
+                "max_route_ly",
+                100,
+            )
+        ),
         "maxStationDistanceLs": search_defaults.get("max_station_distance_ls", ""),
         "minSupply": search_defaults.get("min_supply", ""),
         "minDemand": search_defaults.get("min_demand", ""),
@@ -304,8 +337,12 @@ def _web_form_defaults(app: ControlRoomApp) -> dict[str, str]:
         "allowPlanetary": "false" if use_surface_stations == "no" else "true",
         "surfaceStations": use_surface_stations,
         "metric": "Profit / trip" if order_by == "best_profit" else "Profit / hour",
-        "galaxyMapSettle": _format_web_number(getattr(controls, "galaxy_map_settle_seconds", "")),
-        "dockTimeout": _format_web_number(getattr(controls, "haul_dock_timeout_seconds", "")),
+        "galaxyMapSettle": _format_web_number(
+            getattr(controls, "galaxy_map_settle_seconds", "")
+        ),
+        "dockTimeout": _format_web_number(
+            getattr(controls, "haul_dock_timeout_seconds", "")
+        ),
     }
 
 
@@ -345,7 +382,9 @@ class LocalControlRoomExecution:
         raw_command: str | None = None,
     ) -> None:
         if params is not None:
-            self._app._haul_params = {str(key): str(value) for key, value in params.items()}
+            self._app._haul_params = {
+                str(key): str(value) for key, value in params.items()
+            }
         self._app._facade.dispatch_haul_loop(
             skip_delay=skip_delay,
             raw_command=raw_command,
@@ -404,7 +443,9 @@ class LocalControlRoomExecution:
         self._app._handle_routine_stop_request("Ctrl-C", stop_mode=stop_mode)
 
 
-def build_local_control_room_dependencies(app: ControlRoomApp) -> ControlRoomDependencies:
+def build_local_control_room_dependencies(
+    app: ControlRoomApp,
+) -> ControlRoomDependencies:
     return ControlRoomDependencies(
         data_source=LocalControlRoomDataSource(app),
         execution=LocalControlRoomExecution(app),

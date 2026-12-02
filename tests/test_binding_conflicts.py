@@ -9,7 +9,10 @@ from types import SimpleNamespace
 import unittest
 from xml.etree.ElementTree import ElementTree, SubElement
 
-from edcr.binding_conflicts import galaxy_map_binding_conflicts, read_galaxy_map_binding_conflicts
+from edcr.binding_conflicts import (
+    galaxy_map_binding_conflicts,
+    read_galaxy_map_binding_conflicts,
+)
 from edcr.binding_lookup import load_binding_lookup
 from edcr.bindings import read_bindings
 from edcr.control_room.app import ControlRoomApp
@@ -28,14 +31,27 @@ class GalaxyMapBindingConflictTests(unittest.TestCase):
         ElementTree(root).write(self.path, encoding="utf-8")
         return load_binding_lookup(self.path)
 
-    def test_wasd_cursor_with_vkb_secondaries_warns_for_all_directions_without_changing_lookup(self):
+    def test_wasd_cursor_with_vkb_secondaries_warns_for_all_directions_without_changing_lookup(
+        self,
+    ):
         root = galaxy_map_bindings()
         lookup = self.load(root)
         before = lookup.to_dict()
         warnings = galaxy_map_binding_conflicts(root, lookup)
         self.assertEqual(len(warnings), 4)
-        for direction, key, camera in (("Up", "W", "Forward"), ("Down", "S", "Backward"), ("Left", "A", "Left"), ("Right", "D", "Right")):
-            self.assertTrue(any(f"UI_{direction} uses {key}" in warning and f"CamTranslate{camera}" in warning for warning in warnings))
+        for direction, key, camera in (
+            ("Up", "W", "Forward"),
+            ("Down", "S", "Backward"),
+            ("Left", "A", "Left"),
+            ("Right", "D", "Right"),
+        ):
+            self.assertTrue(
+                any(
+                    f"UI_{direction} uses {key}" in warning
+                    and f"CamTranslate{camera}" in warning
+                    for warning in warnings
+                )
+            )
         self.assertEqual(lookup.to_dict(), before)
 
     def test_arrow_secondaries_take_priority_and_remove_conflicts(self):
@@ -48,7 +64,9 @@ class GalaxyMapBindingConflictTests(unittest.TestCase):
         root = galaxy_map_bindings()
         for action in root:
             if action.tag.startswith("Cam"):
-                SubElement(action[0], "Modifier", Device="Keyboard", Key="Key_LeftShift")
+                SubElement(
+                    action[0], "Modifier", Device="Keyboard", Key="Key_LeftShift"
+                )
         self.assertEqual(galaxy_map_binding_conflicts(root, self.load(root)), [])
 
     def test_all_camera_button_families_and_secondary_slots_are_checked(self):
@@ -90,17 +108,29 @@ class GalaxyMapBindingConflictTests(unittest.TestCase):
                 up = root.find("UI_Up")
                 SubElement(up[0], "Modifier", Device="Keyboard", Key="Key_LeftShift")
                 if secondary_modifier:
-                    SubElement(up[1], "Modifier", Device="Keyboard", Key=secondary_modifier)
+                    SubElement(
+                        up[1], "Modifier", Device="Keyboard", Key=secondary_modifier
+                    )
                 self.load(root)
                 resolved, _ = read_bindings(self.path)
-                self.assertEqual(resolved["UI_Up"].modifier, "LeftControl" if secondary_modifier else None)
+                self.assertEqual(
+                    resolved["UI_Up"].modifier,
+                    "LeftControl" if secondary_modifier else None,
+                )
                 self.assertEqual(resolved["UI_Up"].key, "UpArrow")
 
     def test_startup_logs_conflicts_even_when_all_keyboard_mappings_are_usable(self):
         lookup = self.load(galaxy_map_bindings())
         lines = []
-        source = ResolvedPath(configured={"status": "ok"}, auto_detected={}, effective={"path": str(self.path)})
-        app = SimpleNamespace(_ctx=SimpleNamespace(bindings=source, binding_lookup=lookup), _log=lines.append)
+        source = ResolvedPath(
+            configured={"status": "ok"},
+            auto_detected={},
+            effective={"path": str(self.path)},
+        )
+        app = SimpleNamespace(
+            _ctx=SimpleNamespace(bindings=source, binding_lookup=lookup),
+            _log=lines.append,
+        )
         ControlRoomApp._log_bindings_status(app)
         output = "\n".join(lines)
         self.assertEqual(output.count("Bindings warning"), 4)
@@ -112,11 +142,20 @@ class GalaxyMapBindingConflictTests(unittest.TestCase):
         self.load(galaxy_map_bindings())
         config = self.path.parent / "config.toml"
         config.write_text("[paths]\n", encoding="utf-8")
-        source = ResolvedPath(configured={"status": "ok"}, auto_detected={}, effective={"path": str(self.path)})
+        source = ResolvedPath(
+            configured={"status": "ok"},
+            auto_detected={},
+            effective={"path": str(self.path)},
+        )
         for json_output in (False, True):
-            with self.subTest(json=json_output), redirect_stdout(io.StringIO()) as output:
-                result = main(["--config", str(config)] + (["--json"] if json_output else []),
-                              runtime_builder=lambda _: SimpleNamespace(bindings=source))
+            with (
+                self.subTest(json=json_output),
+                redirect_stdout(io.StringIO()) as output,
+            ):
+                result = main(
+                    ["--config", str(config)] + (["--json"] if json_output else []),
+                    runtime_builder=lambda _: SimpleNamespace(bindings=source),
+                )
             self.assertEqual(result, 0)
             if json_output:
                 payload = json.loads(output.getvalue())

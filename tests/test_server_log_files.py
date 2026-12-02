@@ -5,12 +5,18 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from edcr.control_room.server.log_files import log_server_to_file, log_uvicorn_to_files, rotating_file_handler
+from edcr.control_room.server.log_files import (
+    log_server_to_file,
+    log_uvicorn_to_files,
+    rotating_file_handler,
+)
 
 
 class ServerLogFilesTests(unittest.TestCase):
     def setUp(self) -> None:
-        self._loggers = [logging.getLogger(name) for name in ("", "uvicorn", "uvicorn.access")]
+        self._loggers = [
+            logging.getLogger(name) for name in ("", "uvicorn", "uvicorn.access")
+        ]
         self._saved = [(logger.handlers[:], logger.level) for logger in self._loggers]
         logging.getLogger().setLevel(logging.INFO)
 
@@ -37,10 +43,19 @@ class ServerLogFilesTests(unittest.TestCase):
             try:
                 log_uvicorn_to_files(log_server_to_file(server_log), access_log)
 
-                logging.getLogger("edcr.hub").warning("Inara access check detected in headless mode")
-                logging.getLogger("uvicorn.error").error("Exception in ASGI application")
-                logging.getLogger("uvicorn.access").info('%s - "%s %s HTTP/%s" %d', "1.2.3.4:0", "GET", "/api/x", "1.1", 200)
-                for handler in logging.getLogger().handlers + logging.getLogger("uvicorn.access").handlers:
+                logging.getLogger("edcr.hub").warning(
+                    "Inara access check detected in headless mode"
+                )
+                logging.getLogger("uvicorn.error").error(
+                    "Exception in ASGI application"
+                )
+                logging.getLogger("uvicorn.access").info(
+                    '%s - "%s %s HTTP/%s" %d', "1.2.3.4:0", "GET", "/api/x", "1.1", 200
+                )
+                for handler in (
+                    logging.getLogger().handlers
+                    + logging.getLogger("uvicorn.access").handlers
+                ):
                     handler.flush()
             finally:
                 logging.getLogger("uvicorn").propagate = True
@@ -49,16 +64,26 @@ class ServerLogFilesTests(unittest.TestCase):
 
             server_text = server_log.read_text(encoding="utf-8")
             access_text = access_log.read_text(encoding="utf-8")
-            self.assertIn("WARNING edcr.hub: Inara access check detected in headless mode", server_text)
-            self.assertIn("ERROR uvicorn.error: Exception in ASGI application", server_text)
+            self.assertIn(
+                "WARNING edcr.hub: Inara access check detected in headless mode",
+                server_text,
+            )
+            self.assertIn(
+                "ERROR uvicorn.error: Exception in ASGI application", server_text
+            )
             self.assertNotIn("GET /api/x", server_text)
-            self.assertIn('INFO uvicorn.access: 1.2.3.4:0 - "GET /api/x HTTP/1.1" 200', access_text)
+            self.assertIn(
+                'INFO uvicorn.access: 1.2.3.4:0 - "GET /api/x HTTP/1.1" 200',
+                access_text,
+            )
 
     def test_no_paths_write_no_files(self) -> None:
         before = logging.getLogger().handlers[:]
         log_uvicorn_to_files(log_server_to_file(None), None)
         self.assertEqual(logging.getLogger().handlers, before)
-        self.assertEqual(logging.getLogger("uvicorn.access").handlers, self._saved[2][0])
+        self.assertEqual(
+            logging.getLogger("uvicorn.access").handlers, self._saved[2][0]
+        )
 
     def test_file_rotates_and_keeps_the_backup_count(self) -> None:
         with TemporaryDirectory() as temp_dir:
@@ -74,8 +99,10 @@ class ServerLogFilesTests(unittest.TestCase):
                 logger.removeHandler(handler)
                 handler.close()
 
-            self.assertEqual(sorted(p.name for p in Path(temp_dir).iterdir()),
-                             ["server.log", "server.log.1", "server.log.2"])
+            self.assertEqual(
+                sorted(p.name for p in Path(temp_dir).iterdir()),
+                ["server.log", "server.log.1", "server.log.2"],
+            )
             self.assertIn("line 19", path.read_text(encoding="utf-8"))
 
 

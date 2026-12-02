@@ -42,11 +42,29 @@ def main() -> int:
         help="Which slot to write (default: primary)",
     )
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--key", default=None, help="Key to bind (internal name, e.g. '.', 'a', 'left_shift')")
-    mode.add_argument("--clear", action="store_true", help="Clear the slot instead of setting")
-    mode.add_argument("--show", action="store_true", help="Show current bindings for the action and exit")
-    parser.add_argument("--modifier", default=None, help="Optional modifier (e.g. ctrl, shift, left_alt)")
-    parser.add_argument("--no-backup", action="store_true", help="Skip writing a .bak alongside the bindings file")
+    mode.add_argument(
+        "--key",
+        default=None,
+        help="Key to bind (internal name, e.g. '.', 'a', 'left_shift')",
+    )
+    mode.add_argument(
+        "--clear", action="store_true", help="Clear the slot instead of setting"
+    )
+    mode.add_argument(
+        "--show",
+        action="store_true",
+        help="Show current bindings for the action and exit",
+    )
+    parser.add_argument(
+        "--modifier",
+        default=None,
+        help="Optional modifier (e.g. ctrl, shift, left_alt)",
+    )
+    parser.add_argument(
+        "--no-backup",
+        action="store_true",
+        help="Skip writing a .bak alongside the bindings file",
+    )
     args = parser.parse_args()
 
     bindings_path_str = args.bindings_file

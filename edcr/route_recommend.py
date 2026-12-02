@@ -1,4 +1,5 @@
 """Pure ranking of current market routes against a pilot's selected pair."""
+
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
@@ -62,35 +63,59 @@ def _name(value: Any) -> str:
 
 
 def _pair(route: Mapping[str, Any]) -> tuple[tuple[str, str], ...]:
-    return tuple(sorted(((_name(route[f"{end}_system"]), _name(route[f"{end}_station"]))
-                         for end in ("from", "to"))))
+    return tuple(
+        sorted(
+            (
+                (_name(route[f"{end}_system"]), _name(route[f"{end}_station"]))
+                for end in ("from", "to")
+            )
+        )
+    )
 
 
 def _row_pair(row: Mapping[str, Any]) -> tuple[tuple[str, str], ...]:
-    return tuple(sorted((_name(row[end]["system"]), _name(row[end]["station"]))
-                        for end in ("station_1", "station_2")))
+    return tuple(
+        sorted(
+            (_name(row[end]["system"]), _name(row[end]["station"]))
+            for end in ("station_1", "station_2")
+        )
+    )
 
 
 def route_key(trade_route: Mapping[str, Any]) -> str:
     """Identify both trades, independent of display case or round-trip direction."""
-    endpoints = [(_name(trade_route[f"{end}_system"]), _name(trade_route[f"{end}_station"]),
-                  _name(trade_route.get(commodity)))
-                 for end, commodity in (("from", "source_buy_commodity"), ("to", "target_buy_commodity"))]
+    endpoints = [
+        (
+            _name(trade_route[f"{end}_system"]),
+            _name(trade_route[f"{end}_station"]),
+            _name(trade_route.get(commodity)),
+        )
+        for end, commodity in (
+            ("from", "source_buy_commodity"),
+            ("to", "target_buy_commodity"),
+        )
+    ]
     return json.dumps(sorted(endpoints), ensure_ascii=False, separators=(",", ":"))
 
 
 def recommend(
-    search_result: Mapping[str, Any], *, selected_route: Mapping[str, Any] | None,
+    search_result: Mapping[str, Any],
+    *,
+    selected_route: Mapping[str, Any] | None,
     estimate_baseline: Callable[[Mapping[str, Any]], BaselineEstimate],
-    settings: RouteRecommendSettings, generated_at: float,
+    settings: RouteRecommendSettings,
+    generated_at: float,
 ) -> RouteRecommendations:
     rows = search_result["routes"]
     selected_pair = _pair(selected_route) if selected_route is not None else None
     baseline = BaselineEstimate(None, "none", ())
     if selected_route is not None:
         match = next((row for row in rows if _row_pair(row) == selected_pair), None)
-        baseline = (BaselineEstimate(float(match["profit_per_hour"]), "search", ())
-                    if match is not None else estimate_baseline(selected_route))
+        baseline = (
+            BaselineEstimate(float(match["profit_per_hour"]), "search", ())
+            if match is not None
+            else estimate_baseline(selected_route)
+        )
 
     qualifying = []
     below_threshold = name_unknown = 0
@@ -109,8 +134,11 @@ def recommend(
             qualifying.append({**deepcopy(row), "key": route_key(row["trade_route"])})
     qualifying.sort(key=lambda row: row["profit_per_hour"], reverse=True)
     return RouteRecommendations(
-        routes=qualifying[:settings.list_cap], below_threshold=below_threshold,
-        name_unknown=name_unknown, baseline_cr_h=baseline.cr_h,
-        baseline_source=baseline.source, generated_at=generated_at,
+        routes=qualifying[: settings.list_cap],
+        below_threshold=below_threshold,
+        name_unknown=name_unknown,
+        baseline_cr_h=baseline.cr_h,
+        baseline_source=baseline.source,
+        generated_at=generated_at,
         baseline_missing=baseline.missing,
     )

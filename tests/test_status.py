@@ -44,7 +44,11 @@ class StatusFlagsTests(unittest.TestCase):
         for bit in range(32):
             flags = StatusFlags.from_int(1 << bit)
             true_fields = [f for f in flags.__dataclass_fields__ if getattr(flags, f)]
-            self.assertEqual(len(true_fields), 1, f"bit {bit} should set exactly one flag, got {true_fields}")
+            self.assertEqual(
+                len(true_fields),
+                1,
+                f"bit {bit} should set exactly one flag, got {true_fields}",
+            )
 
 
 class ReadStatusTests(unittest.TestCase):

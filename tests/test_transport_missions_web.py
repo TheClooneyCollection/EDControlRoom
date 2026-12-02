@@ -11,13 +11,21 @@ class TransportMissionsWebTests(unittest.TestCase):
         script = (root / "web" / "missions.js").read_text(encoding="utf-8")
         self.assertIn('class="banner"', html)
         self.assertIn("Active and completed Mission logs.", html)
-        self.assertNotIn("Enter and save an access token to view mission history.", html + script)
+        self.assertNotIn(
+            "Enter and save an access token to view mission history.", html + script
+        )
 
     def test_page_header_uses_shared_session_chips_and_token_control(self):
         root = Path(__file__).resolve().parents[1]
         html = (root / "web" / "missions.html").read_text(encoding="utf-8")
         header = html.split('<header class="topbar">', 1)[1].split("</header>", 1)[0]
-        for label in ("host-label", "target-label", "role-label", "access-token", "save-token"):
+        for label in (
+            "host-label",
+            "target-label",
+            "role-label",
+            "access-token",
+            "save-token",
+        ):
             self.assertIn(f'id="{label}"', header)
         self.assertIn('class="token-control"', header)
         self.assertIn('class="token-button"', header)
@@ -30,11 +38,15 @@ class TransportMissionsWebTests(unittest.TestCase):
         ship = ship.split('label: "Setup"', 1)[0]
         self.assertNotIn('href: "/missions"', haul)
         self.assertIn('href: "/missions"', ship)
-        self.assertLess(ship.index('href: "/fleet-carrier"'), ship.index('href: "/missions"'))
+        self.assertLess(
+            ship.index('href: "/fleet-carrier"'), ship.index('href: "/missions"')
+        )
 
-    @unittest.skipUnless(shutil.which("node"), "Node.js is needed for the browser fixture")
+    @unittest.skipUnless(
+        shutil.which("node"), "Node.js is needed for the browser fixture"
+    )
     def test_page_escapes_renders_incrementally_and_keeps_rows_on_http_error(self):
-        script = r'''
+        script = r"""
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
@@ -141,10 +153,12 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
   assert.equal(sockets[2].closed, true);
   assert.equal(timers.size, 0);
 })().catch(error => {console.error(error); process.exitCode = 1;});
-'''
+"""
         result = subprocess.run(
             [shutil.which("node"), "-e", script],
-            cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True,
+            cwd=Path(__file__).resolve().parents[1],
+            capture_output=True,
+            text=True,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 

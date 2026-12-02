@@ -14,7 +14,10 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from edcr.control_room.client.target import ObserverServerTarget, parse_observer_server_target
+from edcr.control_room.client.target import (
+    ObserverServerTarget,
+    parse_observer_server_target,
+)
 from edcr.control_room.protocol import (
     build_remote_observer_websocket_connect_info,
     validate_remote_observer_capabilities_payload,
@@ -76,7 +79,9 @@ def _print_snapshot_summary(snapshot: dict[str, Any]) -> None:
     print(f"  replay open: {bool(replay.get('open'))}")
 
 
-def _message(message_type: str, payload: dict[str, object], *, message_id: str) -> dict[str, object]:
+def _message(
+    message_type: str, payload: dict[str, object], *, message_id: str
+) -> dict[str, object]:
     return {
         "message_id": message_id,
         "message_type": message_type,
@@ -156,9 +161,13 @@ async def _watch_session(
                 entry = payload.get("entry", {})
                 print(f"  activity: {entry.get('message_text')}")
             elif message_type == "event.active_operator_changed":
-                print(f"  active operator: {payload.get('active_operator_client_name')}")
+                print(
+                    f"  active operator: {payload.get('active_operator_client_name')}"
+                )
             elif message_type == "response.error":
-                print(f"  error: {payload.get('error_code')} {payload.get('error_message')}")
+                print(
+                    f"  error: {payload.get('error_code')} {payload.get('error_message')}"
+                )
             elif message_type == "response.success":
                 print(f"  success: {payload.get('message_text')}")
 
@@ -194,13 +203,19 @@ def main() -> None:
         capabilities = client.get(f"{target.http_base_url}/capabilities")
         capabilities.raise_for_status()
         capabilities_json = capabilities.json()
-        validation_error = validate_remote_observer_capabilities_payload(capabilities_json)
+        validation_error = validate_remote_observer_capabilities_payload(
+            capabilities_json
+        )
         if validation_error is not None:
             raise SystemExit(f"capabilities validation failed: {validation_error}")
         print("capabilities:")
         print(json.dumps(capabilities_json, indent=2, sort_keys=True))
-        print(f"schema url: {target.http_base_url}{capabilities_json['message_schema_url']}")
-        print(f"browser probe url: {target.http_base_url}{capabilities_json['browser_probe_url']}")
+        print(
+            f"schema url: {target.http_base_url}{capabilities_json['message_schema_url']}"
+        )
+        print(
+            f"browser probe url: {target.http_base_url}{capabilities_json['browser_probe_url']}"
+        )
 
         snapshot = client.get(f"{target.http_base_url}/snapshot")
         snapshot.raise_for_status()

@@ -51,7 +51,11 @@ class ControlRoomServerState:
 
     def set_selected_trade_route(self, route: TradeRoute | None) -> None:
         with self._recommend_lock:
-            old = route_key(asdict(self._selected_trade_route)) if self._selected_trade_route else None
+            old = (
+                route_key(asdict(self._selected_trade_route))
+                if self._selected_trade_route
+                else None
+            )
             new = route_key(asdict(route)) if route else None
             if old != new:
                 self._dismissed_recommendations.clear()
@@ -68,7 +72,9 @@ class ControlRoomServerState:
 
     def dismiss_route_recommendation(self, key: str) -> bool:
         with self._recommend_lock:
-            if self._recommendations is None or not any(row["key"] == key for row in self._recommendations.routes):
+            if self._recommendations is None or not any(
+                row["key"] == key for row in self._recommendations.routes
+            ):
                 return False
             self._dismissed_recommendations.add(key)
             return True
@@ -78,8 +84,14 @@ class ControlRoomServerState:
             if self._recommendations is None:
                 return None
             payload = self._recommendations.to_payload()
-            payload["routes"] = [row for row in payload["routes"] if row["key"] not in self._dismissed_recommendations]
-            payload["dismissed"] = len(self._recommendations.routes) - len(payload["routes"])
+            payload["routes"] = [
+                row
+                for row in payload["routes"]
+                if row["key"] not in self._dismissed_recommendations
+            ]
+            payload["dismissed"] = len(self._recommendations.routes) - len(
+                payload["routes"]
+            )
             return payload
 
     def set_running_trade_route(self, route: TradeRoute | None) -> None:

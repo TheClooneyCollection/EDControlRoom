@@ -155,6 +155,8 @@ def resolve_scancode(key: str, *, modifier: bool = False) -> tuple[int, bool]:
     try:
         code = table[key.lower()]
     except KeyError:
-        raise ValueError(f"Unsupported {'modifier' if modifier else 'key'}: {key}") from None
+        raise ValueError(
+            f"Unsupported {'modifier' if modifier else 'key'}: {key}"
+        ) from None
     extended = code in EXTENDED_KEYS
     return (code & 0x7F if extended else code), extended

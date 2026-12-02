@@ -6,6 +6,7 @@ the ship it was flown in (`ship`: id, type, name, ident, cargo capacity, max and
 range); older rows have no `ship` and stay valid. Duration follows the live haul
 clock (excludes pauses); timestamps identify journal boundaries independently.
 """
+
 from __future__ import annotations
 
 import json
@@ -20,12 +21,23 @@ if TYPE_CHECKING:
     from edcr.control_room.models import HaulStats
 from edcr.version import get_current_version
 
-WARNING_IDS = frozenset({
-    "haul_buy_still_short", "haul_top_up_unaffordable", "market_buy_none_available",
-    "haul_aborted", "haul_wrong_cargo_aborted", "haul_cargo_state_stale",
-    "haul_unrelated_cargo_loaded", "route_unconfirmed", "docking_pad_full",
-    "under_attack", "fsd_jump_blocked", "supercruise_fallback", "market_level_low",
-})
+WARNING_IDS = frozenset(
+    {
+        "haul_buy_still_short",
+        "haul_top_up_unaffordable",
+        "market_buy_none_available",
+        "haul_aborted",
+        "haul_wrong_cargo_aborted",
+        "haul_cargo_state_stale",
+        "haul_unrelated_cargo_loaded",
+        "route_unconfirmed",
+        "docking_pad_full",
+        "under_attack",
+        "fsd_jump_blocked",
+        "supercruise_fallback",
+        "market_level_low",
+    }
+)
 
 
 def utc_timestamp(value: object) -> str:
@@ -55,7 +67,9 @@ def append_run(path: Path, row: dict[str, Any], log: Callable[[str], None]) -> b
             os.fsync(handle.fileno())
         return True
     except (OSError, ValueError, TypeError) as exc:
-        log(f"Warning: failed to append haul history to {path}: {exc}; retained for retry.")
+        log(
+            f"Warning: failed to append haul history to {path}: {exc}; retained for retry."
+        )
         return False
 
 
@@ -65,9 +79,12 @@ def run_key(row: object) -> tuple[str, str, str, str | None]:
     Raises ValueError for anything that is not a finished schema 1 two-way run.
     """
     try:
-        if (not isinstance(row, dict) or row.get("schema") != 1
-                or row.get("kind") != "two_way"
-                or row.get("status") not in {"completed", "aborted"}):
+        if (
+            not isinstance(row, dict)
+            or row.get("schema") != 1
+            or row.get("kind") != "two_way"
+            or row.get("status") not in {"completed", "aborted"}
+        ):
             raise ValueError("Invalid run")
         key = (row["started_at"], row["ended_at"], row["route"]["station_1"])
     except (KeyError, TypeError) as exc:
@@ -104,32 +121,59 @@ def begin_run(stats: HaulStats, timestamp: str, *, partial_start: bool) -> None:
     if stats.current_run is not None:
         return
     stats.current_run = {
-        "schema": 1, "kind": "two_way", "mode": "tracked" if stats.tracking else "assisted",
+        "schema": 1,
+        "kind": "two_way",
+        "mode": "tracked" if stats.tracking else "assisted",
         "started_at": timestamp,
-        "ended_at": timestamp, "duration_s": 0.0,
-        "route": {"station_1": stats.station_1, "station_2": stats.station_2,
-                  "system_1": None, "system_2": None},
-        "legs": [], "events": [], "cost": 0, "revenue": 0, "profit": 0,
-        "expected_profit": stats.expected_profit_per_trip, "profit_delta": None,
-        "top_ups": 0, "warnings": [], "app_version": get_current_version(),
+        "ended_at": timestamp,
+        "duration_s": 0.0,
+        "route": {
+            "station_1": stats.station_1,
+            "station_2": stats.station_2,
+            "system_1": None,
+            "system_2": None,
+        },
+        "legs": [],
+        "events": [],
+        "cost": 0,
+        "revenue": 0,
+        "profit": 0,
+        "expected_profit": stats.expected_profit_per_trip,
+        "profit_delta": None,
+        "top_ups": 0,
+        "warnings": [],
+        "app_version": get_current_version(),
         "phase": None,
         "partial_start": partial_start,
     }
 
 
-def record_event(stats: HaulStats, event: dict[str, Any], station: str, system: str) -> None:
+def record_event(
+    stats: HaulStats, event: dict[str, Any], station: str, system: str
+) -> None:
     name = event.get("event")
     if stats.current_run is None:
         if name not in {"MarketBuy", "MarketSell"} and not (
             name == "Undocked" and station.casefold() == stats.station_1.casefold()
         ):
             return
-        begin_run(stats, utc_timestamp(event.get("timestamp")), partial_start=not (
-            stats.clean_run_active or (
-                station.casefold() == stats.station_1.casefold()
-                and (name == "Undocked" or (name == "MarketBuy" and stats.waiting_for_station_1_departure))
-            )
-        ))
+        begin_run(
+            stats,
+            utc_timestamp(event.get("timestamp")),
+            partial_start=not (
+                stats.clean_run_active
+                or (
+                    station.casefold() == stats.station_1.casefold()
+                    and (
+                        name == "Undocked"
+                        or (
+                            name == "MarketBuy"
+                            and stats.waiting_for_station_1_departure
+                        )
+                    )
+                )
+            ),
+        )
     row = stats.current_run
     row["ended_at"] = utc_timestamp(event.get("timestamp"))
     for index in (1, 2):
@@ -139,9 +183,21 @@ def record_event(stats: HaulStats, event: dict[str, Any], station: str, system: 
         return
     row["events"].append(dict(event))
     legs = row["legs"]
-    if not legs or legs[-1]["station"].casefold() != station.casefold() or legs[-1]["completed"]:
-        legs.append({"station": station, "system": system or None, "buys": [], "sells": [],
-                     "market_buy_events": 0, "completed": False})
+    if (
+        not legs
+        or legs[-1]["station"].casefold() != station.casefold()
+        or legs[-1]["completed"]
+    ):
+        legs.append(
+            {
+                "station": station,
+                "system": system or None,
+                "buys": [],
+                "sells": [],
+                "market_buy_events": 0,
+                "completed": False,
+            }
+        )
     leg = legs[-1]
     if name == "Undocked":
         leg["completed"] = True
@@ -150,11 +206,19 @@ def record_event(stats: HaulStats, event: dict[str, Any], station: str, system: 
             row["top_ups"] += 1
         leg["market_buy_events"] += 1
         cost = int(event.get("TotalCost", 0) or 0)
-        leg["buys"].append({"commodity": event.get("Type"), "tons": event.get("Count"), "cost": cost})
+        leg["buys"].append(
+            {"commodity": event.get("Type"), "tons": event.get("Count"), "cost": cost}
+        )
         row["cost"] += cost
     elif name == "MarketSell":
         revenue = int(event.get("TotalSale", 0) or 0)
-        leg["sells"].append({"commodity": event.get("Type"), "tons": event.get("Count"), "revenue": revenue})
+        leg["sells"].append(
+            {
+                "commodity": event.get("Type"),
+                "tons": event.get("Count"),
+                "revenue": revenue,
+            }
+        )
         row["revenue"] += revenue
     row["profit"] = row["revenue"] - row["cost"]
 
@@ -168,7 +232,9 @@ def snapshot_duration(stats: HaulStats, now: float) -> None:
     stats.current_run["duration_s"] = elapsed
 
 
-def close_run(stats: HaulStats, status: str, reason: str, ended_at: str | None, now: float) -> None:
+def close_run(
+    stats: HaulStats, status: str, reason: str, ended_at: str | None, now: float
+) -> None:
     snapshot_duration(stats, now)
     row = stats.current_run
     if row is None:
@@ -188,7 +254,6 @@ def close_run(stats: HaulStats, status: str, reason: str, ended_at: str | None, 
     stats.current_run = None
 
 
-
 def abort_run(stats: HaulStats, reason: str, ended_at: str | None, now: float) -> None:
     """Close the in-progress run as aborted, keeping its realized trades in the session profit.
 
@@ -202,6 +267,7 @@ def abort_run(stats: HaulStats, reason: str, ended_at: str | None, now: float) -
         stats.accumulated_profit += stats.current_run_profit
         stats.current_run_profit = 0
     close_run(stats, "aborted", reason, ended_at, now)
+
 
 # Query records are immutable and can be serialized with dataclasses.asdict.
 @dataclass(frozen=True)
@@ -298,9 +364,15 @@ def _reason_counts(rows: list[dict[str, Any]]) -> dict[str, int]:
     return dict(sorted(counts.items()))
 
 
-WINDOW_USAGE = "Usage: stats [today | 48h | 7d | 30d | week | month | all | since YYYY-MM-DD]"
+WINDOW_USAGE = (
+    "Usage: stats [today | 48h | 7d | 30d | week | month | all | since YYYY-MM-DD]"
+)
 # Elapsed windows, like 48h; Best deal picks between 48h, 7d, 30d and all.
-_ELAPSED_WINDOWS = {"48h": timedelta(hours=48), "7d": timedelta(days=7), "30d": timedelta(days=30)}
+_ELAPSED_WINDOWS = {
+    "48h": timedelta(hours=48),
+    "7d": timedelta(days=7),
+    "30d": timedelta(days=30),
+}
 
 
 def parse_window(text: str, now: datetime) -> tuple[datetime | None, datetime, str]:
@@ -316,7 +388,9 @@ def parse_window(text: str, now: datetime) -> tuple[datetime | None, datetime, s
     if label == "today":
         since = midnight
     elif label in _ELAPSED_WINDOWS:
-        since = (now.astimezone(timezone.utc) - _ELAPSED_WINDOWS[label]).astimezone(now.tzinfo)
+        since = (now.astimezone(timezone.utc) - _ELAPSED_WINDOWS[label]).astimezone(
+            now.tzinfo
+        )
     elif label == "week":
         since = midnight - timedelta(days=now.weekday())
     elif label == "month":
@@ -345,16 +419,27 @@ def _run_totals(rows: list[dict[str, Any]]) -> RunTotals:
 
 def _trade_totals(trades: list[tuple[str, dict[str, Any]]]) -> TradeTotals:
     return TradeTotals(
-        tons_bought=sum(int(trade.get("tons") or 0) for side, trade in trades if side == "buys"),
-        tons_sold=sum(int(trade.get("tons") or 0) for side, trade in trades if side == "sells"),
-        cost=sum(int(trade.get("cost") or 0) for side, trade in trades if side == "buys"),
-        revenue=sum(int(trade.get("revenue") or 0) for side, trade in trades if side == "sells"),
+        tons_bought=sum(
+            int(trade.get("tons") or 0) for side, trade in trades if side == "buys"
+        ),
+        tons_sold=sum(
+            int(trade.get("tons") or 0) for side, trade in trades if side == "sells"
+        ),
+        cost=sum(
+            int(trade.get("cost") or 0) for side, trade in trades if side == "buys"
+        ),
+        revenue=sum(
+            int(trade.get("revenue") or 0) for side, trade in trades if side == "sells"
+        ),
     )
 
 
 def summarize(
-    rows: Iterable[dict[str, Any]], since: datetime | None, until: datetime,
-    *, skipped_lines: int = 0,
+    rows: Iterable[dict[str, Any]],
+    since: datetime | None,
+    until: datetime,
+    *,
+    skipped_lines: int = 0,
 ) -> HaulSummary:
     """Summarize schema-1 rows by ended_at, keeping aborted money separate.
 
@@ -385,46 +470,82 @@ def summarize(
     all_in_duration = sum(float(row.get("duration_s", 0)) for row in selected)
     profits = [row["revenue"] - row["cost"] for row in completed]
     expected = [row for row in completed if row.get("expected_profit") is not None]
-    expected_profit = sum(row["expected_profit"] for row in expected) if expected else None
+    expected_profit = (
+        sum(row["expected_profit"] for row in expected) if expected else None
+    )
     actual_profit = _run_totals(expected).profit if expected else None
     route_groups: dict[tuple[str, str, str, str], list[dict[str, Any]]] = {}
     commodity_groups: dict[str, dict[str, list[tuple[str, dict[str, Any]]]]] = {}
     for row in selected:
         route = row["route"]
-        key = tuple(str(route.get(field) or "") for field in ("station_1", "system_1", "station_2", "system_2"))
+        key = tuple(
+            str(route.get(field) or "")
+            for field in ("station_1", "system_1", "station_2", "system_2")
+        )
         route_groups.setdefault(key, []).append(row)
         for leg in row.get("legs", []):
             for side in ("buys", "sells"):
                 for trade in leg.get(side, []):
                     commodity = str(trade.get("commodity") or "unknown")
-                    group = commodity_groups.setdefault(commodity, {"completed": [], "aborted": []})
+                    group = commodity_groups.setdefault(
+                        commodity, {"completed": [], "aborted": []}
+                    )
                     group[row["status"]].append((side, trade))
     routes = tuple(
-        RouteSummary(key[0], key[1] or None, key[2], key[3] or None,
-                     _run_totals([row for row in group if row["status"] == "completed"]),
-                     _run_totals([row for row in group if row["status"] == "aborted"]),
-                     _run_totals(group),
-                     _run_totals([row for row in group if _routine_failure(row)]),
-                     _run_totals([row for row in group if row["status"] == "aborted" and not _routine_failure(row)]))
+        RouteSummary(
+            key[0],
+            key[1] or None,
+            key[2],
+            key[3] or None,
+            _run_totals([row for row in group if row["status"] == "completed"]),
+            _run_totals([row for row in group if row["status"] == "aborted"]),
+            _run_totals(group),
+            _run_totals([row for row in group if _routine_failure(row)]),
+            _run_totals(
+                [
+                    row
+                    for row in group
+                    if row["status"] == "aborted" and not _routine_failure(row)
+                ]
+            ),
+        )
         for key, group in sorted(route_groups.items())
     )
     commodities = tuple(
-        CommoditySummary(name, _trade_totals(group["completed"]), _trade_totals(group["aborted"]),
-                         _trade_totals(group["completed"] + group["aborted"]))
+        CommoditySummary(
+            name,
+            _trade_totals(group["completed"]),
+            _trade_totals(group["aborted"]),
+            _trade_totals(group["completed"] + group["aborted"]),
+        )
         for name, group in sorted(commodity_groups.items())
     )
     return HaulSummary(
         completed=CompletedSummary(
-            totals.count, totals.cost, totals.revenue, totals.profit, duration,
+            totals.count,
+            totals.cost,
+            totals.revenue,
+            totals.profit,
+            duration,
             totals.profit * 3600 / duration if duration > 0 else None,
             totals.profit / totals.count if totals.count else None,
-            max(profits) if profits else None, len(expected), expected_profit, actual_profit,
+            max(profits) if profits else None,
+            len(expected),
+            expected_profit,
+            actual_profit,
             actual_profit - expected_profit if expected else None,
         ),
-        aborted=_run_totals(aborted), all_in=all_in, all_in_duration_s=all_in_duration,
-        routine_failures=_run_totals(failures), operator_aborts=_run_totals(operator),
-        operator_abort_reasons=_reason_counts(operator), routine_failure_reasons=_reason_counts(failures),
-        all_in_profit_per_hour=all_in.profit * 3600 / all_in_duration if all_in_duration > 0 else None,
+        aborted=_run_totals(aborted),
+        all_in=all_in,
+        all_in_duration_s=all_in_duration,
+        routine_failures=_run_totals(failures),
+        operator_aborts=_run_totals(operator),
+        operator_abort_reasons=_reason_counts(operator),
+        routine_failure_reasons=_reason_counts(failures),
+        all_in_profit_per_hour=all_in.profit * 3600 / all_in_duration
+        if all_in_duration > 0
+        else None,
         routes=routes,
-        commodities=commodities, skipped_lines=skipped_lines,
+        commodities=commodities,
+        skipped_lines=skipped_lines,
     )

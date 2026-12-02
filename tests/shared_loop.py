@@ -4,6 +4,7 @@ Starlette's own client starts a thread and a new event loop for each `with TestC
 `asyncio.to_thread` executor with it), which costs more than most of the requests the tests make. This one
 reuses a single loop, like the real server does; each client still runs its app's lifespan on enter and exit.
 """
+
 from __future__ import annotations
 
 import queue
@@ -29,7 +30,9 @@ def _shared_portal() -> BlockingPortal:
                 await portal.sleep_until_stopped()
 
         # A daemon thread, so the run ends without anyone stopping the loop.
-        threading.Thread(target=anyio.run, args=(serve,), name="test-asgi-loop", daemon=True).start()
+        threading.Thread(
+            target=anyio.run, args=(serve,), name="test-asgi-loop", daemon=True
+        ).start()
         _portal = ready.get()
     return _portal
 
@@ -39,7 +42,9 @@ class TestClient(testclient.TestClient):
 
     def __enter__(self) -> TestClient:
         start = anyio.from_thread.start_blocking_portal
-        anyio.from_thread.start_blocking_portal = lambda **_: nullcontext(_shared_portal())  # type: ignore[assignment]
+        anyio.from_thread.start_blocking_portal = lambda **_: nullcontext(
+            _shared_portal()
+        )  # type: ignore[assignment]
         try:
             return super().__enter__()
         finally:

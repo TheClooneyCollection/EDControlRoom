@@ -5,6 +5,7 @@ Market.json, and Ardent all write into it with the same newest-wins rule.
 Writes are batched: callers apply updates and call `commit()` periodically.
 WAL mode lets route queries read from their own connection while the listener writes.
 """
+
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
@@ -32,7 +33,9 @@ SCHEMA_VERSION = 2
 def _add_allegiance(db: sqlite3.Connection) -> None:
     for table in ("system", "station"):
         # Early unversioned stores can predate these tables; additive setup creates them.
-        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
+        if db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
+        ).fetchone():
             db.execute(f"ALTER TABLE {table} ADD COLUMN allegiance TEXT")
 
 
@@ -41,21 +44,31 @@ def _add_allegiance(db: sqlite3.Connection) -> None:
 MIGRATIONS: dict[int, Callable[[sqlite3.Connection], None]] = {1: _add_allegiance}
 
 
-def migrate(db: sqlite3.Connection, *, target: int,
-            migrations: Mapping[int, Callable[[sqlite3.Connection], None]],
-            backup: Callable[[int, int], None]) -> int:
+def migrate(
+    db: sqlite3.Connection,
+    *,
+    target: int,
+    migrations: Mapping[int, Callable[[sqlite3.Connection], None]],
+    backup: Callable[[int, int], None],
+) -> int:
     start = db.execute("PRAGMA user_version").fetchone()[0]
     if start > target:
-        raise ValueError(f"Market database schema {start} is newer than this code ({target})")
+        raise ValueError(
+            f"Market database schema {start} is newer than this code ({target})"
+        )
     version = start
     if version == 0:
-        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' LIMIT 1").fetchone():
+        if not db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' LIMIT 1"
+        ).fetchone():
             return start
         version = 1  # Stores predating version metadata have the v1 shape.
     if version < target:
         for step in range(version, target):
             if step not in migrations:
-                raise ValueError(f"Missing market schema migration {step} -> {step + 1}")
+                raise ValueError(
+                    f"Missing market schema migration {step} -> {step + 1}"
+                )
         backup(start, target)
         for step in range(version, target):
             with db:
@@ -69,6 +82,7 @@ def migrate(db: sqlite3.Connection, *, target: int,
 
 def migrate_file(path: Path) -> None:
     """Upgrade a disposable downloaded copy; the published source is its backup."""
+
     def source_is_backup(start: int, target: int) -> None:
         pass
 
@@ -153,6 +167,7 @@ CREATE TABLE IF NOT EXISTS carrier_scan (
 @dataclass(frozen=True)
 class SnapshotImport:
     """Rows accepted from a snapshot; carriers sums access, names, sightings and scans."""
+
     markets: int
     prices: int
     stations: int
@@ -173,7 +188,9 @@ class EddnStoreCounts:
 
 
 class EddnStore:
-    def __init__(self, connection: sqlite3.Connection, *, backup: Callable[[int, int], None]) -> None:
+    def __init__(
+        self, connection: sqlite3.Connection, *, backup: Callable[[int, int], None]
+    ) -> None:
         self._db = connection
         migrate(connection, target=SCHEMA_VERSION, migrations=MIGRATIONS, backup=backup)
         self._db.executescript(_SCHEMA)
@@ -189,6 +206,7 @@ class EddnStore:
         connection = sqlite3.connect(path, check_same_thread=False)
         connection.execute("PRAGMA journal_mode=WAL")
         connection.execute("PRAGMA synchronous=NORMAL")
+
         def backup(start: int, target: int) -> None:
             destination = path.with_name(f"{path.name}.pre-v{target}")
             # A retry after a failed migration can encounter the previous backup.
@@ -239,8 +257,9 @@ class EddnStore:
     def backup_to(self, path: Path) -> Path:
         """VACUUM INTO a temporary sibling, then atomically replace the backup."""
         with self._lock:
-            with NamedTemporaryFile(dir=path.parent, prefix=path.name + ".", suffix=".tmp",
-                                    delete=False) as temporary:
+            with NamedTemporaryFile(
+                dir=path.parent, prefix=path.name + ".", suffix=".tmp", delete=False
+            ) as temporary:
                 staged = Path(temporary.name)
             try:
                 # VACUUM cannot run in a transaction; retain pending listener writes.
@@ -260,8 +279,12 @@ class EddnStore:
         """Drop markets (and their prices) last updated before `older_than`."""
         stale = "SELECT market_id FROM market WHERE updated_at < ?"
         with self._lock:
-            self._db.execute(f"DELETE FROM price WHERE market_id IN ({stale})", (older_than,))
-            removed = self._db.execute("DELETE FROM market WHERE updated_at < ?", (older_than,)).rowcount
+            self._db.execute(
+                f"DELETE FROM price WHERE market_id IN ({stale})", (older_than,)
+            )
+            removed = self._db.execute(
+                "DELETE FROM market WHERE updated_at < ?", (older_than,)
+            ).rowcount
             self._db.commit()
         return removed
 
@@ -273,7 +296,9 @@ class EddnStore:
         def scalar(sql: str) -> int:
             return int(self._db.execute(sql).fetchone()[0])
 
-        oldest, newest = self._db.execute("SELECT MIN(updated_at), MAX(updated_at) FROM market").fetchone()
+        oldest, newest = self._db.execute(
+            "SELECT MIN(updated_at), MAX(updated_at) FROM market"
+        ).fetchone()
         return EddnStoreCounts(
             systems=scalar("SELECT COUNT(*) FROM system"),
             stations=scalar("SELECT COUNT(*) FROM station"),
@@ -293,20 +318,28 @@ class EddnStore:
             db = self._db
             # Pending listener updates belong to the caller, not the import transaction.
             db.commit()
-            db.execute("ATTACH DATABASE ? AS snapshot", (str(path.resolve(strict=True)),))
+            db.execute(
+                "ATTACH DATABASE ? AS snapshot", (str(path.resolve(strict=True)),)
+            )
             try:
                 version = db.execute("PRAGMA snapshot.user_version").fetchone()[0]
                 if version != SCHEMA_VERSION:
-                    raise ValueError(f"Unsupported market schema {version}; expected {SCHEMA_VERSION}")
+                    raise ValueError(
+                        f"Unsupported market schema {version}; expected {SCHEMA_VERSION}"
+                    )
                 db.execute("BEGIN")
-                db.execute("CREATE TEMP TABLE import_markets (market_id INTEGER PRIMARY KEY)")
+                db.execute(
+                    "CREATE TEMP TABLE import_markets (market_id INTEGER PRIMARY KEY)"
+                )
                 db.execute(
                     "INSERT INTO import_markets SELECT s.market_id FROM snapshot.market s"
                     " LEFT JOIN main.market m USING (market_id)"
                     " WHERE s.updated_at >= ? AND (m.market_id IS NULL OR s.updated_at > m.updated_at)",
                     (min_updated_at,),
                 )
-                db.execute("DELETE FROM main.price WHERE market_id IN (SELECT market_id FROM import_markets)")
+                db.execute(
+                    "DELETE FROM main.price WHERE market_id IN (SELECT market_id FROM import_markets)"
+                )
                 markets = db.execute(
                     "INSERT OR REPLACE INTO main.market SELECT s.* FROM snapshot.market s"
                     " JOIN import_markets USING (market_id)"
@@ -358,7 +391,8 @@ class EddnStore:
                     " (excluded.system_address != carrier_seen.system_address OR"
                     " excluded.seen_at >= carrier_seen.seen_at + ? OR EXISTS"
                     " (SELECT 1 FROM snapshot.carrier_scan s WHERE s.system_address=excluded.system_address"
-                    " AND s.scanned_at=excluded.seen_at))", (_SIGHTING_REFRESH_S,),
+                    " AND s.scanned_at=excluded.seen_at))",
+                    (_SIGHTING_REFRESH_S,),
                 ).rowcount
                 carriers += db.execute(
                     "INSERT INTO main.carrier_scan SELECT * FROM snapshot.carrier_scan WHERE true"
@@ -369,7 +403,9 @@ class EddnStore:
                 db.execute("DROP TABLE import_stations")
                 db.execute("DROP TABLE import_markets")
                 db.commit()
-                return SnapshotImport(markets, prices, stations, systems, carriers, services)
+                return SnapshotImport(
+                    markets, prices, stations, systems, carriers, services
+                )
             except BaseException:
                 db.rollback()
                 raise
@@ -378,16 +414,21 @@ class EddnStore:
 
     def _import_services(self) -> int:
         db = self._db
-        if db.execute(
-            "SELECT 1 FROM snapshot.sqlite_master WHERE type='table' AND name='station_services_seen'"
-        ).fetchone() is None:
+        if (
+            db.execute(
+                "SELECT 1 FROM snapshot.sqlite_master WHERE type='table' AND name='station_services_seen'"
+            ).fetchone()
+            is None
+        ):
             return 0
         db.execute(
             "CREATE TEMP TABLE import_services AS SELECT s.* FROM snapshot.station_services_seen s"
             " LEFT JOIN main.station_services_seen t USING (market_id)"
             " WHERE t.market_id IS NULL OR s.updated_at > t.updated_at"
         )
-        db.execute("DELETE FROM main.station_service WHERE market_id IN (SELECT market_id FROM import_services)")
+        db.execute(
+            "DELETE FROM main.station_service WHERE market_id IN (SELECT market_id FROM import_services)"
+        )
         db.execute(
             "INSERT OR IGNORE INTO main.station_service SELECT lower(s.service), s.market_id"
             " FROM snapshot.station_service s JOIN import_services USING (market_id)"
@@ -426,7 +467,14 @@ class EddnStore:
         self._db.executemany(
             "INSERT INTO price (market_id, commodity, buy, sell, supply, demand) VALUES (?, ?, ?, ?, ?, ?)",
             [
-                (snapshot.market_id, price.name, price.buy, price.sell, price.supply, price.demand)
+                (
+                    snapshot.market_id,
+                    price.name,
+                    price.buy,
+                    price.sell,
+                    price.supply,
+                    price.demand,
+                )
                 for price in snapshot.prices
             ],
         )
@@ -438,7 +486,15 @@ class EddnStore:
             " ON CONFLICT (address) DO UPDATE SET name = excluded.name, x = excluded.x, y = excluded.y,"
             " z = excluded.z, allegiance = COALESCE(excluded.allegiance, system.allegiance),"
             " updated_at = excluded.updated_at WHERE excluded.updated_at >= system.updated_at",
-            (position.address, position.name, position.x, position.y, position.z, position.timestamp, position.allegiance),
+            (
+                position.address,
+                position.name,
+                position.x,
+                position.y,
+                position.z,
+                position.timestamp,
+                position.allegiance,
+            ),
         )
         return cursor.rowcount > 0
 
@@ -465,7 +521,10 @@ class EddnStore:
             ),
         )
         if cursor.rowcount > 0 and is_carrier_station(station.name, station.type):
-            self._db.execute("UPDATE market SET is_carrier = 1 WHERE market_id = ?", (station.market_id,))
+            self._db.execute(
+                "UPDATE market SET is_carrier = 1 WHERE market_id = ?",
+                (station.market_id,),
+            )
         services_changed = self._apply_services(station)
         return cursor.rowcount > 0 or services_changed
 
@@ -480,10 +539,15 @@ class EddnStore:
         )
         if cursor.rowcount == 0:
             return False
-        self._db.execute("DELETE FROM station_service WHERE market_id = ?", (station.market_id,))
+        self._db.execute(
+            "DELETE FROM station_service WHERE market_id = ?", (station.market_id,)
+        )
         self._db.executemany(
             "INSERT INTO station_service (service, market_id) VALUES (?, ?)",
-            [(service, station.market_id) for service in dict.fromkeys(s.lower() for s in station.services)],
+            [
+                (service, station.market_id)
+                for service in dict.fromkeys(s.lower() for s in station.services)
+            ],
         )
         return True
 
@@ -495,7 +559,12 @@ class EddnStore:
         )
         if cursor.rowcount > 0:
             return True
-        if self._db.execute("SELECT 1 FROM station WHERE market_id = ?", (seen.market_id,)).fetchone() is not None:
+        if (
+            self._db.execute(
+                "SELECT 1 FROM station WHERE market_id = ?", (seen.market_id,)
+            ).fetchone()
+            is not None
+        ):
             return False
         row = self._db.execute(
             "SELECT address FROM system WHERE name = ? COLLATE NOCASE ORDER BY updated_at DESC LIMIT 1",
@@ -503,10 +572,19 @@ class EddnStore:
         ).fetchone()
         if row is None:
             return False
-        return self._apply_station(StationInfo(
-            market_id=seen.market_id, system_address=row[0], system_name=seen.system_name, name=seen.name,
-            type=seen.type, dist_ls=None, max_pad="", timestamp=seen.timestamp, services=None,
-        ))
+        return self._apply_station(
+            StationInfo(
+                market_id=seen.market_id,
+                system_address=row[0],
+                system_name=seen.system_name,
+                name=seen.name,
+                type=seen.type,
+                dist_ls=None,
+                max_pad="",
+                timestamp=seen.timestamp,
+                services=None,
+            )
+        )
 
     def _apply_carrier_name(self, carrier: CarrierName) -> bool:
         """Signals repeat the same names many times a minute, so only a new or changed name is written."""

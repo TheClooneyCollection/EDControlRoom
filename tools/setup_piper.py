@@ -13,7 +13,13 @@ if str(REPO_ROOT) not in sys.path:
 
 import httpx
 
-from edcr.config import DEFAULT_CONFIG_PATH, ConfigError, PiperVoiceConfig, default_runtime_platform, load_config
+from edcr.config import (
+    DEFAULT_CONFIG_PATH,
+    ConfigError,
+    PiperVoiceConfig,
+    default_runtime_platform,
+    load_config,
+)
 from edcr.piper_setup import (
     DEFAULT_VOICE,
     PIPER_TTS_PACKAGE,
@@ -33,8 +39,15 @@ def main(argv: list[str] | None = None) -> int:
             "then point [tts.piper] in config.toml at them."
         )
     )
-    parser.add_argument("--voice", choices=sorted(VOICES), default=DEFAULT_VOICE, help=f"Voice to install (default: {DEFAULT_VOICE})")
-    parser.add_argument("--config", default=str(DEFAULT_CONFIG_PATH), help="Config TOML file to update")
+    parser.add_argument(
+        "--voice",
+        choices=sorted(VOICES),
+        default=DEFAULT_VOICE,
+        help=f"Voice to install (default: {DEFAULT_VOICE})",
+    )
+    parser.add_argument(
+        "--config", default=str(DEFAULT_CONFIG_PATH), help="Config TOML file to update"
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -43,22 +56,32 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write(f"{exc}\n")
         return 2
     if shutil.which("uv") is None:
-        sys.stderr.write("`uv` is not on PATH; install it first (https://docs.astral.sh/uv/).\n")
+        sys.stderr.write(
+            "`uv` is not on PATH; install it first (https://docs.astral.sh/uv/).\n"
+        )
         return 2
 
     print(f"Installing {PIPER_TTS_PACKAGE} with `uv tool install`...")
-    install = subprocess.run(["uv", "tool", "install", PIPER_TTS_PACKAGE], capture_output=True, text=True)
+    install = subprocess.run(
+        ["uv", "tool", "install", PIPER_TTS_PACKAGE], capture_output=True, text=True
+    )
     if install.returncode != 0:
         sys.stderr.write(install.stderr)
         return 1
-    tool_bin_dir = Path(subprocess.run(["uv", "tool", "dir", "--bin"], capture_output=True, text=True, check=True).stdout.strip())
+    tool_bin_dir = Path(
+        subprocess.run(
+            ["uv", "tool", "dir", "--bin"], capture_output=True, text=True, check=True
+        ).stdout.strip()
+    )
     executable = piper_executable(tool_bin_dir, platform_name)
     if not executable.is_file():
         sys.stderr.write(f"piper-tts installed, but {executable} is missing.\n")
         return 1
 
     voice = VOICES[args.voice]
-    voices_dir = piper_data_dir(platform_name, home=Path.home(), env=os.environ) / "voices"
+    voices_dir = (
+        piper_data_dir(platform_name, home=Path.home(), env=os.environ) / "voices"
+    )
     print(f"Installing voice {voice.label} into {voices_dir}")
     try:
         model = install_voice(voice, voices_dir, fetch=_fetch, progress=print)
@@ -68,7 +91,10 @@ def main(argv: list[str] | None = None) -> int:
 
     config_path = Path(args.config)
     previous = config_path.read_text(encoding="utf-8") if config_path.exists() else ""
-    config_path.write_text(with_piper_config(previous, executable=executable, model=model), encoding="utf-8")
+    config_path.write_text(
+        with_piper_config(previous, executable=executable, model=model),
+        encoding="utf-8",
+    )
     try:
         load_config(config_path)
     except ConfigError as exc:
@@ -77,9 +103,13 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print(f"Updated [tts.piper] in {config_path}")
 
-    backend = build_speech_backend(platform_name, PiperVoiceConfig(executable=executable, model=model))
+    backend = build_speech_backend(
+        platform_name, PiperVoiceConfig(executable=executable, model=model)
+    )
     if not isinstance(backend, PiperSpeechBackend):
-        print("No audio player found for Piper on this platform; EDControlRoom will keep the platform voice.")
+        print(
+            "No audio player found for Piper on this platform; EDControlRoom will keep the platform voice."
+        )
         return 0
     print("Speaking a test line...")
     backend.speak("Piper voice ready, commander.")

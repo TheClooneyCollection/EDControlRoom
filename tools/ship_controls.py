@@ -43,7 +43,9 @@ def _sleep_with_countdown(action: str, delay_seconds: float) -> None:
         remaining -= 1
 
 
-def _report_repeat_plan(action: str, repeat: int, hold_s: float, total_s: float | None = None) -> None:
+def _report_repeat_plan(
+    action: str, repeat: int, hold_s: float, total_s: float | None = None
+) -> None:
     if total_s is not None:
         _progress(
             f"Planned {action} for total {total_s:.2f}s as {repeat} activations "
@@ -82,7 +84,15 @@ def _parse_sequence(sequence: str) -> list[SequenceStep]:
                 delay_s = float(value)
             else:
                 raise ValueError(f"unsupported sequence field: {key}")
-        steps.append(SequenceStep(action=action, repeat=repeat, hold_s=hold_s, total_s=total_s, delay_s=delay_s))
+        steps.append(
+            SequenceStep(
+                action=action,
+                repeat=repeat,
+                hold_s=hold_s,
+                total_s=total_s,
+                delay_s=delay_s,
+            )
+        )
     if not steps:
         raise ValueError("sequence must contain at least one action")
     return steps
@@ -139,7 +149,11 @@ def main() -> int:
         default=0.0,
         help="Delay before sending the action so you can focus the game window",
     )
-    parser.add_argument("--input-target", choices=("foreground", "pid", "wine_helper"), help="Override configured input target for this manual test")
+    parser.add_argument(
+        "--input-target",
+        choices=("foreground", "pid", "wine_helper"),
+        help="Override configured input target for this manual test",
+    )
     args = parser.parse_args()
 
     try:
@@ -159,18 +173,32 @@ def main() -> int:
         sys.stderr.write("Choose either --sequence or --preset, not both.\n")
         return 2
 
-    resolved_sequence = PRESET_SEQUENCES.get(args.preset) if args.preset else args.sequence
+    resolved_sequence = (
+        PRESET_SEQUENCES.get(args.preset) if args.preset else args.sequence
+    )
 
     try:
-        sequence_steps = _parse_sequence(resolved_sequence) if resolved_sequence else [SequenceStep(action=args.action)]
+        sequence_steps = (
+            _parse_sequence(resolved_sequence)
+            if resolved_sequence
+            else [SequenceStep(action=args.action)]
+        )
     except ValueError as exc:
         sys.stderr.write(f"Invalid sequence: {exc}\n")
         return 2
 
     if args.input_target:
-        loaded = replace(loaded, config=replace(loaded.config, input=replace(loaded.config.input, target=args.input_target)))
+        loaded = replace(
+            loaded,
+            config=replace(
+                loaded.config,
+                input=replace(loaded.config.input, target=args.input_target),
+            ),
+        )
     try:
-        runtime = build_runtime_context(loaded.config, actions=[step.action for step in sequence_steps])
+        runtime = build_runtime_context(
+            loaded.config, actions=[step.action for step in sequence_steps]
+        )
     except (RuntimeError, ValueError, OSError) as exc:
         sys.stderr.write(f"Input startup failed: {exc}\n")
         return 2
@@ -185,7 +213,9 @@ def main() -> int:
             return 2
 
         if runtime.input_controller is None:
-            sys.stderr.write(f"Unsupported input platform: {loaded.config.runtime.platform}\n")
+            sys.stderr.write(
+                f"Unsupported input platform: {loaded.config.runtime.platform}\n"
+            )
             return 2
         if loaded.config.input.target == "wine_helper":
             try:
@@ -220,20 +250,30 @@ def main() -> int:
                 plan = controls.plan_action(
                     step.action,
                     repeat=step.repeat if step.repeat is not None else args.repeat,
-                    hold_s=step.hold_s if step.hold_s is not None else args.hold_seconds,
-                    total_s=step.total_s if step.total_s is not None else args.total_seconds,
+                    hold_s=step.hold_s
+                    if step.hold_s is not None
+                    else args.hold_seconds,
+                    total_s=step.total_s
+                    if step.total_s is not None
+                    else args.total_seconds,
                 )
             except ValueError as exc:
-                sys.stderr.write(f"Invalid control request at step {index} ({step.action}): {exc}\n")
+                sys.stderr.write(
+                    f"Invalid control request at step {index} ({step.action}): {exc}\n"
+                )
                 return 2
 
             _progress(f"Step {index}/{len(sequence_steps)}")
-            _report_repeat_plan(plan.action, plan.repeat, plan.hold_s, total_s=plan.total_s)
+            _report_repeat_plan(
+                plan.action, plan.repeat, plan.hold_s, total_s=plan.total_s
+            )
             result = controls.dispatch_action(
                 step.action,
                 repeat=step.repeat if step.repeat is not None else args.repeat,
                 hold_s=step.hold_s if step.hold_s is not None else args.hold_seconds,
-                total_s=step.total_s if step.total_s is not None else args.total_seconds,
+                total_s=step.total_s
+                if step.total_s is not None
+                else args.total_seconds,
             )
             results.append(
                 {
@@ -265,7 +305,6 @@ def main() -> int:
     finally:
         if runtime.input_controller is not None:
             runtime.input_controller.close()
-
 
 
 if __name__ == "__main__":

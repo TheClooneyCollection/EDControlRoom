@@ -56,7 +56,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def fetch_jobs_json(*, repository: str, run_id: str, github_token: str) -> dict[str, Any]:
+def fetch_jobs_json(
+    *, repository: str, run_id: str, github_token: str
+) -> dict[str, Any]:
     url = f"https://api.github.com/repos/{repository}/actions/runs/{run_id}/jobs?per_page=100"
     api_request = request.Request(
         url,
@@ -73,7 +75,9 @@ def load_jobs_json(args: argparse.Namespace) -> dict[str, Any]:
     if args.jobs_json_file:
         return json.loads(Path(args.jobs_json_file).read_text(encoding="utf-8"))
     if not args.github_token:
-        raise ValueError("--github-token is required unless --jobs-json-file is provided.")
+        raise ValueError(
+            "--github-token is required unless --jobs-json-file is provided."
+        )
     return fetch_jobs_json(
         repository=args.repository,
         run_id=args.run_id,
@@ -81,7 +85,9 @@ def load_jobs_json(args: argparse.Namespace) -> dict[str, Any]:
     )
 
 
-def first_failed_job(jobs_payload: dict[str, Any], *, repository: str, run_id: str, workflow_url: str) -> FailedJob:
+def first_failed_job(
+    jobs_payload: dict[str, Any], *, repository: str, run_id: str, workflow_url: str
+) -> FailedJob:
     jobs = jobs_payload.get("jobs", [])
     if not isinstance(jobs, list):
         jobs = []
@@ -93,7 +99,9 @@ def first_failed_job(jobs_payload: dict[str, Any], *, repository: str, run_id: s
         job_id = job.get("id")
         job_url = str(job.get("html_url") or "")
         if not job_url and job_id is not None:
-            job_url = f"https://github.com/{repository}/actions/runs/{run_id}/job/{job_id}"
+            job_url = (
+                f"https://github.com/{repository}/actions/runs/{run_id}/job/{job_id}"
+            )
         if not job_url:
             job_url = workflow_url
         failed_step = None
@@ -113,11 +121,15 @@ def first_failed_job(jobs_payload: dict[str, Any], *, repository: str, run_id: s
     return FailedJob(name="Unknown", url=workflow_url, failed_step=None)
 
 
-def find_workflow_file_link(*, repo_root: Path, repository: str, workflow_name: str, fallback_url: str) -> str:
+def find_workflow_file_link(
+    *, repo_root: Path, repository: str, workflow_name: str, fallback_url: str
+) -> str:
     workflow_dir = repo_root / ".github" / "workflows"
     if not workflow_dir.is_dir():
         return fallback_url
-    for path in sorted(workflow_dir.glob("*.yml")) + sorted(workflow_dir.glob("*.yaml")):
+    for path in sorted(workflow_dir.glob("*.yml")) + sorted(
+        workflow_dir.glob("*.yaml")
+    ):
         try:
             lines = path.read_text(encoding="utf-8").splitlines()
         except OSError:
@@ -156,8 +168,12 @@ def build_notification_context(args: argparse.Namespace) -> NotificationContext:
     )
 
 
-def build_discord_payload(ctx: NotificationContext, failed_job: FailedJob) -> dict[str, object]:
-    step_name = failed_job.failed_step.name if failed_job.failed_step is not None else "Unknown"
+def build_discord_payload(
+    ctx: NotificationContext, failed_job: FailedJob
+) -> dict[str, object]:
+    step_name = (
+        failed_job.failed_step.name if failed_job.failed_step is not None else "Unknown"
+    )
     commit_short = ctx.commit_sha[:7]
     content = "\n".join(
         [
@@ -208,7 +224,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     webhook_url = args.discord_webhook_url or ""
     if not webhook_url and not args.dry_run:
-        print("DISCORD_WEBHOOK_URL is not configured for this run; skipping notification.")
+        print(
+            "DISCORD_WEBHOOK_URL is not configured for this run; skipping notification."
+        )
         return 0
 
     jobs_payload = load_jobs_json(args)

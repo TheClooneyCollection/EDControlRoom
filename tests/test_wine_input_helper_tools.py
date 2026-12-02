@@ -1,4 +1,5 @@
 """Operator build/install flows, with no Wine launch or real bottle access."""
+
 from pathlib import Path
 import shutil
 import subprocess
@@ -22,11 +23,24 @@ class WineHelperToolsTests(unittest.TestCase):
 
             result = build_helper("mingw-on-path", output, runner=compile_exe)
             self.assertEqual(result.read_bytes(), b"MZ fake executable")
-            self.assertEqual(commands, [[
-                "mingw-on-path", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
-                str(ROOT / "tools/wine_input_helper/edcr_input_helper.c"),
-                "-o", str(output), "-lws2_32", "-luser32",
-            ]])
+            self.assertEqual(
+                commands,
+                [
+                    [
+                        "mingw-on-path",
+                        "-std=c11",
+                        "-O2",
+                        "-Wall",
+                        "-Wextra",
+                        "-Werror",
+                        str(ROOT / "tools/wine_input_helper/edcr_input_helper.c"),
+                        "-o",
+                        str(output),
+                        "-lws2_32",
+                        "-luser32",
+                    ]
+                ],
+            )
 
     def test_compiler_failure_is_reported_to_operator(self):
         def fail(argv, *, check):
@@ -45,7 +59,9 @@ class WineHelperToolsTests(unittest.TestCase):
             source = root / "helper.exe"
             source.write_bytes(b"MZ version one")
             destination = install_helper("Test", bottles, source, copy=shutil.copy2)
-            self.assertEqual(destination, (drive / "edcr" / "edcr_input_helper.exe").resolve())
+            self.assertEqual(
+                destination, (drive / "edcr" / "edcr_input_helper.exe").resolve()
+            )
             self.assertEqual(destination.read_bytes(), source.read_bytes())
             source.write_bytes(b"MZ version two")
             install_helper("Test", bottles, source, copy=shutil.copy2)

@@ -6,6 +6,8 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+
 def _add_shared_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--max-seconds",

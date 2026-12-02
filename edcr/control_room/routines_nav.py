@@ -1,4 +1,5 @@
 """Navigation routine launchers (dest / set galaxy-map destination)."""
+
 from __future__ import annotations
 
 from math import isfinite
@@ -12,7 +13,9 @@ from edcr.control_room_state import CommandHistoryEntry
 from edcr.routines import set_gal_map_destination
 
 
-def _fibonacci_retry_map_settles(initial_settle_s: float, *, retry_count: int = 3) -> tuple[float, ...]:
+def _fibonacci_retry_map_settles(
+    initial_settle_s: float, *, retry_count: int = 3
+) -> tuple[float, ...]:
     if not isfinite(initial_settle_s):
         return ()
     retries: list[float] = []
@@ -40,7 +43,9 @@ def cmd_dest(
     if destination.strip().lower() == "home":
         destination = app._config.control_room.home_system.strip()
         if not destination:
-            app._log(f"[red]{escape(error_text.render(app._config, 'home_not_set'))}[/]")
+            app._log(
+                f"[red]{escape(error_text.render(app._config, 'home_not_set'))}[/]"
+            )
             return
     app._start_dest_prompt(
         destination,
@@ -75,15 +80,17 @@ def dispatch_dest(
             step_delay=step_delay,
         )
 
-    app._record_history_entry(CommandHistoryEntry(
-        raw=raw_command or f"{'!' if skip_delay else ''}dest {destination}",
-        command="dest",
-        params={
-            "destination": destination,
-            "galaxy_map_settle": galaxy_map_settle,
-        },
-        timestamp=now_iso(),
-    ))
+    app._record_history_entry(
+        CommandHistoryEntry(
+            raw=raw_command or f"{'!' if skip_delay else ''}dest {destination}",
+            command="dest",
+            params={
+                "destination": destination,
+                "galaxy_map_settle": galaxy_map_settle,
+            },
+            timestamp=now_iso(),
+        )
+    )
     app._start_delayed_routine(
         description=f"dest {destination}",
         start_message=(

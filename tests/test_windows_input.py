@@ -3,7 +3,12 @@ from __future__ import annotations
 import unittest
 
 from edcr.platform.input.windows import KEY_CODES, WindowsInputController
-from edcr.timing import TimingChannelConfig, TimingConfig, TimingSampler, no_jitter_timing_sampler
+from edcr.timing import (
+    TimingChannelConfig,
+    TimingConfig,
+    TimingSampler,
+    no_jitter_timing_sampler,
+)
 
 
 class FakeBackend:
@@ -26,7 +31,9 @@ def _build() -> tuple[WindowsInputController, FakeBackend]:
         WindowsInputController(
             sender=backend.send,
             window_sender=backend.send_to_hwnd,
-            pid_finder=lambda process_name: 5150 if process_name == "EliteDangerous64.exe" else None,
+            pid_finder=lambda process_name: (
+                5150 if process_name == "EliteDangerous64.exe" else None
+            ),
             pid_window_finder=lambda pid: 0xBEEF if pid == 5150 else None,
             sleeper=backend.sleep,
             timing_sampler=no_jitter_timing_sampler(),
@@ -43,8 +50,12 @@ class WindowsInputControllerTests(unittest.TestCase):
                 enabled=True,
                 distribution="log_normal",
                 delay=TimingChannelConfig(sigma=0.0, min_factor=1.0, max_factor=1.0),
-                hold=TimingChannelConfig(sigma=0.2, min_factor=0.9, max_factor=1.2, min_seconds=0.04),
-                typing=TimingChannelConfig(sigma=0.2, min_factor=0.65, max_factor=1.75, min_seconds=0.03),
+                hold=TimingChannelConfig(
+                    sigma=0.2, min_factor=0.9, max_factor=1.2, min_seconds=0.04
+                ),
+                typing=TimingChannelConfig(
+                    sigma=0.2, min_factor=0.65, max_factor=1.75, min_seconds=0.03
+                ),
             ),
             normal_sampler=lambda mu, sigma: -10.0,
         )
@@ -66,7 +77,9 @@ class WindowsInputControllerTests(unittest.TestCase):
         backend.events.clear()
         controller.tap_key("a", hold_s=0.1)
         controller.type_text("a", char_delay_s=0.1)
-        self.assertEqual([event[1] for event in backend.events if event[0] == "sleep"], [0.1, 0.1])
+        self.assertEqual(
+            [event[1] for event in backend.events if event[0] == "sleep"], [0.1, 0.1]
+        )
 
     def test_tap_letter_with_hold(self) -> None:
         controller, backend = _build()

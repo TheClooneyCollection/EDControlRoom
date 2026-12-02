@@ -17,6 +17,7 @@ Hub-wide rather than per browser, because the speakers are one device and two no
 over each other: only one node is ever voiced, and the hub speakers queue its lines behind the hub's
 own callouts. The hub's own game already speaks on the hub speakers, so it is never spoken twice.
 """
+
 from __future__ import annotations
 
 import base64
@@ -42,12 +43,19 @@ def callout_text(message: dict[str, Any]) -> str | None:
     if message.get("message_type") != ANNOUNCEMENT_MESSAGE:
         return None
     payload = message.get("payload")
-    text = str(payload.get("message_text") or "").strip() if isinstance(payload, dict) else ""
+    text = (
+        str(payload.get("message_text") or "").strip()
+        if isinstance(payload, dict)
+        else ""
+    )
     return text or None
 
 
-def node_muter(local_node_id: str, mute_local: Callable[[bool], None],
-               send_to_peer: Callable[[str, dict[str, Any]], bool]) -> Callable[[str, bool], None]:
+def node_muter(
+    local_node_id: str,
+    mute_local: Callable[[bool], None],
+    send_to_peer: Callable[[str, dict[str, Any]], bool],
+) -> Callable[[str, bool], None]:
     """Mutes the hub's own game directly and a peer over its link (dropped when it is offline; the
     hub sends it again when the peer links)."""
 
@@ -103,24 +111,36 @@ class HubVoice:
         except FileNotFoundError:
             return "", False, False
         except (OSError, ValueError) as exc:
-            self._log(f"Hub voice settings {self._settings_file} unreadable, voice off: {exc}")
+            self._log(
+                f"Hub voice settings {self._settings_file} unreadable, voice off: {exc}"
+            )
             return "", False, False
         if not isinstance(saved, dict):
             return "", False, False
         node_id = saved.get("node_id")
-        return (node_id.strip() if isinstance(node_id, str) else ""), saved.get("speakers") is True, \
-            saved.get("mute") is True
+        return (
+            (node_id.strip() if isinstance(node_id, str) else ""),
+            saved.get("speakers") is True,
+            saved.get("mute") is True,
+        )
 
     def _voiced(self) -> str:
         return self._node_id or self._local_node_id
 
     def _plays_on_hub(self) -> bool:
         """The voiced node's callouts play somewhere on the hub: its speakers (a peer only) or a page."""
-        return bool(self._listeners) or (self._speakers and self._voiced() != self._local_node_id)
+        return bool(self._listeners) or (
+            self._speakers and self._voiced() != self._local_node_id
+        )
 
     def settings(self) -> dict[str, Any]:
         with self._lock:
-            node_id, speakers, mute, muted = self._voiced(), self._speakers, self._mute, self._muted_node
+            node_id, speakers, mute, muted = (
+                self._voiced(),
+                self._speakers,
+                self._mute,
+                self._muted_node,
+            )
         return {
             "node_id": node_id,
             "node_name": self._names(node_id),
@@ -137,11 +157,17 @@ class HubVoice:
         """Change `node_id` (the node picked; empty or null: the hub's own game), `speakers` and/or
         `mute`, save them and tell listening pages. Picking another node clears the mute. Raises
         ValueError for a bad body."""
-        if not isinstance(body, dict) or not body.keys() & {"node_id", "speakers", "mute"}:
+        if not isinstance(body, dict) or not body.keys() & {
+            "node_id",
+            "speakers",
+            "mute",
+        }:
             raise ValueError("send node_id, speakers and/or mute")
         node_id = body.get("node_id", ...)
         if node_id is not ... and node_id is not None and not isinstance(node_id, str):
-            raise ValueError("node_id must be a node id, or empty for the hub's own game")
+            raise ValueError(
+                "node_id must be a node id, or empty for the hub's own game"
+            )
         for name in ("speakers", "mute"):
             if name in body and not isinstance(body[name], bool):
                 raise ValueError(f"{name} must be true or false")
@@ -155,15 +181,25 @@ class HubVoice:
                 self._speakers = body["speakers"]
             if "mute" in body:
                 self._mute = body["mute"]
-            saved = {"node_id": self._node_id, "speakers": self._speakers, "mute": self._mute}
+            saved = {
+                "node_id": self._node_id,
+                "speakers": self._speakers,
+                "mute": self._mute,
+            }
             try:
-                self._settings_file.write_text(json.dumps(saved) + "\n", encoding="utf-8")
+                self._settings_file.write_text(
+                    json.dumps(saved) + "\n", encoding="utf-8"
+                )
             except OSError as exc:
-                self._log(f"Hub voice settings not saved to {self._settings_file}: {exc}")
+                self._log(
+                    f"Hub voice settings not saved to {self._settings_file}: {exc}"
+                )
             self._apply_mute()
         settings = self.settings()
-        self._log(f"Hub voice: {settings['node_name']}, hub speakers {'on' if settings['speakers'] else 'off'}, "
-                  f"{'muted' if settings['muted'] else 'not muted'}")
+        self._log(
+            f"Hub voice: {settings['node_name']}, hub speakers {'on' if settings['speakers'] else 'off'}, "
+            f"{'muted' if settings['muted'] else 'not muted'}"
+        )
         self._tell({"type": "settings", "settings": settings})
         return settings
 
@@ -226,8 +262,15 @@ class HubVoice:
                 wav = base64.b64encode(self._synthesize(line)).decode("ascii")
             except Exception as exc:  # The page speaks the text itself instead.
                 self._log(f"Hub voice: Piper failed, pages speak the text: {exc}")
-        self._tell({"type": "callout", "node_id": node_id, "node_name": self._names(node_id), "text": line,
-                    "wav": wav})
+        self._tell(
+            {
+                "type": "callout",
+                "node_id": node_id,
+                "node_name": self._names(node_id),
+                "text": line,
+                "wav": wav,
+            }
+        )
 
     def _tell(self, message: dict[str, Any]) -> None:
         with self._lock:

@@ -1,4 +1,5 @@
 """Listen to the EDDN relay and keep the local market price database current."""
+
 from __future__ import annotations
 
 import argparse
@@ -20,7 +21,9 @@ from edcr.eddn.service import status_line
 from edcr.eddn.store import EddnStore
 
 
-def run_listener(database: Path, relay: str, max_age_s: float, status_every: float) -> None:
+def run_listener(
+    database: Path, relay: str, max_age_s: float, status_every: float
+) -> None:
     store = EddnStore.open(database)
     listener = EddnListener(
         store=store,
@@ -53,10 +56,13 @@ def check_database(database: Path) -> int:
         for module in ("edcr.eddn.listener", "edcr.eddn.store", "edcr.market_snapshot"):
             importlib.import_module(module)
         from edcr.eddn.store import SCHEMA_VERSION
+
         version = 0
         if database.exists():
             if database.with_name(database.name + "-wal").exists():
-                with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+                with closing(
+                    sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)
+                ) as db:
                     version = db.execute("PRAGMA user_version").fetchone()[0]
             else:
                 # Opening a WAL-mode database can create sidecars even with mode=ro.
@@ -78,24 +84,38 @@ def main(
     listen: Callable[[Path, str, float, float], None] = run_listener,
 ) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="Check imports and database schema without writing")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Check imports and database schema without writing",
+    )
     parser.add_argument("--db", type=Path, help="Override eddn.database_file")
     parser.add_argument("--relay", help="Override eddn.relay")
     parser.add_argument("--max-age-days", type=float, help="Override eddn.max_age_days")
-    parser.add_argument("--status-every", type=float, default=30.0, help="Seconds between status lines")
+    parser.add_argument(
+        "--status-every", type=float, default=30.0, help="Seconds between status lines"
+    )
     args = parser.parse_args(argv)
     if args.check:
         try:
             database = args.db
             if database is None:
-                config_path = DEFAULT_CONFIG_PATH if DEFAULT_CONFIG_PATH.exists() else DEFAULT_EDDN_CONFIG_PATH
+                config_path = (
+                    DEFAULT_CONFIG_PATH
+                    if DEFAULT_CONFIG_PATH.exists()
+                    else DEFAULT_EDDN_CONFIG_PATH
+                )
                 database = load_config(config_path).eddn.database_file
             return check_database(database)
         except Exception as error:
             print(f"Smoke check failed: {error}", file=sys.stderr)
             return 1
     # Standalone collectors need only the shipped defaults, not a local config.
-    config_path = DEFAULT_CONFIG_PATH if DEFAULT_CONFIG_PATH.exists() else DEFAULT_EDDN_CONFIG_PATH
+    config_path = (
+        DEFAULT_CONFIG_PATH
+        if DEFAULT_CONFIG_PATH.exists()
+        else DEFAULT_EDDN_CONFIG_PATH
+    )
     eddn = load_config(config_path).eddn
     listen(
         args.db or eddn.database_file,

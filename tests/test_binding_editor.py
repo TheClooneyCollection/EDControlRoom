@@ -149,7 +149,9 @@ class ApplySlotChangeTests(unittest.TestCase):
 
         diff = apply_slot_change(
             tree,
-            SlotChange(action="PitchDownButton", slot="Primary", key=".", modifier="ctrl"),
+            SlotChange(
+                action="PitchDownButton", slot="Primary", key=".", modifier="ctrl"
+            ),
         )
 
         self.assertEqual(

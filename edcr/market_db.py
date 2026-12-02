@@ -2,6 +2,7 @@
 
 `[eddn]` only decides whether the EDDN listener writes into it.
 """
+
 from __future__ import annotations
 
 import sqlite3
@@ -19,7 +20,9 @@ def open_market_store(config: AppConfig) -> EddnStore | None:
     return EddnStore.open(config.eddn.database_file) if config.hub.owns_data else None
 
 
-def station_facts_writer(store: EddnStore | None, log: Callable[[str], None]) -> Callable[[list[EddnUpdate]], None]:
+def station_facts_writer(
+    store: EddnStore | None, log: Callable[[str], None]
+) -> Callable[[list[EddnUpdate]], None]:
     """Where the local node's journal facts go: the store, newest wins.
 
     A peer with a hub link queues them for the hub instead (`PeerLink.enqueue_station_facts`); one
@@ -47,7 +50,9 @@ class StoredPrices:
 
 
 def read_stored_prices(
-    database_file: Path | None, market_ids: Iterable[int], display_names: Mapping[str, str]
+    database_file: Path | None,
+    market_ids: Iterable[int],
+    display_names: Mapping[str, str],
 ) -> dict[int, StoredPrices]:
     """The store's prices for these markets, keyed by market id; markets it lacks are left out.
 
@@ -63,7 +68,8 @@ def read_stored_prices(
         updated = {
             int(market_id): float(updated_at)
             for market_id, updated_at in db.execute(
-                f"SELECT market_id, updated_at FROM market WHERE market_id IN ({marks})", ids
+                f"SELECT market_id, updated_at FROM market WHERE market_id IN ({marks})",
+                ids,
             )
         }
         rows = db.execute(
@@ -92,6 +98,8 @@ def read_stored_prices(
             )
         )
     return {
-        market_id: StoredPrices(market_id=market_id, updated_at=updated_at, items=tuple(items[market_id]))
+        market_id: StoredPrices(
+            market_id=market_id, updated_at=updated_at, items=tuple(items[market_id])
+        )
         for market_id, updated_at in updated.items()
     }

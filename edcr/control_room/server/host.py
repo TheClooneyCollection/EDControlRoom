@@ -299,7 +299,9 @@ class HeadlessControlRoomHost(ControlRoomApp):
         if sink is not None:
             sink.publish_data_refresh()
 
-    def handle_remote_input(self, raw_input: str, *, skip_delay: bool | None = None) -> None:
+    def handle_remote_input(
+        self, raw_input: str, *, skip_delay: bool | None = None
+    ) -> None:
         self.submit_input(raw_input, skip_delay=skip_delay)
 
     def cancel_active_routine(self, *, stop_mode: RoutineStopMode = "toggle") -> None:

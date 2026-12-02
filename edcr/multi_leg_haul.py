@@ -54,7 +54,10 @@ class RouteLeg:
 
     @property
     def cargo_manifest(self) -> str:
-        return ", ".join(f"{item.amount}t {item.commodity}" for item in self.cargo) or "no cargo"
+        return (
+            ", ".join(f"{item.amount}t {item.commodity}" for item in self.cargo)
+            or "no cargo"
+        )
 
 
 @dataclass(frozen=True)
@@ -101,7 +104,9 @@ def load_multi_leg_haul_definition(source: str | Path) -> MultiLegHaulDefinition
         payload = json.loads(path.read_text(encoding="utf-8"))
         return multi_leg_haul_definition_from_data(payload, source_label=str(path))
     if text.startswith("{"):
-        return multi_leg_haul_definition_from_data(json.loads(text), source_label="inline json")
+        return multi_leg_haul_definition_from_data(
+            json.loads(text), source_label="inline json"
+        )
     raise FileNotFoundError(f"Route source not found: {text}")
 
 
@@ -120,7 +125,9 @@ def multi_leg_haul_definition_from_data(
     raise ValueError("Unsupported multi-leg haul payload")
 
 
-def multi_leg_haul_definition_to_external_json(definition: MultiLegHaulDefinition) -> dict[str, Any]:
+def multi_leg_haul_definition_to_external_json(
+    definition: MultiLegHaulDefinition,
+) -> dict[str, Any]:
     return {
         "schema": EXTERNAL_SCHEMA,
         "version": EXTERNAL_SCHEMA_VERSION,
@@ -178,7 +185,9 @@ def build_route_stops(definition: MultiLegHaulDefinition) -> tuple[RouteStop, ..
                 endpoint=leg.destination,
                 inbound=leg.cargo,
                 outbound=next_leg.cargo if next_leg is not None else (),
-                next_system=next_leg.destination.system if next_leg is not None else None,
+                next_system=next_leg.destination.system
+                if next_leg is not None
+                else None,
             )
         )
     return tuple(stops)
@@ -197,14 +206,19 @@ def _definition_from_external_json(data: dict[str, Any]) -> MultiLegHaulDefiniti
     raw_legs = data.get("legs", [])
     if not isinstance(raw_legs, list) or not raw_legs:
         raise ValueError("At least one leg is required")
-    legs = tuple(_leg_from_external_json(item, index) for index, item in enumerate(raw_legs, start=1))
+    legs = tuple(
+        _leg_from_external_json(item, index)
+        for index, item in enumerate(raw_legs, start=1)
+    )
     return MultiLegHaulDefinition(
         route_name=route_name,
         legs=legs,
         source_provider=_string_or_none(raw_source.get("provider")),
         source_job=_string_or_none(raw_source.get("job")),
         source_url=_string_or_none(raw_source.get("url")),
-        source_parameters=raw_source.get("parameters") if isinstance(raw_source.get("parameters"), dict) else {},
+        source_parameters=raw_source.get("parameters")
+        if isinstance(raw_source.get("parameters"), dict)
+        else {},
     )
 
 
@@ -216,11 +230,15 @@ def _definition_from_spansh(
     status = str(data.get("status", ""))
     state = str(data.get("state", ""))
     if status.lower() != "ok" or state.lower() != "completed":
-        raise ValueError(f"Spansh route is not complete: status={status!r} state={state!r}")
+        raise ValueError(
+            f"Spansh route is not complete: status={status!r} state={state!r}"
+        )
     raw_legs = data.get("result", [])
     if not isinstance(raw_legs, list) or not raw_legs:
         raise ValueError("Spansh route result is empty")
-    legs = tuple(_leg_from_spansh(item, index) for index, item in enumerate(raw_legs, start=1))
+    legs = tuple(
+        _leg_from_spansh(item, index) for index, item in enumerate(raw_legs, start=1)
+    )
     route_name = _build_spansh_route_name(legs)
     return MultiLegHaulDefinition(
         route_name=route_name,
@@ -228,7 +246,9 @@ def _definition_from_spansh(
         source_provider="spansh",
         source_job=_string_or_none(data.get("job")),
         source_url=source_label,
-        source_parameters=data.get("parameters") if isinstance(data.get("parameters"), dict) else {},
+        source_parameters=data.get("parameters")
+        if isinstance(data.get("parameters"), dict)
+        else {},
     )
 
 
@@ -241,7 +261,9 @@ def _leg_from_external_json(data: Any, index: int) -> RouteLeg:
     return RouteLeg(
         index=index,
         source=_endpoint_from_json(data.get("source"), label=f"leg {index} source"),
-        destination=_endpoint_from_json(data.get("destination"), label=f"leg {index} destination"),
+        destination=_endpoint_from_json(
+            data.get("destination"), label=f"leg {index} destination"
+        ),
         cargo=tuple(_cargo_from_external_json(item, index=index) for item in cargo),
         jump_distance_ly=_float_or_none(data.get("distance_ly")),
         total_profit=_int_or_none(data.get("total_profit")),
@@ -257,8 +279,12 @@ def _leg_from_spansh(data: Any, index: int) -> RouteLeg:
         raise ValueError(f"Spansh leg {index} has no commodities")
     return RouteLeg(
         index=index,
-        source=_endpoint_from_json(data.get("source"), label=f"spansh leg {index} source"),
-        destination=_endpoint_from_json(data.get("destination"), label=f"spansh leg {index} destination"),
+        source=_endpoint_from_json(
+            data.get("source"), label=f"spansh leg {index} source"
+        ),
+        destination=_endpoint_from_json(
+            data.get("destination"), label=f"spansh leg {index} destination"
+        ),
         cargo=tuple(_cargo_from_spansh(item, index=index) for item in raw_cargo),
         jump_distance_ly=_float_or_none(data.get("distance")),
         total_profit=_int_or_none(data.get("total_profit")),

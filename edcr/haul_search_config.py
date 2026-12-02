@@ -6,7 +6,9 @@ import tomllib
 
 
 DEFAULT_HAUL_SEARCH_CONFIG_PATH = Path("haul_search.toml")
-DEFAULT_HAUL_SEARCH_DEFAULTS_PATH = Path(__file__).resolve().parent.parent / "defaults" / "haul_search.toml"
+DEFAULT_HAUL_SEARCH_DEFAULTS_PATH = (
+    Path(__file__).resolve().parent.parent / "defaults" / "haul_search.toml"
+)
 GENERATED_HAUL_SEARCH_FIELDS = ("cargo_capacity",)
 
 _STRING_FIELDS = (
@@ -33,7 +35,9 @@ class HaulSearchConfigError(ValueError):
 def _optional_table(raw: dict[str, object], key: str) -> dict[str, object]:
     value = raw.get(key, {})
     if not isinstance(value, dict):
-        raise HaulSearchConfigError(f"Haul search config section `{key}` must be a table.")
+        raise HaulSearchConfigError(
+            f"Haul search config section `{key}` must be a table."
+        )
     return value
 
 
@@ -42,7 +46,9 @@ def _lookup_string(raw: dict[str, object], key: str) -> str:
     if value is None:
         return ""
     if not isinstance(value, str):
-        raise HaulSearchConfigError(f"Haul search config value `{key}` must be a string.")
+        raise HaulSearchConfigError(
+            f"Haul search config value `{key}` must be a string."
+        )
     return value.strip()
 
 
@@ -51,7 +57,9 @@ def _lookup_int(raw: dict[str, object], key: str) -> str:
     if value is None:
         return ""
     if isinstance(value, bool) or not isinstance(value, int):
-        raise HaulSearchConfigError(f"Haul search config value `{key}` must be an integer.")
+        raise HaulSearchConfigError(
+            f"Haul search config value `{key}` must be an integer."
+        )
     return str(value)
 
 
@@ -60,11 +68,15 @@ def _lookup_bool(raw: dict[str, object], key: str) -> str:
     if value is None:
         return ""
     if not isinstance(value, bool):
-        raise HaulSearchConfigError(f"Haul search config value `{key}` must be true or false.")
+        raise HaulSearchConfigError(
+            f"Haul search config value `{key}` must be true or false."
+        )
     return "true" if value else "false"
 
 
-def load_haul_search_config(path: Path | str = DEFAULT_HAUL_SEARCH_CONFIG_PATH) -> dict[str, str]:
+def load_haul_search_config(
+    path: Path | str = DEFAULT_HAUL_SEARCH_CONFIG_PATH,
+) -> dict[str, str]:
     config_path = Path(path)
     if not config_path.exists():
         raise FileNotFoundError(f"Haul search config file not found: {config_path}")
@@ -116,14 +128,20 @@ def _format_toml_value(key: str, value: str) -> str:
         try:
             parsed = int(value)
         except ValueError as exc:
-            raise HaulSearchConfigError(f"Haul search config value `{key}` must be an integer.") from exc
+            raise HaulSearchConfigError(
+                f"Haul search config value `{key}` must be an integer."
+            ) from exc
         if parsed < 0:
-            raise HaulSearchConfigError(f"Haul search config value `{key}` must be non-negative.")
+            raise HaulSearchConfigError(
+                f"Haul search config value `{key}` must be non-negative."
+            )
         return str(parsed)
     if key in _BOOL_FIELDS:
         lowered = value.lower()
         if lowered not in {"true", "false"}:
-            raise HaulSearchConfigError(f"Haul search config value `{key}` must be true or false.")
+            raise HaulSearchConfigError(
+                f"Haul search config value `{key}` must be true or false."
+            )
         return lowered
     return _toml_basic_string(value)
 
@@ -141,7 +159,9 @@ def _toml_basic_string(value: str) -> str:
     return f'"{escaped}"'
 
 
-def _upsert_toml_values(content: str, *, section: str, values: Mapping[str, str]) -> str:
+def _upsert_toml_values(
+    content: str, *, section: str, values: Mapping[str, str]
+) -> str:
     lines = content.splitlines(keepends=True)
     section_header = f"[{section}]"
     section_start: int | None = None

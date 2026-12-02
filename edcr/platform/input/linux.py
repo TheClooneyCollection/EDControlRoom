@@ -144,7 +144,9 @@ def _run_xdotool(args: Sequence[str]) -> None:
         raise RuntimeError("xdotool is required for the Linux input backend.")
     try:
         run(args, check=True, capture_output=True, text=True)
-    except CalledProcessError as exc:  # pragma: no cover - requires real xdotool failure
+    except (
+        CalledProcessError
+    ) as exc:  # pragma: no cover - requires real xdotool failure
         stderr = exc.stderr.strip() if exc.stderr else ""
         detail = f" {stderr}" if stderr else ""
         raise RuntimeError(f"xdotool command failed:{detail}") from exc
@@ -182,7 +184,9 @@ class LinuxInputController(InputController):
         if modifier_name is not None:
             self._runner(["xdotool", "keyup", modifier_name])
 
-    def tap_key(self, key: str, modifier: str | None = None, hold_s: float = 0.0) -> None:
+    def tap_key(
+        self, key: str, modifier: str | None = None, hold_s: float = 0.0
+    ) -> None:
         key_name, modifier_name = self._resolve(key, modifier)
         if modifier_name is not None:
             self._runner(["xdotool", "keydown", modifier_name])

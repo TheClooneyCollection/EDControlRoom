@@ -13,7 +13,9 @@ from edcr.tts import NullSpeechBackend, build_speech_backend, normalize_tts_valu
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Speak a short message through EDControlRoom TTS")
+    parser = argparse.ArgumentParser(
+        description="Speak a short message through EDControlRoom TTS"
+    )
     name_group = parser.add_mutually_exclusive_group()
     name_group.add_argument(
         "--system-name",
@@ -36,7 +38,9 @@ def main(argv: list[str] | None = None) -> int:
 
     backend = build_speech_backend(platform_name, None)
     if isinstance(backend, NullSpeechBackend):
-        sys.stderr.write(f"No TTS backend available for detected platform: {platform_name}\n")
+        sys.stderr.write(
+            f"No TTS backend available for detected platform: {platform_name}\n"
+        )
         return 2
 
     field_name = "text"

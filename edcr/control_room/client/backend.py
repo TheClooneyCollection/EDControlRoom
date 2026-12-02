@@ -11,7 +11,10 @@ import httpx
 import websockets
 
 from edcr.control_room.backend import ControlRoomBackend, ControlRoomBackendEventHandler
-from edcr.control_room.dependencies import ControlRoomDataReadModel, ControlRoomDataSource
+from edcr.control_room.dependencies import (
+    ControlRoomDataReadModel,
+    ControlRoomDataSource,
+)
 from edcr.control_room.protocol import (
     ActivityLogEntry,
     ActivityLogAppendedEvent,
@@ -133,7 +136,9 @@ class RemoteObserverBackend(ControlRoomBackend):
             return
         self.dispatch_command(raw)
 
-    def interrupt_active_routine(self, *, stop_mode: RoutineStopMode = "toggle") -> None:
+    def interrupt_active_routine(
+        self, *, stop_mode: RoutineStopMode = "toggle"
+    ) -> None:
         payload = {} if stop_mode == "toggle" else {"mode": stop_mode}
         self._send_command("command.cancel_active_routine", payload)
 
@@ -180,8 +185,7 @@ class RemoteObserverBackend(ControlRoomBackend):
             "command.dispatch_haul_loop",
             {
                 "params": {
-                    str(key): str(value)
-                    for key, value in (params or {}).items()
+                    str(key): str(value) for key, value in (params or {}).items()
                 },
                 "skip_delay": skip_delay,
                 "raw_command": raw_command,
@@ -267,9 +271,7 @@ class RemoteObserverBackend(ControlRoomBackend):
                 if self._stop_event.is_set():
                     break
                 self._handle_connection_lost(f"Observer connection lost: {exc!s}")
-                self._emit_local_message(
-                    f"Reconnecting in {reconnect_delay:.1f}s..."
-                )
+                self._emit_local_message(f"Reconnecting in {reconnect_delay:.1f}s...")
                 try:
                     await asyncio.sleep(reconnect_delay)
                 except asyncio.CancelledError:

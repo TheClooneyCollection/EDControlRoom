@@ -5,7 +5,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable
 
 from edcr.binding_lookup import BindingLookup, load_binding_lookup
-from edcr.config import AppConfig, InputConfig, DEFAULT_CONFIG_PATH, EXAMPLE_CONFIG_PATH, load_config
+from edcr.config import (
+    AppConfig,
+    InputConfig,
+    DEFAULT_CONFIG_PATH,
+    EXAMPLE_CONFIG_PATH,
+    load_config,
+)
 from edcr.timing import TimingSampler
 
 if TYPE_CHECKING:
@@ -68,10 +74,16 @@ def build_game_paths(platform_name: str) -> GamePaths | None:
     return _build_game_paths(platform_name)
 
 
-def build_input_controller(platform_name: str, *, input_config: InputConfig, timing_sampler: TimingSampler) -> InputController | None:
-    from edcr.platform.input.factory import build_input_controller as _build_input_controller
+def build_input_controller(
+    platform_name: str, *, input_config: InputConfig, timing_sampler: TimingSampler
+) -> InputController | None:
+    from edcr.platform.input.factory import (
+        build_input_controller as _build_input_controller,
+    )
 
-    return _build_input_controller(platform_name, input_config=input_config, timing_sampler=timing_sampler)
+    return _build_input_controller(
+        platform_name, input_config=input_config, timing_sampler=timing_sampler
+    )
 
 
 def load_config_with_fallback(path: Path | str = DEFAULT_CONFIG_PATH) -> LoadedConfig:
@@ -108,8 +120,14 @@ def build_runtime_context(
 
     binding_lookup = None
     effective_bindings_path = bindings.effective_path
-    if actions is not None and effective_bindings_path is not None and effective_bindings_path.exists():
-        binding_lookup = load_binding_lookup(effective_bindings_path, actions=list(actions))
+    if (
+        actions is not None
+        and effective_bindings_path is not None
+        and effective_bindings_path.exists()
+    ):
+        binding_lookup = load_binding_lookup(
+            effective_bindings_path, actions=list(actions)
+        )
 
     return RuntimeContext(
         config=config,
@@ -118,33 +136,59 @@ def build_runtime_context(
         game_paths=game_paths,
         journal=journal,
         bindings=bindings,
-        input_controller=build_input_controller(config.runtime.platform, input_config=config.input, timing_sampler=timing_sampler),
+        input_controller=build_input_controller(
+            config.runtime.platform,
+            input_config=config.input,
+            timing_sampler=timing_sampler,
+        ),
         timing_sampler=timing_sampler,
         binding_lookup=binding_lookup,
     )
 
 
-def resolve_journal_path(config: AppConfig, *, game_paths: GamePaths | None = None) -> ResolvedPath:
-    game_paths = game_paths if game_paths is not None else build_game_paths(config.runtime.platform)
-    configured = _configured_path_report(config.paths.journal_dir, kind="journal directory")
+def resolve_journal_path(
+    config: AppConfig, *, game_paths: GamePaths | None = None
+) -> ResolvedPath:
+    game_paths = (
+        game_paths
+        if game_paths is not None
+        else build_game_paths(config.runtime.platform)
+    )
+    configured = _configured_path_report(
+        config.paths.journal_dir, kind="journal directory"
+    )
     auto_detected = _autodetected_path_report(game_paths, kind="journal")
     effective = _effective_path_report(configured, auto_detected)
-    return ResolvedPath(configured=configured, auto_detected=auto_detected, effective=effective)
+    return ResolvedPath(
+        configured=configured, auto_detected=auto_detected, effective=effective
+    )
 
 
-def resolve_bindings_path(config: AppConfig, *, game_paths: GamePaths | None = None) -> ResolvedPath:
-    game_paths = game_paths if game_paths is not None else build_game_paths(config.runtime.platform)
-    configured = _configured_path_report(config.paths.bindings_file, kind="bindings file")
+def resolve_bindings_path(
+    config: AppConfig, *, game_paths: GamePaths | None = None
+) -> ResolvedPath:
+    game_paths = (
+        game_paths
+        if game_paths is not None
+        else build_game_paths(config.runtime.platform)
+    )
+    configured = _configured_path_report(
+        config.paths.bindings_file, kind="bindings file"
+    )
     auto_detected = _autodetected_path_report(game_paths, kind="bindings")
     effective = _effective_path_report(configured, auto_detected)
-    return ResolvedPath(configured=configured, auto_detected=auto_detected, effective=effective)
+    return ResolvedPath(
+        configured=configured, auto_detected=auto_detected, effective=effective
+    )
 
 
 def legacy_path_summary(path: ResolvedPath) -> dict[str, object]:
     return {
         "configured": path.configured.get("path"),
         "configured_status": path.configured.get("status"),
-        "auto_detected": path.auto_detected.get("selected_path", path.auto_detected.get("path")),
+        "auto_detected": path.auto_detected.get(
+            "selected_path", path.auto_detected.get("path")
+        ),
         "auto_detected_status": path.auto_detected.get("status"),
         "effective": path.effective.get("path"),
         "effective_status": path.effective.get("status"),
@@ -187,8 +231,14 @@ def _configured_path_report(path: Path | None, *, kind: str) -> dict[str, object
     }
 
 
-def _autodetected_path_report(game_paths: GamePaths | None, *, kind: str) -> dict[str, Any]:
-    describe_name = "describe_journal_discovery" if kind == "journal" else "describe_bindings_discovery"
+def _autodetected_path_report(
+    game_paths: GamePaths | None, *, kind: str
+) -> dict[str, Any]:
+    describe_name = (
+        "describe_journal_discovery"
+        if kind == "journal"
+        else "describe_bindings_discovery"
+    )
     if game_paths is not None and hasattr(game_paths, describe_name):
         report = getattr(game_paths, describe_name)()
         return dict(report)
@@ -196,7 +246,9 @@ def _autodetected_path_report(game_paths: GamePaths | None, *, kind: str) -> dic
     detected_path = None
     if game_paths is not None:
         detected_path = (
-            game_paths.default_journal_dir() if kind == "journal" else game_paths.default_bindings_file()
+            game_paths.default_journal_dir()
+            if kind == "journal"
+            else game_paths.default_bindings_file()
         )
 
     if detected_path is None:

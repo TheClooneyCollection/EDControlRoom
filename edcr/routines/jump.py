@@ -45,9 +45,12 @@ def jump(
 
     for attempt in range(1, max_retries + 1):
         failure = retract_hardpoints_before_jump(
-            read_status_fn=read_status_fn, toggle_fn=controls.deploy_hardpoint_toggle,
-            timeout_s=hardpoints_retract_timeout_s, time_fn=time_fn,
-            sleeper=sleeper, progress_fn=progress_fn,
+            read_status_fn=read_status_fn,
+            toggle_fn=controls.deploy_hardpoint_toggle,
+            timeout_s=hardpoints_retract_timeout_s,
+            time_fn=time_fn,
+            sleeper=sleeper,
+            progress_fn=progress_fn,
         )
         if failure is not None:
             return failure
@@ -58,7 +61,11 @@ def jump(
             return RoutineResult(
                 action="HyperSuperCombination",
                 dispatch=dispatch,
-                details={"attempt": attempt, "max_retries": max_retries, "phase": "dispatch"},
+                details={
+                    "attempt": attempt,
+                    "max_retries": max_retries,
+                    "phase": "dispatch",
+                },
             )
 
         progress_fn("Waiting for jump to start...")
@@ -70,7 +77,9 @@ def jump(
             time_fn=time_fn,
         )
         if start_event is None:
-            progress_fn(f"Jump start timed out after {start_timeout_s:.0f}s, retrying...")
+            progress_fn(
+                f"Jump start timed out after {start_timeout_s:.0f}s, retrying..."
+            )
             continue
 
         progress_fn("Jump started, waiting for arrival...")
@@ -82,11 +91,17 @@ def jump(
             time_fn=time_fn,
         )
         if completion_event is None:
-            progress_fn(f"Jump completion timed out after {completion_timeout_s:.0f}s, retrying...")
+            progress_fn(
+                f"Jump completion timed out after {completion_timeout_s:.0f}s, retrying..."
+            )
             continue
 
         system = completion_event.get("StarSystem", "")
-        progress_fn(f"Arrived: {system}" if system else f"Arrived ({completion_event.get('event')})")
+        progress_fn(
+            f"Arrived: {system}"
+            if system
+            else f"Arrived ({completion_event.get('event')})"
+        )
         last_trigger_event = completion_event
         zero_dispatch = controls.set_speed_zero()
         return RoutineResult(

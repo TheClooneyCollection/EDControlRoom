@@ -36,6 +36,7 @@ Interface (fixed):
 ```python
 class NodeFlow:
     """Starts `node -e script` (cwd = repo root, stdin DEVNULL, pipes captured) at construction if node exists."""
+
     def __init__(self, script: str) -> None: ...
     def assert_passes(self, test: unittest.TestCase) -> None:
         """Skip if node is missing; otherwise wait and assert returncode 0, showing stdout + stderr on failure."""

@@ -8,18 +8,26 @@ from edcr.actions import ActionDispatchResult
 
 
 class SupportsSetSpeedZero(Protocol):
-    def set_speed_zero(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
+    def set_speed_zero(
+        self, repeat: int = 1, hold_s: float = 0.0
+    ) -> ActionDispatchResult:
         """Dispatch the SetSpeedZero action."""
 
-    def set_speed_full(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
+    def set_speed_full(
+        self, repeat: int = 1, hold_s: float = 0.0
+    ) -> ActionDispatchResult:
         """Dispatch the SetSpeed100 action."""
 
 
 class SupportsJumpControls(SupportsSetSpeedZero, Protocol):
-    def deploy_hardpoint_toggle(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
+    def deploy_hardpoint_toggle(
+        self, repeat: int = 1, hold_s: float = 0.0
+    ) -> ActionDispatchResult:
         """Dispatch the DeployHardpointToggle action."""
 
-    def hyper_super_combination(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
+    def hyper_super_combination(
+        self, repeat: int = 1, hold_s: float = 0.0
+    ) -> ActionDispatchResult:
         """Dispatch the HyperSuperCombination action."""
 
     def supercruise(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
@@ -49,7 +57,9 @@ class SupportsUndockControls(Protocol):
     def ui_back(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
         """Dispatch the UI_Back action."""
 
-    def head_look_reset(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
+    def head_look_reset(
+        self, repeat: int = 1, hold_s: float = 0.0
+    ) -> ActionDispatchResult:
         """Dispatch the HeadLookReset action."""
 
     def ui_down(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
@@ -79,20 +89,28 @@ class SupportsMarketControls(Protocol):
         """Dispatch the UI_Back action."""
 
 
-class SupportsDockingControls(SupportsStationMenuControls, SupportsSetSpeedZero, Protocol):
+class SupportsDockingControls(
+    SupportsStationMenuControls, SupportsSetSpeedZero, Protocol
+):
     def boost(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
         """Dispatch the UseBoostJuice action."""
 
-    def focus_left_panel(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
+    def focus_left_panel(
+        self, repeat: int = 1, hold_s: float = 0.0
+    ) -> ActionDispatchResult:
         """Dispatch the FocusLeftPanel action."""
 
     def ui_back(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
         """Dispatch the UI_Back action."""
 
-    def cycle_next_panel(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
+    def cycle_next_panel(
+        self, repeat: int = 1, hold_s: float = 0.0
+    ) -> ActionDispatchResult:
         """Dispatch the CycleNextPanel action."""
 
-    def cycle_previous_panel(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
+    def cycle_previous_panel(
+        self, repeat: int = 1, hold_s: float = 0.0
+    ) -> ActionDispatchResult:
         """Dispatch the CyclePreviousPanel action."""
 
     def ui_right(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
@@ -106,12 +124,16 @@ class SupportsEscapeControls(Protocol):
     def boost(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
         """Dispatch the UseBoostJuice action."""
 
-    def set_speed_full(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
+    def set_speed_full(
+        self, repeat: int = 1, hold_s: float = 0.0
+    ) -> ActionDispatchResult:
         """Dispatch the SetSpeed100 action."""
 
 
 class SupportsGalaxyMapControls(Protocol):
-    def galaxy_map_open(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
+    def galaxy_map_open(
+        self, repeat: int = 1, hold_s: float = 0.0
+    ) -> ActionDispatchResult:
         """Dispatch the GalaxyMapOpen action."""
 
     def ui_up(self, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
@@ -191,12 +213,15 @@ def _wait_for_event_with_pending(
         queued_events = []
         for index, event in enumerate(batch):
             if predicate(event):
-                return event, batch[index + 1:]
+                return event, batch[index + 1 :]
     return None, []
 
 
 def _is_starting_hyperspace_event(event: dict[str, object]) -> bool:
-    return event.get("event") == "StartJump" and str(event.get("JumpType", "")).lower() == "hyperspace"
+    return (
+        event.get("event") == "StartJump"
+        and str(event.get("JumpType", "")).lower() == "hyperspace"
+    )
 
 
 def _is_in_supercruise_event(event: dict[str, object]) -> bool:

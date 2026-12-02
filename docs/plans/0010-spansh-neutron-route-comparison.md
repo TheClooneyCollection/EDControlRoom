@@ -55,11 +55,14 @@ edap/control_room/web + templates render side-by-side          (glue)
 @dataclass(frozen=True)
 class RouteWaypoint:
     system: str
-    star_class: str | None       # "N" for neutron; None on Spansh source rows
-    neutron_boost: bool          # True on any neutron-flagged waypoint
-    x: float; y: float; z: float
-    ly_from_prev: float          # computed for NavRoute; from Spansh distance_jumped otherwise
-    jumps_from_prev: int         # 1 for NavRoute; from Spansh `jumps` field otherwise
+    star_class: str | None  # "N" for neutron; None on Spansh source rows
+    neutron_boost: bool  # True on any neutron-flagged waypoint
+    x: float
+    y: float
+    z: float
+    ly_from_prev: float  # computed for NavRoute; from Spansh distance_jumped otherwise
+    jumps_from_prev: int  # 1 for NavRoute; from Spansh `jumps` field otherwise
+
 
 @dataclass(frozen=True)
 class InGameRoute:
@@ -67,28 +70,32 @@ class InGameRoute:
     total_ly: float
     total_jumps: int
     neutron_count: int
-    timestamp: str               # top-level NavRoute.json timestamp
+    timestamp: str  # top-level NavRoute.json timestamp
+
 
 @dataclass(frozen=True)
 class SpanshRoute:
     waypoints: tuple[RouteWaypoint, ...]
-    total_ly: float              # sum of distance_jumped
-    total_jumps: int             # sum of `jumps`
-    neutron_count: int           # count of waypoints with neutron_star=true
-    galaxy_map_visits: int       # len(system_jumps) - 1
+    total_ly: float  # sum of distance_jumped
+    total_jumps: int  # sum of `jumps`
+    neutron_count: int  # count of waypoints with neutron_star=true
+    galaxy_map_visits: int  # len(system_jumps) - 1
     source_system: str
     destination_system: str
     efficiency: int
     supercharge_multiplier: int
 
+
 @dataclass(frozen=True)
 class RouteComparison:
     in_game: InGameRoute
     spansh: SpanshRoute
-    jumps_delta: int             # spansh.total_jumps - in_game.total_jumps  (negative = spansh saves)
-    neutron_delta: int           # spansh.neutron_count - in_game.neutron_count
+    jumps_delta: (
+        int  # spansh.total_jumps - in_game.total_jumps  (negative = spansh saves)
+    )
+    neutron_delta: int  # spansh.neutron_count - in_game.neutron_count
     verdict: Literal["spansh_better", "in_game_better", "even"]
-    tts_phrase: str              # ready-to-speak, uses commander title
+    tts_phrase: str  # ready-to-speak, uses commander title
 ```
 
 ### TTS phrasing

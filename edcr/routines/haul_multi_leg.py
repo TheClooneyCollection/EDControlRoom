@@ -5,7 +5,12 @@ from enum import Enum, auto
 from typing import Callable
 
 from edcr.actions import ActionDispatchResult
-from edcr.multi_leg_haul import CargoTransfer, MultiLegHaulDefinition, RouteStop, build_route_stops
+from edcr.multi_leg_haul import (
+    CargoTransfer,
+    MultiLegHaulDefinition,
+    RouteStop,
+    build_route_stops,
+)
 from edcr.routines._base import RoutineResult
 from edcr.routines.haul_support import (
     HaulRuntime,
@@ -66,7 +71,9 @@ def _inventory_count(inventory: list[dict], commodity: str) -> int:
 def _has_all_cargo(inventory: list[dict], cargo: tuple[CargoTransfer, ...]) -> bool:
     if not cargo:
         return True
-    return all(_inventory_count(inventory, item.commodity) >= item.amount for item in cargo)
+    return all(
+        _inventory_count(inventory, item.commodity) >= item.amount for item in cargo
+    )
 
 
 def _has_any_cargo(inventory: list[dict], cargo: tuple[CargoTransfer, ...]) -> bool:
@@ -81,7 +88,9 @@ def _read_ship_position(journal_dir: Path) -> tuple[str, str, str]:
 def _detect_start_state(ctx: _Ctx) -> tuple[int, Phase]:
     runtime = ctx.runtime
     inventory = _read_cargo_json(runtime.journal_dir)
-    ship_status, current_station, current_system = _read_ship_position(runtime.journal_dir)
+    ship_status, current_station, current_system = _read_ship_position(
+        runtime.journal_dir
+    )
     current_station_lower = current_station.lower()
     current_system_lower = current_system.lower()
 
@@ -91,7 +100,10 @@ def _detect_start_state(ctx: _Ctx) -> tuple[int, Phase]:
     )
 
     for stop in ctx.stops:
-        if stop.endpoint.station and current_station_lower == stop.endpoint.station.lower():
+        if (
+            stop.endpoint.station
+            and current_station_lower == stop.endpoint.station.lower()
+        ):
             if _has_any_cargo(inventory, stop.inbound):
                 return stop.index, Phase.SELL
             if stop.outbound and _has_all_cargo(inventory, stop.outbound):
@@ -103,8 +115,16 @@ def _detect_start_state(ctx: _Ctx) -> tuple[int, Phase]:
     for leg in ctx.definition.legs:
         if _has_all_cargo(inventory, leg.cargo):
             source_index = leg.index - 1
-            if current_system_lower and current_system_lower == leg.source.system.lower():
-                return source_index, Phase.DEPART_SYSTEM if ship_status == "normal_space" else Phase.UNDOCK
+            if (
+                current_system_lower
+                and current_system_lower == leg.source.system.lower()
+            ):
+                return (
+                    source_index,
+                    Phase.DEPART_SYSTEM
+                    if ship_status == "normal_space"
+                    else Phase.UNDOCK,
+                )
             return source_index, Phase.TRANSIT
 
     return 0, Phase.BUY if ctx.stops and ctx.stops[0].outbound else Phase.COMPLETE
@@ -113,14 +133,27 @@ def _detect_start_state(ctx: _Ctx) -> tuple[int, Phase]:
 def _run_sell(ctx: _Ctx, stop: RouteStop) -> RoutineResult:
     runtime = ctx.runtime
     if not stop.inbound or not sellable_cargo(_read_cargo_json(runtime.journal_dir)):
-        return RoutineResult(action="market_sell", dispatch=ActionDispatchResult(action="market_sell", status="ok", reason="nothing to sell"))
+        return RoutineResult(
+            action="market_sell",
+            dispatch=ActionDispatchResult(
+                action="market_sell", status="ok", reason="nothing to sell"
+            ),
+        )
     for cargo in stop.inbound:
-        available = _inventory_count(_read_cargo_json(runtime.journal_dir), cargo.commodity)
+        available = _inventory_count(
+            _read_cargo_json(runtime.journal_dir), cargo.commodity
+        )
         if available <= 0:
-            runtime.progress_fn(f"{cargo.commodity} already absent at {stop.label} - skipping sell.")
+            runtime.progress_fn(
+                f"{cargo.commodity} already absent at {stop.label} - skipping sell."
+            )
             continue
-        runtime.progress_fn(f"Selling {cargo.amount}t {cargo.commodity} at {stop.label}...")
-        runtime.announce_fn(AnnouncementId.SELLING_CARGO, commodity_name=cargo.commodity)
+        runtime.progress_fn(
+            f"Selling {cargo.amount}t {cargo.commodity} at {stop.label}..."
+        )
+        runtime.announce_fn(
+            AnnouncementId.SELLING_CARGO, commodity_name=cargo.commodity
+        )
         result = market_sell(
             runtime.controls,
             runtime.watcher,
@@ -145,23 +178,39 @@ def _run_sell(ctx: _Ctx, stop: RouteStop) -> RoutineResult:
             return result
         if runtime.timing.post_sell_settle_s > 0:
             runtime.sleeper(runtime.timing.post_sell_settle_s)
-    return RoutineResult(action="market_sell", dispatch=ActionDispatchResult(action="market_sell", status="ok"))
+    return RoutineResult(
+        action="market_sell",
+        dispatch=ActionDispatchResult(action="market_sell", status="ok"),
+    )
 
 
 def _run_buy(ctx: _Ctx, stop: RouteStop) -> RoutineResult:
     runtime = ctx.runtime
     if not stop.outbound:
-        return RoutineResult(action="market_buy", dispatch=ActionDispatchResult(action="market_buy", status="ok", reason="no outbound cargo"))
+        return RoutineResult(
+            action="market_buy",
+            dispatch=ActionDispatchResult(
+                action="market_buy", status="ok", reason="no outbound cargo"
+            ),
+        )
     for cargo in stop.outbound:
-        already_loaded = _inventory_count(_read_cargo_json(runtime.journal_dir), cargo.commodity)
+        already_loaded = _inventory_count(
+            _read_cargo_json(runtime.journal_dir), cargo.commodity
+        )
         remaining = max(0, cargo.amount - already_loaded)
         if remaining <= 0:
-            runtime.progress_fn(f"{cargo.commodity} already loaded for departure from {stop.label} - skipping buy.")
+            runtime.progress_fn(
+                f"{cargo.commodity} already loaded for departure from {stop.label} - skipping buy."
+            )
             continue
         max_top_ups = runtime.market.buy_top_up_max_attempts
         for top_up in range(max_top_ups + 1):
-            runtime.progress_fn(f"Buying {remaining}t {cargo.commodity} at {stop.label}...")
-            runtime.announce_fn(AnnouncementId.BUYING_CARGO, commodity_name=cargo.commodity)
+            runtime.progress_fn(
+                f"Buying {remaining}t {cargo.commodity} at {stop.label}..."
+            )
+            runtime.announce_fn(
+                AnnouncementId.BUYING_CARGO, commodity_name=cargo.commodity
+            )
             result = market_buy(
                 runtime.controls,
                 runtime.watcher,
@@ -186,16 +235,24 @@ def _run_buy(ctx: _Ctx, stop: RouteStop) -> RoutineResult:
             if not shortfall:
                 break
             if top_up == max_top_ups:
-                runtime.progress_fn(f"Warning: buy at {stop.label} still short by {shortfall}t after {max_top_ups} top-ups; continuing with current load.")
-                runtime.announce_fn(AnnouncementId.HAUL_BUY_STILL_SHORT, station_name=stop.endpoint.station)
+                runtime.progress_fn(
+                    f"Warning: buy at {stop.label} still short by {shortfall}t after {max_top_ups} top-ups; continuing with current load."
+                )
+                runtime.announce_fn(
+                    AnnouncementId.HAUL_BUY_STILL_SHORT,
+                    station_name=stop.endpoint.station,
+                )
                 break
             unaffordable = unaffordable_top_up(runtime.market_path, cargo.commodity)
             if unaffordable is not None:
                 balance, price = unaffordable
-                runtime.progress_fn(f"Warning: cannot afford top-up at {stop.label} (balance {balance}, price {price}); continuing with current load.")
+                runtime.progress_fn(
+                    f"Warning: cannot afford top-up at {stop.label} (balance {balance}, price {price}); continuing with current load."
+                )
                 runtime.announce_fn(
                     AnnouncementId.HAUL_TOP_UP_UNAFFORDABLE,
-                    commodity_name=cargo.commodity, station_name=stop.endpoint.station,
+                    commodity_name=cargo.commodity,
+                    station_name=stop.endpoint.station,
                 )
                 break
             runtime.progress_fn(
@@ -203,10 +260,15 @@ def _run_buy(ctx: _Ctx, stop: RouteStop) -> RoutineResult:
                 f"{result.details['expected_count']}; topping up {shortfall} (top-up {top_up + 1}/{max_top_ups})"
             )
             remaining = shortfall
-    return RoutineResult(action="market_buy", dispatch=ActionDispatchResult(action="market_buy", status="ok"))
+    return RoutineResult(
+        action="market_buy",
+        dispatch=ActionDispatchResult(action="market_buy", status="ok"),
+    )
 
 
-def _undock_and_route(ctx: _Ctx, stop: RouteStop, next_stop: RouteStop) -> RoutineResult:
+def _undock_and_route(
+    ctx: _Ctx, stop: RouteStop, next_stop: RouteStop
+) -> RoutineResult:
     return undock_and_route_to_system(
         ctx.runtime,
         current_label=stop.label,
@@ -249,16 +311,27 @@ def multi_leg_haul(
 
     stop_index, phase = _detect_start_state(ctx)
     if phase != Phase.BUY or stop_index != 0:
-        runtime.progress_fn(f"Resuming multi-leg haul from stop {stop_index + 1} phase {phase.name}")
-    last_result = RoutineResult(action="multi_leg_haul", dispatch=ActionDispatchResult(action="multi_leg_haul", status="ok"))
+        runtime.progress_fn(
+            f"Resuming multi-leg haul from stop {stop_index + 1} phase {phase.name}"
+        )
+    last_result = RoutineResult(
+        action="multi_leg_haul",
+        dispatch=ActionDispatchResult(action="multi_leg_haul", status="ok"),
+    )
 
     while stop_index < len(stops):
         stop = stops[stop_index]
         next_stop = stops[stop_index + 1] if stop_index + 1 < len(stops) else None
         if phase == Phase.COMPLETE:
             return last_result
-        if stop_requested_fn is not None and stop_requested_fn() and phase in {Phase.BUY, Phase.UNDOCK, Phase.DEPART_SYSTEM}:
-            runtime.progress_fn(f"Stop requested at {stop.label}; halting before departure.")
+        if (
+            stop_requested_fn is not None
+            and stop_requested_fn()
+            and phase in {Phase.BUY, Phase.UNDOCK, Phase.DEPART_SYSTEM}
+        ):
+            runtime.progress_fn(
+                f"Stop requested at {stop.label}; halting before departure."
+            )
             return last_result
         if phase == Phase.SELL:
             last_result = _run_sell(ctx, stop)

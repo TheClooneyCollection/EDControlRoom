@@ -266,9 +266,11 @@ def dock(
         supercruise_exit_event, queued_events = _wait_for_event_with_pending(
             watcher,
             predicate=(
-                lambda event: _is_supercruise_exit_event(event) or _is_interdicted_event(event)
-                if abort_on_interdiction
-                else _is_supercruise_exit_event(event)
+                lambda event: (
+                    _is_supercruise_exit_event(event) or _is_interdicted_event(event)
+                    if abort_on_interdiction
+                    else _is_supercruise_exit_event(event)
+                )
             ),
             deadline=time_fn() + dock_timeout_s,
             time_fn=time_fn,
@@ -282,10 +284,15 @@ def dock(
                     status="error",
                     reason="supercruise exit was not observed before timeout",
                 ),
-                details={"phase": "wait_for_supercruise_exit", "dock_timeout_s": dock_timeout_s},
+                details={
+                    "phase": "wait_for_supercruise_exit",
+                    "dock_timeout_s": dock_timeout_s,
+                },
             )
         if _is_interdicted_event(supercruise_exit_event):
-            interdictor = str(supercruise_exit_event.get("Interdictor", "") or "unknown")
+            interdictor = str(
+                supercruise_exit_event.get("Interdictor", "") or "unknown"
+            )
             progress_fn(f"Interdicted by {interdictor}; aborting docking automation.")
             return RoutineResult(
                 action="Interdicted",
@@ -295,12 +302,17 @@ def dock(
                     reason=f"interdicted by {interdictor}; docking automation aborted",
                 ),
                 trigger_event=supercruise_exit_event,
-                details={"phase": "wait_for_supercruise_exit", "interdiction_event": supercruise_exit_event},
+                details={
+                    "phase": "wait_for_supercruise_exit",
+                    "interdiction_event": supercruise_exit_event,
+                },
             )
         system = supercruise_exit_event.get("StarSystem", "")
         progress_fn(f"SupercruiseExit: {system}" if system else "SupercruiseExit")
         if supercruise_exit_settle_s > 0:
-            progress_fn(f"Settling for {supercruise_exit_settle_s:.1f}s after SupercruiseExit...")
+            progress_fn(
+                f"Settling for {supercruise_exit_settle_s:.1f}s after SupercruiseExit..."
+            )
             sleeper(supercruise_exit_settle_s)
         progress_fn("Boosting toward station...")
         controls.boost()
@@ -327,11 +339,14 @@ def dock(
 
     # Warn only: the docking computer flying on into the no-fire zone is usually
     # the quickest way out, so an attack does not change the docking flow.
-    def _warning_on_threat(predicate: Callable[[dict[str, object]], bool]) -> Callable[[dict[str, object]], bool]:
+    def _warning_on_threat(
+        predicate: Callable[[dict[str, object]], bool],
+    ) -> Callable[[dict[str, object]], bool]:
         def _check(event: dict[str, object]) -> bool:
             nonlocal threat_announced
             if not threat_announced and (
-                is_player_under_attack_event(event) or is_player_taking_damage_event(event)
+                is_player_under_attack_event(event)
+                or is_player_taking_damage_event(event)
             ):
                 threat_announced = True
                 progress_fn("Warning: under attack while docking")
@@ -345,13 +360,19 @@ def dock(
     while standard_attempts < max_retries:
         request_attempts += 1
         progress_fn(f"Sending dock request (attempt {request_attempts})...")
-        request_dispatch = docking_request_sequence(controls, step_delay_s=step_delay_s, sleeper=sleeper)
+        request_dispatch = docking_request_sequence(
+            controls, step_delay_s=step_delay_s, sleeper=sleeper
+        )
         if request_dispatch.status != "ok":
             return RoutineResult(
                 action=request_dispatch.action,
                 dispatch=request_dispatch,
                 trigger_event=supercruise_exit_event,
-                details={"phase": "dispatch", "attempt": request_attempts, "max_retries": max_retries},
+                details={
+                    "phase": "dispatch",
+                    "attempt": request_attempts,
+                    "max_retries": max_retries,
+                },
             )
 
         progress_fn("Waiting for docking response...")
@@ -379,15 +400,22 @@ def dock(
                 )
                 controls.set_speed_zero(repeat=2)
                 if not pad_full_announced:
-                    station_name = str(response_event.get("StationName", "") or announce_station_name)
-                    announce_fn(AnnouncementId.DOCKING_PAD_FULL, station_name=station_name or "station")
+                    station_name = str(
+                        response_event.get("StationName", "") or announce_station_name
+                    )
+                    announce_fn(
+                        AnnouncementId.DOCKING_PAD_FULL,
+                        station_name=station_name or "station",
+                    )
                     pad_full_announced = True
                 if pad_full_attempts >= pad_full_max_retries:
                     break
                 sleeper(pad_full_retry_delay_s)
                 continue
             standard_attempts += 1
-            progress_fn(f"DockingDenied: {reason} -- retrying in {deny_retry_delay_s:.0f}s...")
+            progress_fn(
+                f"DockingDenied: {reason} -- retrying in {deny_retry_delay_s:.0f}s..."
+            )
             sleeper(deny_retry_delay_s)
             continue
 
@@ -400,7 +428,9 @@ def dock(
         break
 
     if request_event is None:
-        reason = "docking request/grant was not observed before retry budget was exhausted"
+        reason = (
+            "docking request/grant was not observed before retry budget was exhausted"
+        )
         details = {"phase": "wait_for_docking_request", "attempts": request_attempts}
         if pad_full_attempts:
             reason = "docking denied because station pads stayed full before retry budget was exhausted"
@@ -536,8 +566,11 @@ def undock(
         action=clear_result.action,
         dispatch=clear_result.dispatch,
         trigger_event=clear_result.trigger_event,
-        details={"phase": "complete", "undocked_event": result.trigger_event,
-                 "attempt_count": result.details["attempt_count"]},
+        details={
+            "phase": "complete",
+            "undocked_event": result.trigger_event,
+            "attempt_count": result.details["attempt_count"],
+        },
     )
 
 
@@ -560,7 +593,11 @@ def _undock_until_undocked(
     sleeper: Callable[[float], None] = sleep,
     progress_fn: ProgressCallback,
 ) -> tuple[RoutineResult, list[dict[str, object]]]:
-    if isinstance(launch_retry_attempts, bool) or not isinstance(launch_retry_attempts, int) or launch_retry_attempts < 0:
+    if (
+        isinstance(launch_retry_attempts, bool)
+        or not isinstance(launch_retry_attempts, int)
+        or launch_retry_attempts < 0
+    ):
         raise ValueError("launch_retry_attempts must be a non-negative integer")
     if undock_timeout_s < 0:
         raise ValueError("undock_timeout_s must be non-negative")
@@ -576,11 +613,15 @@ def _undock_until_undocked(
         return RoutineResult(
             action="UI_Select",
             dispatch=ActionDispatchResult(
-                action="UI_Select", status="error",
+                action="UI_Select",
+                status="error",
                 reason=f"Undocked event was not observed within {undock_timeout_s:.0f}s — menu walk may have missed Launch",
             ),
-            details={"phase": "wait_for_undocked", "undock_timeout_s": undock_timeout_s,
-                     "attempt_count": attempt_count},
+            details={
+                "phase": "wait_for_undocked",
+                "undock_timeout_s": undock_timeout_s,
+                "attempt_count": attempt_count,
+            },
         ), []
 
     def poll_late_undock() -> bool:
@@ -593,7 +634,7 @@ def _undock_until_undocked(
             for index, event in enumerate(pending_events):
                 if _is_undocked_event(event):
                     undocked_event = event
-                    pending_events = pending_events[index + 1:]
+                    pending_events = pending_events[index + 1 :]
                     return True
         return False
 
@@ -610,7 +651,9 @@ def _undock_until_undocked(
                 sleeper(0.1)
         return None
 
-    def failure(action: str, reason: str) -> tuple[RoutineResult, list[dict[str, object]]]:
+    def failure(
+        action: str, reason: str
+    ) -> tuple[RoutineResult, list[dict[str, object]]]:
         return RoutineResult(
             action=action,
             dispatch=ActionDispatchResult(action=action, status="error", reason=reason),
@@ -618,17 +661,27 @@ def _undock_until_undocked(
         ), []
 
     def menu_failure(
-        action: str, status: ShipStatus | None,
+        action: str,
+        status: ShipStatus | None,
     ) -> tuple[RoutineResult, list[dict[str, object]]] | None:
         if status is None:
-            return failure(action, "Cannot confirm launch menu: Status.json unavailable")
+            return failure(
+                action, "Cannot confirm launch menu: Status.json unavailable"
+            )
         if not status.flags.docked:
-            return failure(action, "Cannot navigate launch menu: ship is no longer docked")
+            return failure(
+                action, "Cannot navigate launch menu: ship is no longer docked"
+            )
         if status.gui_focus != 0:
-            return failure(action, f"Docked launch menu not confirmed (GuiFocus {status.gui_focus})")
+            return failure(
+                action,
+                f"Docked launch menu not confirmed (GuiFocus {status.gui_focus})",
+            )
         return None
 
-    def reset_menu(*, retry: bool = False) -> tuple[RoutineResult, list[dict[str, object]]] | None:
+    def reset_menu(
+        *, retry: bool = False
+    ) -> tuple[RoutineResult, list[dict[str, object]]] | None:
         progress_fn("Exiting station services and confirming launch menu...")
         for attempt in range(11):
             status = read_launch_status()
@@ -645,7 +698,11 @@ def _undock_until_undocked(
                 return menu_failure("UI_Back", status)
             dispatch = controls.ui_back()
             if dispatch.status != "ok":
-                return RoutineResult(action="UI_Back", dispatch=dispatch, details={"phase": "reset", "attempt_count": attempt_count}), []
+                return RoutineResult(
+                    action="UI_Back",
+                    dispatch=dispatch,
+                    details={"phase": "reset", "attempt_count": attempt_count},
+                ), []
             # Separate presses give the game time to process lost/slow UI transitions.
             sleeper(max(step_delay_s, 0.3))
         return None
@@ -692,7 +749,9 @@ def _undock_until_undocked(
 
     for retry_index in range(launch_retry_attempts + 1):
         if retry_index:
-            progress_fn(f"Undocked not observed; retrying Launch ({retry_index}/{launch_retry_attempts})...")
+            progress_fn(
+                f"Undocked not observed; retrying Launch ({retry_index}/{launch_retry_attempts})..."
+            )
             blocked = reset_menu(retry=True)
             if undocked_event is not None:
                 break
@@ -717,9 +776,12 @@ def _undock_until_undocked(
                 dispatch = press()
                 if dispatch.status != "ok":
                     return RoutineResult(
-                        action=action, dispatch=dispatch,
-                        details={"phase": "launch" if action == "UI_Select" else "navigate",
-                                 "attempt_count": attempt_count},
+                        action=action,
+                        dispatch=dispatch,
+                        details={
+                            "phase": "launch" if action == "UI_Select" else "navigate",
+                            "attempt_count": attempt_count,
+                        },
                     ), []
                 if action == "UI_Select":
                     launch_dispatch = dispatch
@@ -754,8 +816,11 @@ def _undock_until_undocked(
         action="Undocked",
         dispatch=launch_dispatch,
         trigger_event=undocked_event,
-        details={"phase": "wait_for_no_track", "undocked_at": undocked_at,
-                 "attempt_count": attempt_count},
+        details={
+            "phase": "wait_for_no_track",
+            "undocked_at": undocked_at,
+            "attempt_count": attempt_count,
+        },
     ), pending_events
 
 
@@ -774,10 +839,16 @@ def _wait_for_clear_of_station(
     if no_track_timeout_s < 0:
         raise ValueError("no_track_timeout_s must be non-negative")
 
-    progress_fn(f"Waiting for NoTrack / clear of station (timeout {no_track_timeout_s:.0f}s)...")
+    progress_fn(
+        f"Waiting for NoTrack / clear of station (timeout {no_track_timeout_s:.0f}s)..."
+    )
 
-    station_name = undocked_event.get("StationName") if undocked_event is not None else None
-    station_type = undocked_event.get("StationType") if undocked_event is not None else None
+    station_name = (
+        undocked_event.get("StationName") if undocked_event is not None else None
+    )
+    station_type = (
+        undocked_event.get("StationType") if undocked_event is not None else None
+    )
 
     def _is_clear_of_station_event(event: dict[str, object]) -> bool:
         return (
@@ -791,7 +862,9 @@ def _wait_for_clear_of_station(
         )
 
     def _under_attack_result(trigger: dict[str, object]) -> RoutineResult:
-        progress_fn("Under attack after undock - escaping instead of waiting for station clear")
+        progress_fn(
+            "Under attack after undock - escaping instead of waiting for station clear"
+        )
         return RoutineResult(
             action="UnderAttack",
             dispatch=ActionDispatchResult(action="UnderAttack", status="ok"),
@@ -810,7 +883,9 @@ def _wait_for_clear_of_station(
         batch = queued_events if queued_events else watcher.poll()
         queued_events = []
         for event in batch:
-            if is_player_under_attack_event(event) or is_player_taking_damage_event(event):
+            if is_player_under_attack_event(event) or is_player_taking_damage_event(
+                event
+            ):
                 if threat_event is None:
                     threat_event = event
                     threat_fn(event)
@@ -835,7 +910,10 @@ def _wait_for_clear_of_station(
                 ),
             ),
             trigger_event=undocked_event,
-            details={"phase": "wait_for_no_track", "no_track_timeout_s": no_track_timeout_s},
+            details={
+                "phase": "wait_for_no_track",
+                "no_track_timeout_s": no_track_timeout_s,
+            },
         )
 
     if is_manual_launch_control_resumed_event(
@@ -846,7 +924,9 @@ def _wait_for_clear_of_station(
         progress_fn("Confirmed carrier manual launch control resumed via Exploration")
         return RoutineResult(
             action="ManualLaunchControlResumed",
-            dispatch=ActionDispatchResult(action="ManualLaunchControlResumed", status="ok"),
+            dispatch=ActionDispatchResult(
+                action="ManualLaunchControlResumed", status="ok"
+            ),
             trigger_event=no_track_event,
             details={"phase": "complete", "undocked_event": undocked_event},
         )

@@ -16,7 +16,9 @@ from edcr.inara.trade_routes import TradeRoute
 from edcr.routing.types import Route
 
 
-ControlRoomBackendEvent: TypeAlias = ActivityLogAppendedEvent | AnnouncementEvent | DataUpdatedEvent
+ControlRoomBackendEvent: TypeAlias = (
+    ActivityLogAppendedEvent | AnnouncementEvent | DataUpdatedEvent
+)
 ControlRoomBackendEventHandler: TypeAlias = Callable[[ControlRoomBackendEvent], None]
 
 
@@ -28,7 +30,9 @@ class ControlRoomBackend(ControlRoomEventSink, Protocol):
 
     def submit_input(self, raw: str) -> None: ...
 
-    def interrupt_active_routine(self, *, stop_mode: RoutineStopMode = "toggle") -> None: ...
+    def interrupt_active_routine(
+        self, *, stop_mode: RoutineStopMode = "toggle"
+    ) -> None: ...
 
     def exit_detaches_remote_session(self) -> bool: ...
 
@@ -81,6 +85,7 @@ class ControlRoomBackend(ControlRoomEventSink, Protocol):
 
     def handle_haul_confirm_prompt(self, value: str) -> None: ...
 
+
 class LocalBackendHost(Protocol):
     _facade: Any
     _config: Any
@@ -98,7 +103,9 @@ class LocalBackendHost(Protocol):
 
     def _log(self, msg: str) -> None: ...
     def _activity_auto_follow_paused(self) -> bool: ...
-    def _dispatch_command(self, raw: str, *, skip_delay: bool | None = None) -> None: ...
+    def _dispatch_command(
+        self, raw: str, *, skip_delay: bool | None = None
+    ) -> None: ...
     def _dispatch_haul_loop(
         self,
         *,
@@ -204,7 +211,9 @@ class LocalControlRoomBackend(ControlRoomEventSink):
         _prompts.clear_command_input_prefill(self._host._prompt_state)
         self.dispatch_command(raw)
 
-    def interrupt_active_routine(self, *, stop_mode: RoutineStopMode = "toggle") -> None:
+    def interrupt_active_routine(
+        self, *, stop_mode: RoutineStopMode = "toggle"
+    ) -> None:
         self._host.dependencies.execution.cancel_active_routine(stop_mode=stop_mode)
 
     def exit_detaches_remote_session(self) -> bool:

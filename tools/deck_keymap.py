@@ -22,13 +22,19 @@ def main(argv: list[str] | None = None) -> int:
             "(Steam Deck). Shows the plan unless --write is given."
         )
     )
-    parser.add_argument("--config", default=str(DEFAULT_CONFIG_PATH), help="Path to config TOML file")
+    parser.add_argument(
+        "--config", default=str(DEFAULT_CONFIG_PATH), help="Path to config TOML file"
+    )
     parser.add_argument(
         "--bindings-file",
         default=None,
         help="Override bindings file path (otherwise resolved through config)",
     )
-    parser.add_argument("--write", action="store_true", help="Apply the plan (backs the file up first, never over an older backup)")
+    parser.add_argument(
+        "--write",
+        action="store_true",
+        help="Apply the plan (backs the file up first, never over an older backup)",
+    )
     args = parser.parse_args(argv)
 
     if args.bindings_file is not None:
@@ -37,12 +43,16 @@ def main(argv: list[str] | None = None) -> int:
         try:
             loaded = load_config_with_fallback(args.config)
         except FileNotFoundError:
-            sys.stderr.write(f"Config file not found: {args.config}\nPass --bindings-file or create a config.toml.\n")
+            sys.stderr.write(
+                f"Config file not found: {args.config}\nPass --bindings-file or create a config.toml.\n"
+            )
             return 2
         except ConfigError as exc:
             sys.stderr.write(f"Invalid config: {exc}\n")
             return 2
-        runtime = build_runtime_context(loaded.config, actions=[entry.action for entry in DECK_KEYMAP])
+        runtime = build_runtime_context(
+            loaded.config, actions=[entry.action for entry in DECK_KEYMAP]
+        )
         resolved = runtime.bindings.effective_path
         if resolved is None:
             sys.stderr.write(
@@ -62,7 +72,9 @@ def main(argv: list[str] | None = None) -> int:
         print("Nothing to change.")
         return 0
     if not args.write:
-        print(f"{len(changes)} change(s) planned. Close Elite, then rerun with --write to apply.")
+        print(
+            f"{len(changes)} change(s) planned. Close Elite, then rerun with --write to apply."
+        )
         return 0
 
     for change in changes:
@@ -71,7 +83,9 @@ def main(argv: list[str] | None = None) -> int:
     shutil.copy2(bindings_path, backup_path)
     write_bindings(tree, bindings_path, backup=False)
     print(f"Wrote {len(changes)} change(s). Backup: {backup_path}")
-    print("Start Elite again (do not save controls while it was open) and run tools/check_bindings.py.")
+    print(
+        "Start Elite again (do not save controls while it was open) and run tools/check_bindings.py."
+    )
     return 0
 
 

@@ -24,7 +24,10 @@ from edcr.routines.haul_multi_leg import multi_leg_haul
 from edcr.routines.haul_two_way import haul_loop_two_way
 from edcr.routines.jump import jump
 from edcr.routines.market import market_buy, market_sell
-from edcr.routines.throttle import auto_zero_throttle_on_arrival, set_speed_zero_then_wait
+from edcr.routines.throttle import (
+    auto_zero_throttle_on_arrival,
+    set_speed_zero_then_wait,
+)
 from edcr.routines.travel import travel_to_station
 
 haul_loop = haul_loop_two_way

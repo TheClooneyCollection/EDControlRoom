@@ -12,18 +12,29 @@ from edcr.platform.input.macos import (
     _find_pid_in_ps_output,
     _make_default_pid_poster,
 )
-from edcr.timing import TimingChannelConfig, TimingConfig, TimingSampler, no_jitter_timing_sampler
+from edcr.timing import (
+    TimingChannelConfig,
+    TimingConfig,
+    TimingSampler,
+    no_jitter_timing_sampler,
+)
 
 
 class FakeBackend:
     def __init__(self) -> None:
         self.events: list[tuple] = []
 
-    def post(self, keycode: int, down: bool, flags: int, unicode_char: str | None) -> None:
+    def post(
+        self, keycode: int, down: bool, flags: int, unicode_char: str | None
+    ) -> None:
         self.events.append(("down" if down else "up", keycode, flags, unicode_char))
 
-    def post_to_pid(self, pid: int, keycode: int, down: bool, flags: int, unicode_char: str | None) -> None:
-        self.events.append(("pid", pid, "down" if down else "up", keycode, flags, unicode_char))
+    def post_to_pid(
+        self, pid: int, keycode: int, down: bool, flags: int, unicode_char: str | None
+    ) -> None:
+        self.events.append(
+            ("pid", pid, "down" if down else "up", keycode, flags, unicode_char)
+        )
 
     def sleep(self, duration: float) -> None:
         self.events.append(("sleep", duration))
@@ -36,7 +47,9 @@ def _build() -> tuple[MacOSInputController, FakeBackend]:
             wine_helper=helper_client(),
             poster=backend.post,
             pid_poster=backend.post_to_pid,
-            pid_finder=lambda process_name: 4242 if process_name == "EliteDangerous64.exe" else None,
+            pid_finder=lambda process_name: (
+                4242 if process_name == "EliteDangerous64.exe" else None
+            ),
             sleeper=backend.sleep,
             timing_sampler=no_jitter_timing_sampler(),
         ),
@@ -53,14 +66,25 @@ class MacOSInputControllerTests(unittest.TestCase):
             source_states.append(source_state)
             return object()
 
-        def fake_keyboard_event(_source: object, keycode: int, down: bool) -> dict[str, object]:
+        def fake_keyboard_event(
+            _source: object, keycode: int, down: bool
+        ) -> dict[str, object]:
             return {"keycode": keycode, "down": down}
 
         with (
             patch("edcr.platform.input.macos.CGEventSourceCreate", fake_source_create),
-            patch("edcr.platform.input.macos.CGEventCreateKeyboardEvent", fake_keyboard_event),
-            patch("edcr.platform.input.macos.CGEventPostToPid", lambda pid, event: posted.append((pid, event))),
-            patch("edcr.platform.input.macos.kCGEventSourceStateCombinedSessionState", "combined"),
+            patch(
+                "edcr.platform.input.macos.CGEventCreateKeyboardEvent",
+                fake_keyboard_event,
+            ),
+            patch(
+                "edcr.platform.input.macos.CGEventPostToPid",
+                lambda pid, event: posted.append((pid, event)),
+            ),
+            patch(
+                "edcr.platform.input.macos.kCGEventSourceStateCombinedSessionState",
+                "combined",
+            ),
             patch("edcr.platform.input.macos.kCGEventSourceStateHIDSystemState", "hid"),
         ):
             poster = _make_default_pid_poster()
@@ -76,8 +100,12 @@ class MacOSInputControllerTests(unittest.TestCase):
                 enabled=True,
                 distribution="log_normal",
                 delay=TimingChannelConfig(sigma=0.0, min_factor=1.0, max_factor=1.0),
-                hold=TimingChannelConfig(sigma=0.2, min_factor=0.9, max_factor=1.2, min_seconds=0.04),
-                typing=TimingChannelConfig(sigma=0.2, min_factor=0.65, max_factor=1.75, min_seconds=0.03),
+                hold=TimingChannelConfig(
+                    sigma=0.2, min_factor=0.9, max_factor=1.2, min_seconds=0.04
+                ),
+                typing=TimingChannelConfig(
+                    sigma=0.2, min_factor=0.65, max_factor=1.75, min_seconds=0.03
+                ),
             ),
             normal_sampler=lambda mu, sigma: -10.0,
         )
@@ -99,7 +127,9 @@ class MacOSInputControllerTests(unittest.TestCase):
         backend.events.clear()
         controller.tap_key("a", hold_s=0.1)
         controller.type_text("a", char_delay_s=0.1)
-        self.assertEqual([event[1] for event in backend.events if event[0] == "sleep"], [0.1, 0.1])
+        self.assertEqual(
+            [event[1] for event in backend.events if event[0] == "sleep"], [0.1, 0.1]
+        )
 
     def test_find_pid_in_ps_output_prefers_exact_command_name(self) -> None:
         pid = _find_pid_in_ps_output(

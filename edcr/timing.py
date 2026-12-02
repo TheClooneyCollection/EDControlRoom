@@ -39,7 +39,9 @@ class TimingSampler:
         normal_sampler: NormalSampler | None = None,
     ) -> None:
         self._config = config
-        self._normal_sampler = normal_sampler if normal_sampler is not None else random.normalvariate
+        self._normal_sampler = (
+            normal_sampler if normal_sampler is not None else random.normalvariate
+        )
 
     def sample_delay(self, seconds: float) -> float:
         return self._sample(seconds, self._config.delay)
@@ -63,7 +65,9 @@ class TimingSampler:
         if bounded_seconds <= 0 or not self._config.enabled:
             return bounded_seconds
         if self._config.distribution != "log_normal":
-            raise ValueError(f"Unsupported timing distribution: {self._config.distribution}")
+            raise ValueError(
+                f"Unsupported timing distribution: {self._config.distribution}"
+            )
 
         sigma = max(0.0, channel.sigma)
         if sigma == 0:
@@ -80,7 +84,9 @@ class TimingSampler:
 
 
 def no_jitter_timing_config() -> TimingConfig:
-    channel = TimingChannelConfig(sigma=0.0, min_factor=1.0, max_factor=1.0, min_seconds=0.0)
+    channel = TimingChannelConfig(
+        sigma=0.0, min_factor=1.0, max_factor=1.0, min_seconds=0.0
+    )
     return TimingConfig(
         enabled=False,
         distribution="log_normal",

@@ -45,11 +45,20 @@ from edcr.control_room.app import (
 )
 from edcr.control_room.backend import ControlRoomBackendEventHandler
 from edcr.platform.input.wine_helper import FOCUS_FAILED_MESSAGE, FocusFailed
-from edcr.control_room.failure_messages import describe_routine_exception, describe_routine_failure
+from edcr.control_room.failure_messages import (
+    describe_routine_exception,
+    describe_routine_failure,
+)
 from edcr.control_room.events import apply_ship_event
 from edcr.control_room import rendering as control_room_rendering
 from edcr.control_room.haul_tracking import parse_credit_amount
-from edcr.control_room.models import HaulStats, MarketData, PromptState, ShipState, TradeRoutesData
+from edcr.control_room.models import (
+    HaulStats,
+    MarketData,
+    PromptState,
+    ShipState,
+    TradeRoutesData,
+)
 from edcr.control_room.protocol import ActivityLogEntry
 from edcr.control_room_state import CommandHistoryEntry
 from tests.fakes import write_text_plain
@@ -57,7 +66,11 @@ from edcr.routines import RoutineResult
 from edcr.runtime import ResolvedPath, RuntimeContext
 from edcr.timing import TimingChannelConfig, TimingConfig, TimingSampler
 from edcr.tts import AnnouncementId, NullSpeechBackend, PiperSpeechBackend, TTSAnnouncer
-from edcr.control_room.workers import PendingRoutineCancelled, RoutineCancelled, run_routine_thread
+from edcr.control_room.workers import (
+    PendingRoutineCancelled,
+    RoutineCancelled,
+    run_routine_thread,
+)
 from edcr.haul_config import DEFAULT_HAUL_CONFIG_PATH
 from edcr.inara.trade_routes import TradeRoute, TradeRouteSearchResult
 from edcr.platform.input.base import InputTargetState
@@ -73,8 +86,16 @@ def setUpModule() -> None:
 
 
 def _make_timing_config() -> TimingConfig:
-    channel = TimingChannelConfig(sigma=0.0, min_factor=1.0, max_factor=1.0, min_seconds=0.0)
-    return TimingConfig(enabled=False, distribution="log_normal", delay=channel, hold=channel, typing=channel)
+    channel = TimingChannelConfig(
+        sigma=0.0, min_factor=1.0, max_factor=1.0, min_seconds=0.0
+    )
+    return TimingConfig(
+        enabled=False,
+        distribution="log_normal",
+        delay=channel,
+        hold=channel,
+        typing=channel,
+    )
 
 
 def _make_config(journal_dir: Path, *, activity_log_max_lines: int = 2000) -> AppConfig:
@@ -101,8 +122,12 @@ def _make_config(journal_dir: Path, *, activity_log_max_lines: int = 2000) -> Ap
             market_buy_max_hold_seconds=10.0,
             market_buy_hold_segments=(
                 MarketBuyHoldSegmentConfig(start=0, function="flat", hold_seconds=1.0),
-                MarketBuyHoldSegmentConfig(start=100, function="linear", seconds_per_ton=0.01),
-                MarketBuyHoldSegmentConfig(start=301, function="log", base_seconds=-4.25, multiplier=1.1829),
+                MarketBuyHoldSegmentConfig(
+                    start=100, function="linear", seconds_per_ton=0.01
+                ),
+                MarketBuyHoldSegmentConfig(
+                    start=301, function="log", base_seconds=-4.25, multiplier=1.1829
+                ),
             ),
             market_sell_quantity_restore_taps=5,
             market_sell_quantity_restore_tap_delay_seconds=0.05,
@@ -136,9 +161,22 @@ def _make_context(
     input_controller=None,
 ) -> RuntimeContext:
     resolved = ResolvedPath(
-        configured={"path": str(journal_dir), "status": "ok", "reason": "test journal dir"},
-        auto_detected={"path": str(journal_dir), "status": "ok", "reason": "test journal dir"},
-        effective={"path": str(journal_dir), "status": "ok", "source": "configured", "reason": "test journal dir"},
+        configured={
+            "path": str(journal_dir),
+            "status": "ok",
+            "reason": "test journal dir",
+        },
+        auto_detected={
+            "path": str(journal_dir),
+            "status": "ok",
+            "reason": "test journal dir",
+        },
+        effective={
+            "path": str(journal_dir),
+            "status": "ok",
+            "source": "configured",
+            "reason": "test journal dir",
+        },
     )
     return RuntimeContext(
         config=_make_config(
@@ -172,11 +210,24 @@ class _InputControllerStub:
         pass
 
     def set_wine_helper_target(self) -> InputTargetState:
-        self._target = InputTargetState(platform="macos", mode="wine_helper", hwnd=42, pid=42, process_name="EliteDangerous64.exe", helper_version="0.1.0")
+        self._target = InputTargetState(
+            platform="macos",
+            mode="wine_helper",
+            hwnd=42,
+            pid=42,
+            process_name="EliteDangerous64.exe",
+            helper_version="0.1.0",
+        )
         return self._target
 
     def input_status(self) -> dict:
-        return {"wine_helper": {"fg": "EliteDangerous64.exe", "held": [], "target_alive": True}}
+        return {
+            "wine_helper": {
+                "fg": "EliteDangerous64.exe",
+                "held": [],
+                "target_alive": True,
+            }
+        }
 
     def current_target(self) -> InputTargetState:
         return self._target
@@ -192,10 +243,14 @@ class _InputControllerStub:
     def set_hwnd_target(self, hwnd: int) -> InputTargetState:
         raise RuntimeError("macOS does not support hwnd-targeted input.")
 
-    def auto_target(self, process_name: str = "EliteDangerous64.exe", *, prefer: str = "pid") -> InputTargetState:
+    def auto_target(
+        self, process_name: str = "EliteDangerous64.exe", *, prefer: str = "pid"
+    ) -> InputTargetState:
         if prefer == "hwnd":
             raise RuntimeError("macOS does not support hwnd-targeted input.")
-        self._target = InputTargetState(platform="macos", mode="pid", pid=4242, process_name=process_name)
+        self._target = InputTargetState(
+            platform="macos", mode="pid", pid=4242, process_name=process_name
+        )
         return self._target
 
 
@@ -231,14 +286,21 @@ class _CachedThemeVariables:
     def get_css_variables(self) -> dict[str, str]:
         cached = self._css_variables_by_theme.get(self.theme)
         if cached is None:
-            cached = self._css_variables_by_theme[self.theme] = super().get_css_variables()
+            cached = self._css_variables_by_theme[self.theme] = (
+                super().get_css_variables()
+            )
         self.theme_variables = dict(cached)
         return dict(cached)
 
 
 class _HarnessApp(_CachedThemeVariables, ControlRoomApp):
-    def __init__(self, ctx: RuntimeContext, *, activity_log_max_lines: int | None = None,
-                 write_state_file: Callable[[Path, str], None] | None = None) -> None:
+    def __init__(
+        self,
+        ctx: RuntimeContext,
+        *,
+        activity_log_max_lines: int | None = None,
+        write_state_file: Callable[[Path, str], None] | None = None,
+    ) -> None:
         # Most command flows only need to record what would be persisted. Tests
         # that restore state explicitly opt into the real filesystem writer.
         self.written_state: dict[Path, str] = {}
@@ -250,9 +312,15 @@ class _HarnessApp(_CachedThemeVariables, ControlRoomApp):
                 activity_log_max_lines=activity_log_max_lines,
                 version_source=self.version_source,
                 record_station_facts=self.station_facts.extend,
-                write_state_file=(self.written_state.__setitem__ if write_state_file is None else write_state_file),
+                write_state_file=(
+                    self.written_state.__setitem__
+                    if write_state_file is None
+                    else write_state_file
+                ),
             )
-        self._journal_artifact_log_path = ctx.config.control_room.state_file.parent / "control-room-artifact.log"
+        self._journal_artifact_log_path = (
+            ctx.config.control_room.state_file.parent / "control-room-artifact.log"
+        )
         self.logged: list[str] = []
         self.exit_calls = 0
         self._command_input = _InputStub()
@@ -314,7 +382,9 @@ class _ShutdownHarnessApp(ControlRoomApp):
             record_station_facts=lambda updates: None,
             write_state_file=write_text_plain,
         )
-        self._journal_artifact_log_path = ctx.config.control_room.state_file.parent / "control-room-artifact.log"
+        self._journal_artifact_log_path = (
+            ctx.config.control_room.state_file.parent / "control-room-artifact.log"
+        )
         self.exit_calls = 0
 
     def exit(self, result=None, return_code: int = 0, message=None) -> None:
@@ -398,7 +468,9 @@ class _FakeTTS:
     def set_commander_name(self, name: str | None) -> None:
         self.commander_name = name
 
-    def render_announcement(self, message_id: AnnouncementId, **values: object) -> str | None:
+    def render_announcement(
+        self, message_id: AnnouncementId, **values: object
+    ) -> str | None:
         return None
 
     def say(self, text: str) -> bool:
@@ -532,22 +604,32 @@ class ControlRoomCliTests(unittest.TestCase):
                 return ("192.168.1.42", 53621)
 
         fake_socket = FakeSocket()
-        with patch("edcr.control_room.app.socket.socket", return_value=fake_socket), patch(
-            "edcr.control_room.app.socket.getaddrinfo",
-            return_value=[],
-        ), patch("edcr.control_room.app._iter_local_ipv4", return_value=[]):
+        with (
+            patch("edcr.control_room.app.socket.socket", return_value=fake_socket),
+            patch(
+                "edcr.control_room.app.socket.getaddrinfo",
+                return_value=[],
+            ),
+            patch("edcr.control_room.app._iter_local_ipv4", return_value=[]),
+        ):
             self.assertEqual(_detect_lan_host(), "192.168.1.42")
         self.assertEqual(fake_socket.address, ("8.8.8.8", 80))
 
     def test_detect_lan_host_falls_back_to_hostname_address(self) -> None:
-        with patch("edcr.control_room.app.socket.socket") as socket_factory, patch(
-            "edcr.control_room.app.socket.getaddrinfo",
-            return_value=[
-                (None, None, None, None, ("127.0.0.1", 0)),
-                (None, None, None, None, ("10.0.0.12", 0)),
-            ],
-        ), patch("edcr.control_room.app._iter_local_ipv4", return_value=[]):
-            socket_factory.return_value.__enter__.return_value.connect.side_effect = OSError("no route")
+        with (
+            patch("edcr.control_room.app.socket.socket") as socket_factory,
+            patch(
+                "edcr.control_room.app.socket.getaddrinfo",
+                return_value=[
+                    (None, None, None, None, ("127.0.0.1", 0)),
+                    (None, None, None, None, ("10.0.0.12", 0)),
+                ],
+            ),
+            patch("edcr.control_room.app._iter_local_ipv4", return_value=[]),
+        ):
+            socket_factory.return_value.__enter__.return_value.connect.side_effect = (
+                OSError("no route")
+            )
             self.assertEqual(_detect_lan_host(), "10.0.0.12")
 
     def test_detect_lan_host_skips_vpn_benchmark_range(self) -> None:
@@ -566,44 +648,72 @@ class ControlRoomCliTests(unittest.TestCase):
             def getsockname(self):
                 return ("198.19.0.1", 53621)
 
-        with patch("edcr.control_room.app.socket.socket", return_value=FakeSocket()), patch(
-            "edcr.control_room.app.socket.getaddrinfo",
-            return_value=[],
-        ), patch(
-            "edcr.control_room.app._iter_local_ipv4",
-            return_value=["127.0.0.1", "198.19.0.1", "192.168.0.107"],
+        with (
+            patch("edcr.control_room.app.socket.socket", return_value=FakeSocket()),
+            patch(
+                "edcr.control_room.app.socket.getaddrinfo",
+                return_value=[],
+            ),
+            patch(
+                "edcr.control_room.app._iter_local_ipv4",
+                return_value=["127.0.0.1", "198.19.0.1", "192.168.0.107"],
+            ),
         ):
             self.assertEqual(_detect_lan_host(), "192.168.0.107")
 
-    def test_every_lan_interface_is_listed_without_vpns_or_host_name_guesses(self) -> None:
+    def test_every_lan_interface_is_listed_without_vpns_or_host_name_guesses(
+        self,
+    ) -> None:
         # Wi-Fi and Ethernet on two subnets, plus Tailscale; the host name resolves to a stale address.
-        with patch("edcr.control_room.app.socket.socket") as socket_factory, patch(
-            "edcr.control_room.app.socket.getaddrinfo",
-            return_value=[(None, None, None, None, ("10.9.9.9", 0))],
-        ), patch(
-            "edcr.control_room.app._iter_local_ipv4",
-            return_value=["127.0.0.1", "192.168.1.128", "100.100.1.2", "192.168.2.8"],
+        with (
+            patch("edcr.control_room.app.socket.socket") as socket_factory,
+            patch(
+                "edcr.control_room.app.socket.getaddrinfo",
+                return_value=[(None, None, None, None, ("10.9.9.9", 0))],
+            ),
+            patch(
+                "edcr.control_room.app._iter_local_ipv4",
+                return_value=[
+                    "127.0.0.1",
+                    "192.168.1.128",
+                    "100.100.1.2",
+                    "192.168.2.8",
+                ],
+            ),
         ):
-            socket_factory.return_value.__enter__.return_value.getsockname.return_value = ("192.168.2.8", 1)
+            socket_factory.return_value.__enter__.return_value.getsockname.return_value = (
+                "192.168.2.8",
+                1,
+            )
             self.assertEqual(_detect_lan_hosts(), ["192.168.2.8", "192.168.1.128"])
         self.assertEqual(_no_lan_hosts(), [])
 
     def test_detect_lan_host_prefers_rfc1918_over_public(self) -> None:
-        with patch("edcr.control_room.app.socket.socket") as socket_factory, patch(
-            "edcr.control_room.app.socket.getaddrinfo",
-            return_value=[
-                (None, None, None, None, ("203.0.113.5", 0)),
-                (None, None, None, None, ("192.168.5.10", 0)),
-            ],
-        ), patch("edcr.control_room.app._iter_local_ipv4", return_value=[]):
-            socket_factory.return_value.__enter__.return_value.connect.side_effect = OSError("no route")
+        with (
+            patch("edcr.control_room.app.socket.socket") as socket_factory,
+            patch(
+                "edcr.control_room.app.socket.getaddrinfo",
+                return_value=[
+                    (None, None, None, None, ("203.0.113.5", 0)),
+                    (None, None, None, None, ("192.168.5.10", 0)),
+                ],
+            ),
+            patch("edcr.control_room.app._iter_local_ipv4", return_value=[]),
+        ):
+            socket_factory.return_value.__enter__.return_value.connect.side_effect = (
+                OSError("no route")
+            )
             self.assertEqual(_detect_lan_host(), "192.168.5.10")
 
     def test_serve_lan_passes_detected_host(self) -> None:
-        with patch("sys.argv", ["control_room.py", "serve", "--lan", "--token", "1001"]), patch(
-            "edcr.control_room.app._detect_lan_host",
-            return_value="192.168.1.42",
-        ), patch("edcr.control_room.server.serve.serve_observer_mode") as serve:
+        with (
+            patch("sys.argv", ["control_room.py", "serve", "--lan", "--token", "1001"]),
+            patch(
+                "edcr.control_room.app._detect_lan_host",
+                return_value="192.168.1.42",
+            ),
+            patch("edcr.control_room.server.serve.serve_observer_mode") as serve,
+        ):
             main()
 
         serve.assert_called_once_with(
@@ -619,10 +729,14 @@ class ControlRoomCliTests(unittest.TestCase):
         )
 
     def test_lan_alias_passes_detected_host(self) -> None:
-        with patch("sys.argv", ["control_room.py", "lan", "--token", "1001"]), patch(
-            "edcr.control_room.app._detect_lan_host",
-            return_value="192.168.1.42",
-        ), patch("edcr.control_room.server.serve.serve_observer_mode") as serve:
+        with (
+            patch("sys.argv", ["control_room.py", "lan", "--token", "1001"]),
+            patch(
+                "edcr.control_room.app._detect_lan_host",
+                return_value="192.168.1.42",
+            ),
+            patch("edcr.control_room.server.serve.serve_observer_mode") as serve,
+        ):
             main()
 
         serve.assert_called_once_with(
@@ -639,10 +753,15 @@ class ControlRoomCliTests(unittest.TestCase):
 
     def test_hub_and_peer_serve_on_the_lan_with_that_role(self) -> None:
         for mode in ("hub", "peer"):
-            with self.subTest(mode=mode), patch("sys.argv", ["control_room.py", mode]), patch(
-                "edcr.control_room.app._detect_lan_host",
-                return_value="192.168.1.42",
-            ), patch("edcr.control_room.server.serve.serve_observer_mode") as serve:
+            with (
+                self.subTest(mode=mode),
+                patch("sys.argv", ["control_room.py", mode]),
+                patch(
+                    "edcr.control_room.app._detect_lan_host",
+                    return_value="192.168.1.42",
+                ),
+                patch("edcr.control_room.server.serve.serve_observer_mode") as serve,
+            ):
                 main()
 
             serve.assert_called_once_with(
@@ -658,9 +777,10 @@ class ControlRoomCliTests(unittest.TestCase):
             )
 
     def test_local_alias_binds_loopback(self) -> None:
-        with patch("sys.argv", ["control_room.py", "local", "--token", "1001"]), patch(
-            "edcr.control_room.server.serve.serve_observer_mode"
-        ) as serve:
+        with (
+            patch("sys.argv", ["control_room.py", "local", "--token", "1001"]),
+            patch("edcr.control_room.server.serve.serve_observer_mode") as serve,
+        ):
             main()
 
         serve.assert_called_once_with(
@@ -676,32 +796,46 @@ class ControlRoomCliTests(unittest.TestCase):
         )
 
     def test_serve_on_every_interface_advertises_the_detected_lan_host(self) -> None:
-        with patch("sys.argv", ["control_room.py", "serve", "--host", "0.0.0.0"]), patch(
-            "edcr.control_room.app._detect_lan_host",
-            return_value="192.168.1.42",
-        ), patch("edcr.control_room.server.serve.serve_observer_mode") as serve:
+        with (
+            patch("sys.argv", ["control_room.py", "serve", "--host", "0.0.0.0"]),
+            patch(
+                "edcr.control_room.app._detect_lan_host",
+                return_value="192.168.1.42",
+            ),
+            patch("edcr.control_room.server.serve.serve_observer_mode") as serve,
+        ):
             main()
 
-        self.assertEqual((serve.call_args.kwargs["host"], serve.call_args.kwargs["advertise_host"]),
-                         ("0.0.0.0", "192.168.1.42"))
+        self.assertEqual(
+            (serve.call_args.kwargs["host"], serve.call_args.kwargs["advertise_host"]),
+            ("0.0.0.0", "192.168.1.42"),
+        )
 
     def test_no_tts_keeps_the_server_silent(self) -> None:
-        with patch("sys.argv", ["control_room.py", "local", "--token", "1001", "--no-tts"]), patch(
-            "edcr.control_room.server.serve.serve_observer_mode"
-        ) as serve:
+        with (
+            patch(
+                "sys.argv", ["control_room.py", "local", "--token", "1001", "--no-tts"]
+            ),
+            patch("edcr.control_room.server.serve.serve_observer_mode") as serve,
+        ):
             main()
 
         self.assertFalse(serve.call_args.kwargs["speak_tts"])
 
     def test_local_rejects_explicit_host(self) -> None:
         argv = ["control_room.py", "local", "--host", "0.0.0.0", "--token", "1001"]
-        with patch("sys.argv", argv), patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit):
+        with (
+            patch("sys.argv", argv),
+            patch("sys.stderr", io.StringIO()),
+            self.assertRaises(SystemExit),
+        ):
             main()
 
     def test_serve_uses_default_token_when_token_is_omitted(self) -> None:
-        with patch("sys.argv", ["control_room.py", "serve"]), patch(
-            "edcr.control_room.server.serve.serve_observer_mode"
-        ) as serve:
+        with (
+            patch("sys.argv", ["control_room.py", "serve"]),
+            patch("edcr.control_room.server.serve.serve_observer_mode") as serve,
+        ):
             main()
 
         serve.assert_called_once_with(
@@ -717,8 +851,20 @@ class ControlRoomCliTests(unittest.TestCase):
         )
 
     def test_serve_lan_rejects_explicit_host(self) -> None:
-        argv = ["control_room.py", "serve", "--lan", "--host", "0.0.0.0", "--token", "1001"]
-        with patch("sys.argv", argv), patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit) as raised:
+        argv = [
+            "control_room.py",
+            "serve",
+            "--lan",
+            "--host",
+            "0.0.0.0",
+            "--token",
+            "1001",
+        ]
+        with (
+            patch("sys.argv", argv),
+            patch("sys.stderr", io.StringIO()),
+            self.assertRaises(SystemExit) as raised,
+        ):
             main()
 
         self.assertEqual(raised.exception.code, 2)
@@ -826,7 +972,9 @@ class ControlRoomCommandTests(unittest.TestCase):
             self.app._tts.calls,
         )
 
-    def test_explicit_stop_now_on_haul_cancels_immediately_without_pending_stop(self) -> None:
+    def test_explicit_stop_now_on_haul_cancels_immediately_without_pending_stop(
+        self,
+    ) -> None:
         worker = _FakeWorker()
         self.app._routine_active = True
         self.app._routine_worker = worker
@@ -879,7 +1027,9 @@ class ControlRoomCommandTests(unittest.TestCase):
         self.assertFalse(self.app._haul_paused)
         self.assertIn("pending haul pause cancelled", "\n".join(self.app.logged))
 
-    def test_request_interrupt_on_haul_cancels_immediately_when_stop_already_pending(self) -> None:
+    def test_request_interrupt_on_haul_cancels_immediately_when_stop_already_pending(
+        self,
+    ) -> None:
         worker = _FakeWorker()
         self.app._routine_active = True
         self.app._routine_worker = worker
@@ -921,7 +1071,9 @@ class ControlRoomCommandTests(unittest.TestCase):
         self.assertEqual(self.app._haul_prompt_step, "")
         self.assertEqual(self.app._haul_prompt_raw_command, "")
         self.assertFalse(self.app._haul_prompt_skip_delay)
-        self.assertEqual(self.app._command_input.placeholder, self.app._default_command_placeholder)
+        self.assertEqual(
+            self.app._command_input.placeholder, self.app._default_command_placeholder
+        )
         self.assertEqual(self.app._command_input.value, "")
         self.assertIn("cancelling haul prompt", "\n".join(self.app.logged))
 
@@ -1036,50 +1188,67 @@ class ControlRoomCommandTests(unittest.TestCase):
         self.assertEqual(app.exit_calls, 0)
         self.assertIn("Exit cancelled", "\n".join(app.logged))
 
-    def test_bootstrap_ship_state_reads_balance_and_cargo_from_status_json(self) -> None:
+    def test_bootstrap_ship_state_reads_balance_and_cargo_from_status_json(
+        self,
+    ) -> None:
         journal_dir = Path(self.tmpdir.name)
         (journal_dir / "Journal.240101000000.01.log").write_text(
-            json.dumps({
-                "event": "LoadGame",
-                "Commander": "VRYAE",
-                "Ship": "type6",
-                "FuelLevel": 16.0,
-                "FuelCapacity": 32.0,
-            }) + "\n" + json.dumps({
-                "event": "Loadout",
-                "Ship": "type6",
-                "CargoCapacity": 460,
-            }) + "\n" + json.dumps({
-                "event": "Location",
-                "Docked": True,
-                "StarSystem": "HIP 58412",
-                "StationName": "Pawelczyk Dock",
-                "FuelLevel": 16.0,
-                "FuelCapacity": 32.0,
-            }) + "\n",
+            json.dumps(
+                {
+                    "event": "LoadGame",
+                    "Commander": "VRYAE",
+                    "Ship": "type6",
+                    "FuelLevel": 16.0,
+                    "FuelCapacity": 32.0,
+                }
+            )
+            + "\n"
+            + json.dumps(
+                {
+                    "event": "Loadout",
+                    "Ship": "type6",
+                    "CargoCapacity": 460,
+                }
+            )
+            + "\n"
+            + json.dumps(
+                {
+                    "event": "Location",
+                    "Docked": True,
+                    "StarSystem": "HIP 58412",
+                    "StationName": "Pawelczyk Dock",
+                    "FuelLevel": 16.0,
+                    "FuelCapacity": 32.0,
+                }
+            )
+            + "\n",
             encoding="utf-8",
         )
         (journal_dir / "Status.json").write_text(
-            json.dumps({
-                "Flags": 1,
-                "Fuel": {"FuelMain": 16.0, "FuelReservoir": 0.5},
-                "Cargo": 24,
-                "Balance": 123456789,
-                "Destination": {
-                    "System": "Achenar",
-                    "Body": "Dawes Hub",
-                    "Name": "Dawes Hub",
-                },
-            }),
+            json.dumps(
+                {
+                    "Flags": 1,
+                    "Fuel": {"FuelMain": 16.0, "FuelReservoir": 0.5},
+                    "Cargo": 24,
+                    "Balance": 123456789,
+                    "Destination": {
+                        "System": "Achenar",
+                        "Body": "Dawes Hub",
+                        "Name": "Dawes Hub",
+                    },
+                }
+            ),
             encoding="utf-8",
         )
         (journal_dir / "Cargo.json").write_text(
-            json.dumps({
-                "Inventory": [
-                    {"Name": "gold", "Name_Localised": "Gold", "Count": 5},
-                    {"Name": "silver", "Name_Localised": "Silver", "Count": 7},
-                ]
-            }),
+            json.dumps(
+                {
+                    "Inventory": [
+                        {"Name": "gold", "Name_Localised": "Gold", "Count": 5},
+                        {"Name": "silver", "Name_Localised": "Silver", "Count": 7},
+                    ]
+                }
+            ),
             encoding="utf-8",
         )
 
@@ -1118,17 +1287,21 @@ class ControlRoomCommandTests(unittest.TestCase):
 
         self.assertEqual(self.app._ship.commander, "VRYAE")
 
-    def test_sync_status_state_refreshes_destination_without_journal_event(self) -> None:
+    def test_sync_status_state_refreshes_destination_without_journal_event(
+        self,
+    ) -> None:
         journal_dir = Path(self.tmpdir.name)
         (journal_dir / "Status.json").write_text(
-            json.dumps({
-                "Flags": 0,
-                "Destination": {
-                    "System": "Shinrarta Dezhra",
-                    "Body": "Jameson Memorial",
-                    "Name": "Jameson Memorial",
-                },
-            }),
+            json.dumps(
+                {
+                    "Flags": 0,
+                    "Destination": {
+                        "System": "Shinrarta Dezhra",
+                        "Body": "Jameson Memorial",
+                        "Name": "Jameson Memorial",
+                    },
+                }
+            ),
             encoding="utf-8",
         )
 
@@ -1138,7 +1311,9 @@ class ControlRoomCommandTests(unittest.TestCase):
         self.assertEqual(self.app._ship.destination_body, "Jameson Memorial")
         self.assertEqual(self.app._ship.destination_name, "Jameson Memorial")
 
-    def test_sync_status_state_refreshes_cargo_manifest_without_journal_event(self) -> None:
+    def test_sync_status_state_refreshes_cargo_manifest_without_journal_event(
+        self,
+    ) -> None:
         journal_dir = Path(self.tmpdir.name)
         self.app._ship.cargo_count = 461
         self.app._ship.cargo_inventory = []
@@ -1150,7 +1325,11 @@ class ControlRoomCommandTests(unittest.TestCase):
             json.dumps(
                 {
                     "Inventory": [
-                        {"Name": "bertrandite", "Name_Localised": "Bertrandite", "Count": 461},
+                        {
+                            "Name": "bertrandite",
+                            "Name_Localised": "Bertrandite",
+                            "Count": 461,
+                        },
                     ]
                 }
             ),
@@ -1178,7 +1357,9 @@ class ControlRoomCommandTests(unittest.TestCase):
 
         self.assertIn("Destination", markup)
         self.assertIn("Achenar / Dawes Hub / Dawes Hub", markup)
-        self.assertIn("\n[dim]Destination[/]  [yellow]Achenar / Dawes Hub / Dawes Hub[/]", markup)
+        self.assertIn(
+            "\n[dim]Destination[/]  [yellow]Achenar / Dawes Hub / Dawes Hub[/]", markup
+        )
 
     def test_market_markup_shows_zero_demand_sell_rows_with_sell_price(self) -> None:
         market = MarketData(
@@ -1356,11 +1537,16 @@ class ControlRoomCommandTests(unittest.TestCase):
         self.assertIn("17,435,380 Cr", rendered.plain)
         self.assertIn("Per hour", rendered.plain)
         self.assertIn("88,323,553 Cr", rendered.plain)
-        self.assertIn("From Fontana City (148 Ls) (HIP 17597)    To Stronghold Carrier (215 Ls) (HIP 17597)", rendered.plain)
+        self.assertIn(
+            "From Fontana City (148 Ls) (HIP 17597)    To Stronghold Carrier (215 Ls) (HIP 17597)",
+            rendered.plain,
+        )
         self.assertIn("Buy Silver    Return Robotics", rendered.plain)
         self.assertIn("Distance ~167 Ly    Route 12.4 Ly", rendered.plain)
         self.assertIn("Per unit 37,903 Cr", rendered.plain)
-        self.assertIn("Per trip 17,435,380 Cr    Per hour 88,323,553 Cr", rendered.plain)
+        self.assertIn(
+            "Per trip 17,435,380 Cr    Per hour 88,323,553 Cr", rendered.plain
+        )
 
     def test_trade_route_option_label_prefixes_compact_per_hour_profit(self) -> None:
         label = control_room_rendering.trade_route_option_label(
@@ -1391,7 +1577,9 @@ class ControlRoomCommandTests(unittest.TestCase):
         (journal_dir / "Journal.240101000000.01.log").write_text(
             "\n".join(
                 [
-                    json.dumps({"event": "FSDJump", "StarSystem": "Col 285 Sector HD-F b13-1"}),
+                    json.dumps(
+                        {"event": "FSDJump", "StarSystem": "Col 285 Sector HD-F b13-1"}
+                    ),
                     json.dumps({"event": "Docked", "StationName": "Pawelczyk Dock"}),
                 ]
             )
@@ -1399,12 +1587,14 @@ class ControlRoomCommandTests(unittest.TestCase):
             encoding="utf-8",
         )
         (journal_dir / "Market.json").write_text(
-            json.dumps({
-                "StationName": "Pawelczyk Dock",
-                "StarSystem": "HIP 58412",
-                "timestamp": "2026-06-07T21:10:39Z",
-                "Items": [],
-            }),
+            json.dumps(
+                {
+                    "StationName": "Pawelczyk Dock",
+                    "StarSystem": "HIP 58412",
+                    "timestamp": "2026-06-07T21:10:39Z",
+                    "Items": [],
+                }
+            ),
             encoding="utf-8",
         )
 
@@ -1425,45 +1615,81 @@ class ControlRoomCommandTests(unittest.TestCase):
 
         journal_dir = Path(self.tmpdir.name)
         (journal_dir / "Market.json").write_text(
-            json.dumps({
-                "MarketID": 3228,
-                "StationName": "Pawelczyk Dock",
-                "StationType": "Coriolis",
-                "StarSystem": "HIP 58412",
-                "timestamp": "2026-06-07T21:10:39Z",
-                "Items": [{"Name": "$gold_name;", "Name_Localised": "Gold", "BuyPrice": 9000}],
-            }),
+            json.dumps(
+                {
+                    "MarketID": 3228,
+                    "StationName": "Pawelczyk Dock",
+                    "StationType": "Coriolis",
+                    "StarSystem": "HIP 58412",
+                    "timestamp": "2026-06-07T21:10:39Z",
+                    "Items": [
+                        {
+                            "Name": "$gold_name;",
+                            "Name_Localised": "Gold",
+                            "BuyPrice": 9000,
+                        }
+                    ],
+                }
+            ),
             encoding="utf-8",
         )
 
-        self.app._handle_event({"event": "Market", "MarketID": 3228, "timestamp": "2026-06-07T21:10:39Z"})
+        self.app._handle_event(
+            {"event": "Market", "MarketID": 3228, "timestamp": "2026-06-07T21:10:39Z"}
+        )
 
         markets = load_recent_markets(self.app._config.control_room.recent_markets_file)
-        self.assertEqual([(m.market_id, m.station, m.station_type) for m in markets],
-                         [(3228, "Pawelczyk Dock", "Coriolis")])
+        self.assertEqual(
+            [(m.market_id, m.station, m.station_type) for m in markets],
+            [(3228, "Pawelczyk Dock", "Coriolis")],
+        )
         self.assertEqual(markets[0].items[0]["Name_Localised"], "Gold")
 
-    def test_jumps_and_docking_record_station_facts_live_and_from_the_latest_log(self) -> None:
+    def test_jumps_and_docking_record_station_facts_live_and_from_the_latest_log(
+        self,
+    ) -> None:
         from edcr.eddn.messages import StationInfo, SystemPosition
 
         journal_dir = Path(self.tmpdir.name)
         (journal_dir / "Journal.240101000000.01.log").write_text(
-            json.dumps({"event": "FSDJump", "timestamp": "2026-11-10T10:00:00Z", "StarSystem": "HIP 58412",
-                        "SystemAddress": 7, "StarPos": [1.5, 2.0, -3.0]}) + "\n",
+            json.dumps(
+                {
+                    "event": "FSDJump",
+                    "timestamp": "2026-11-10T10:00:00Z",
+                    "StarSystem": "HIP 58412",
+                    "SystemAddress": 7,
+                    "StarPos": [1.5, 2.0, -3.0],
+                }
+            )
+            + "\n",
             encoding="utf-8",
         )
 
         self.app._bootstrap_ship_state()
-        self.app._handle_event({"event": "Docked", "timestamp": "2026-11-10T10:05:00Z", "MarketID": 3228,
-                                "StationName": "Pawelczyk Dock", "StationType": "Coriolis",
-                                "StarSystem": "HIP 58412", "SystemAddress": 7, "DistFromStarLS": 1234.5})
-        self.app._handle_event({"event": "Undocked", "timestamp": "2026-11-10T10:09:00Z"})
+        self.app._handle_event(
+            {
+                "event": "Docked",
+                "timestamp": "2026-11-10T10:05:00Z",
+                "MarketID": 3228,
+                "StationName": "Pawelczyk Dock",
+                "StationType": "Coriolis",
+                "StarSystem": "HIP 58412",
+                "SystemAddress": 7,
+                "DistFromStarLS": 1234.5,
+            }
+        )
+        self.app._handle_event(
+            {"event": "Undocked", "timestamp": "2026-11-10T10:09:00Z"}
+        )
 
         system, station = self.app.station_facts
         self.assertIsInstance(system, SystemPosition)
         self.assertEqual((system.name, system.x), ("HIP 58412", 1.5))
         self.assertIsInstance(station, StationInfo)
-        self.assertEqual((station.market_id, station.dist_ls, station.type), (3228, 1234.5, "Coriolis"))
+        self.assertEqual(
+            (station.market_id, station.dist_ls, station.type),
+            (3228, 1234.5, "Coriolis"),
+        )
 
     def test_load_market_json_does_not_seed_when_not_in_station(self) -> None:
         journal_dir = Path(self.tmpdir.name)
@@ -1472,12 +1698,14 @@ class ControlRoomCommandTests(unittest.TestCase):
             encoding="utf-8",
         )
         (journal_dir / "Market.json").write_text(
-            json.dumps({
-                "StationName": "Pawelczyk Dock",
-                "StarSystem": "HIP 58412",
-                "timestamp": "2026-06-07T21:10:39Z",
-                "Items": [],
-            }),
+            json.dumps(
+                {
+                    "StationName": "Pawelczyk Dock",
+                    "StarSystem": "HIP 58412",
+                    "timestamp": "2026-06-07T21:10:39Z",
+                    "Items": [],
+                }
+            ),
             encoding="utf-8",
         )
 
@@ -1512,15 +1740,19 @@ class ControlRoomBindingsTests(unittest.TestCase):
         self.assertIn("UseBoostJuice", _ALL_ROUTINE_ACTIONS)
 
     def test_undock_command_uses_configured_timeouts(self) -> None:
-        self.app._config = replace(self.app._config, controls=replace(
-            self.app._config.controls, undock_launch_retry_attempts=0,
-        ))
+        self.app._config = replace(
+            self.app._config,
+            controls=replace(
+                self.app._config.controls,
+                undock_launch_retry_attempts=0,
+            ),
+        )
         captured: dict[str, object] = {}
 
         self.app._controls = object()
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
-        self.app._make_sleeper = lambda: (lambda _: None)
+        self.app._make_sleeper = lambda: lambda _: None
         self.app._make_watcher = lambda: object()
         self.app._run_in_thread = lambda fn: fn()
 
@@ -1542,9 +1774,9 @@ class ControlRoomBindingsTests(unittest.TestCase):
 
         self.app._controls = object()
         self.app._ship.status = "supercruise"
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
-        self.app._make_sleeper = lambda: (lambda _: None)
+        self.app._make_sleeper = lambda: lambda _: None
         self.app._make_watcher = lambda: object()
         self.app._run_in_thread = lambda fn: fn()
 
@@ -1566,9 +1798,9 @@ class ControlRoomBindingsTests(unittest.TestCase):
 
         self.app._controls = object()
         self.app._ship.status = "in_space"
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
-        self.app._make_sleeper = lambda: (lambda _: None)
+        self.app._make_sleeper = lambda: lambda _: None
         self.app._make_watcher = lambda: object()
         self.app._run_in_thread = lambda fn: fn()
 
@@ -1587,9 +1819,9 @@ class ControlRoomBindingsTests(unittest.TestCase):
         captured: dict[str, object] = {}
 
         self.app._controls = object()
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
-        self.app._make_sleeper = lambda: (lambda _: None)
+        self.app._make_sleeper = lambda: lambda _: None
         self.app._run_in_thread = lambda fn: fn()
 
         def fake_set_destination(controls, **kwargs):
@@ -1600,7 +1832,10 @@ class ControlRoomBindingsTests(unittest.TestCase):
                 dispatch=ActionDispatchResult(action="GalaxyMapOpen", status="ok"),
             )
 
-        with patch("edcr.control_room.routines_nav.set_gal_map_destination", new=fake_set_destination):
+        with patch(
+            "edcr.control_room.routines_nav.set_gal_map_destination",
+            new=fake_set_destination,
+        ):
             self.app._dependencies.execution.dispatch_destination(
                 "Sol",
                 2.0,
@@ -1614,9 +1849,9 @@ class ControlRoomBindingsTests(unittest.TestCase):
         captured: dict[str, object] = {}
 
         self.app._controls = object()
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
-        self.app._make_sleeper = lambda: (lambda _: None)
+        self.app._make_sleeper = lambda: lambda _: None
         self.app._make_watcher = lambda: object()
         self.app._run_in_thread = lambda fn: fn()
 
@@ -1640,9 +1875,9 @@ class ControlRoomBindingsTests(unittest.TestCase):
         captured: dict[str, object] = {}
 
         self.app._controls = object()
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
-        self.app._make_sleeper = lambda: (lambda _: None)
+        self.app._make_sleeper = lambda: lambda _: None
         self.app._make_watcher = lambda: object()
         self.app._run_in_thread = lambda fn: fn()
 
@@ -1660,9 +1895,9 @@ class ControlRoomBindingsTests(unittest.TestCase):
         captured: dict[str, object] = {}
 
         self.app._controls = object()
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
-        self.app._make_sleeper = lambda: (lambda _: None)
+        self.app._make_sleeper = lambda: lambda _: None
         self.app._run_in_thread = lambda fn: fn()
 
         def fake_escape_mass_lock(controls, **kwargs):
@@ -1670,7 +1905,10 @@ class ControlRoomBindingsTests(unittest.TestCase):
             captured["kwargs"] = kwargs
             return None
 
-        with patch("edcr.control_room.routines_movement.escape_mass_lock", new=fake_escape_mass_lock):
+        with patch(
+            "edcr.control_room.routines_movement.escape_mass_lock",
+            new=fake_escape_mass_lock,
+        ):
             self.app._cmd_escape()
 
         self.assertEqual(captured["kwargs"]["boost_delay_s"], 5.0)
@@ -1682,13 +1920,15 @@ class ControlRoomBindingsTests(unittest.TestCase):
         captured: dict[str, object] = {}
 
         class _BoostControls:
-            def boost(self, repeat: int = 1, hold_s: float | None = None) -> ActionDispatchResult:
+            def boost(
+                self, repeat: int = 1, hold_s: float | None = None
+            ) -> ActionDispatchResult:
                 captured["repeat"] = repeat
                 captured["hold_s"] = hold_s
                 return dispatch
 
         self.app._controls = controls
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: _BoostControls()
         self.app._run_in_thread = lambda fn: fn()
 
@@ -1711,19 +1951,30 @@ class ControlRoomBindingsTests(unittest.TestCase):
         self.assertEqual(self.app._saved_state.history[-2].command, "boost")
         self.assertEqual(self.app._saved_state.history[-1].command, "escape")
 
-    def test_sell_all_falls_back_to_cargo_json_when_live_manifest_is_empty(self) -> None:
+    def test_sell_all_falls_back_to_cargo_json_when_live_manifest_is_empty(
+        self,
+    ) -> None:
         cargo_path = Path(self.tmpdir.name) / "Cargo.json"
-        cargo_path.write_text(json.dumps({
-            "Inventory": [
-                {"Name": "aluminium", "Name_Localised": "Aluminium", "Count": 12, "Stolen": 0},
-            ]
-        }))
+        cargo_path.write_text(
+            json.dumps(
+                {
+                    "Inventory": [
+                        {
+                            "Name": "aluminium",
+                            "Name_Localised": "Aluminium",
+                            "Count": 12,
+                            "Stolen": 0,
+                        },
+                    ]
+                }
+            )
+        )
 
         captured_targets: list[str] = []
         self.app._controls = object()
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
-        self.app._make_sleeper = lambda: (lambda _: None)
+        self.app._make_sleeper = lambda: lambda _: None
         self.app._make_watcher = lambda: object()
         self.app._run_in_thread = lambda fn: fn()
         self.app._raise_if_worker_cancelled = lambda: None
@@ -1736,7 +1987,9 @@ class ControlRoomBindingsTests(unittest.TestCase):
                 dispatch=ActionDispatchResult(action="market_sell", status="ok"),
             )
 
-        with patch("edcr.control_room.routines_trade.market_sell", new=fake_market_sell):
+        with patch(
+            "edcr.control_room.routines_trade.market_sell", new=fake_market_sell
+        ):
             self.app._sell_all()
 
         output = "\n".join(self.app.logged)
@@ -1756,9 +2009,9 @@ class ControlRoomBindingsTests(unittest.TestCase):
             encoding="utf-8",
         )
         self.app._controls = object()
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
-        self.app._make_sleeper = lambda: (lambda _: None)
+        self.app._make_sleeper = lambda: lambda _: None
         self.app._make_watcher = lambda: object()
         self.app._run_in_thread = lambda fn: fn()
         self.app._raise_if_worker_cancelled = lambda: None
@@ -1781,7 +2034,9 @@ class ControlRoomBindingsTests(unittest.TestCase):
                 dispatch=ActionDispatchResult(action="market_sell", status="ok"),
             )
 
-        with patch("edcr.control_room.routines_trade.market_sell", new=fake_market_sell):
+        with patch(
+            "edcr.control_room.routines_trade.market_sell", new=fake_market_sell
+        ):
             self.app._sell_all()
 
         output = "\n".join(self.app.logged)
@@ -1810,7 +2065,9 @@ class ControlRoomBindingsTests(unittest.TestCase):
         def fail_if_started(*args, **kwargs):
             raise AssertionError("a second haul loop must not start over a running one")
 
-        with patch("edcr.control_room.routines_haul.haul_loop_two_way", new=fail_if_started):
+        with patch(
+            "edcr.control_room.routines_haul.haul_loop_two_way", new=fail_if_started
+        ):
             self.app._dispatch_haul_loop()
 
         self.assertTrue(self.app._routine_active)
@@ -1839,9 +2096,9 @@ class ControlRoomBindingsTests(unittest.TestCase):
             "dock_timeout": "",
         }
         self.app._controls = object()
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
-        self.app._make_sleeper = lambda: (lambda _: None)
+        self.app._make_sleeper = lambda: lambda _: None
         self.app._make_watcher = lambda: object()
         self.app._run_in_thread = lambda fn: fn()
 
@@ -1855,7 +2112,9 @@ class ControlRoomBindingsTests(unittest.TestCase):
                 dispatch=ActionDispatchResult(action="haul_loop", status="ok"),
             )
 
-        with patch("edcr.control_room.routines_haul.haul_loop_two_way", new=fake_haul_loop):
+        with patch(
+            "edcr.control_room.routines_haul.haul_loop_two_way", new=fake_haul_loop
+        ):
             self.app._dispatch_haul_loop()
 
         self.assertIn("runtime", captured)
@@ -1881,7 +2140,9 @@ class ControlRoomBindingsTests(unittest.TestCase):
         self.assertEqual(self.app._haul_stats.station_1_buying, "Aluminium")
         self.assertEqual(self.app._haul_stats.station_2_buying, "Bertrandite")
         self.assertEqual(self.app._haul_stats.expected_profit_per_trip, 17_435_380)
-        self.assertEqual(self.app._haul_stats.expected_profit_per_trip_text, "17,435,380 Cr")
+        self.assertEqual(
+            self.app._haul_stats.expected_profit_per_trip_text, "17,435,380 Cr"
+        )
         self.assertTrue(self.app._haul_stats.resumed_mid_run)
 
     def test_haul_dispatch_defaults_station_1_to_current_station(self) -> None:
@@ -1901,9 +2162,9 @@ class ControlRoomBindingsTests(unittest.TestCase):
             "dock_timeout": "",
         }
         self.app._controls = object()
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
-        self.app._make_sleeper = lambda: (lambda _: None)
+        self.app._make_sleeper = lambda: lambda _: None
         self.app._make_watcher = lambda: object()
         self.app._run_in_thread = lambda fn: fn()
 
@@ -1914,13 +2175,17 @@ class ControlRoomBindingsTests(unittest.TestCase):
                 dispatch=ActionDispatchResult(action="haul_loop", status="ok"),
             )
 
-        with patch("edcr.control_room.routines_haul.haul_loop_two_way", new=fake_haul_loop):
+        with patch(
+            "edcr.control_room.routines_haul.haul_loop_two_way", new=fake_haul_loop
+        ):
             self.app._dispatch_haul_loop()
 
         self.assertEqual(captured["route"].station_1.station, "Mystery Base")
         self.assertEqual(captured["route"].station_1.system, "Sol")
         self.assertFalse(captured["route"].station_1.manual_landing)
-        self.assertIn("Station 1 defaulting to current station", "\n".join(self.app.logged))
+        self.assertIn(
+            "Station 1 defaulting to current station", "\n".join(self.app.logged)
+        )
 
     def test_haul_dispatch_allows_empty_station_2_buying(self) -> None:
         captured: dict[str, object] = {}
@@ -1939,9 +2204,9 @@ class ControlRoomBindingsTests(unittest.TestCase):
             "dock_timeout": "",
         }
         self.app._controls = object()
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
-        self.app._make_sleeper = lambda: (lambda _: None)
+        self.app._make_sleeper = lambda: lambda _: None
         self.app._make_watcher = lambda: object()
         self.app._run_in_thread = lambda fn: fn()
 
@@ -1952,11 +2217,16 @@ class ControlRoomBindingsTests(unittest.TestCase):
                 dispatch=ActionDispatchResult(action="haul_loop", status="ok"),
             )
 
-        with patch("edcr.control_room.routines_haul.haul_loop_two_way", new=fake_haul_loop):
+        with patch(
+            "edcr.control_room.routines_haul.haul_loop_two_way", new=fake_haul_loop
+        ):
             self.app._dispatch_haul_loop()
 
         self.assertEqual(captured["route"].station_2.buy_commodity, "")
-        self.assertIn("station 2 [cyan]Trevithick Dock[/]: [dim]no buy[/]", "\n".join(self.app.logged))
+        self.assertIn(
+            "station 2 [cyan]Trevithick Dock[/]: [dim]no buy[/]",
+            "\n".join(self.app.logged),
+        )
 
     def test_haul_load_dispatches_from_config_file(self) -> None:
         captured: dict[str, object] = {}
@@ -1983,9 +2253,9 @@ manual_landing = true
 
         self.app._ship.status = "in_supercruise"
         self.app._controls = object()
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
-        self.app._make_sleeper = lambda: (lambda _: None)
+        self.app._make_sleeper = lambda: lambda _: None
         self.app._make_watcher = lambda: object()
         self.app._run_in_thread = lambda fn: fn()
 
@@ -1997,15 +2267,21 @@ manual_landing = true
                 dispatch=ActionDispatchResult(action="haul_loop", status="ok"),
             )
 
-        with patch("edcr.control_room.routines_haul.haul_loop_two_way", new=fake_haul_loop):
-            self.app._cmd_haul(f"load {config_path}", raw_command=f"haul load {config_path}")
+        with patch(
+            "edcr.control_room.routines_haul.haul_loop_two_way", new=fake_haul_loop
+        ):
+            self.app._cmd_haul(
+                f"load {config_path}", raw_command=f"haul load {config_path}"
+            )
 
         self.assertEqual(captured["route"].station_1.buy_commodity, "Aluminium")
         self.assertEqual(captured["route"].station_2.buy_commodity, "Bertrandite")
         self.assertEqual(captured["runtime"].timing.galaxy_map_settle_s, 4.5)
         self.assertEqual(captured["runtime"].timing.dock_timeout_s, 900.0)
         self.assertTrue(captured["route"].station_2.manual_landing)
-        self.assertEqual(self.app._saved_state.history[-1].raw, f"haul load {config_path}")
+        self.assertEqual(
+            self.app._saved_state.history[-1].raw, f"haul load {config_path}"
+        )
         self.assertIn("Loaded haul config", "\n".join(self.app.logged))
 
     def test_haul_load_without_path_uses_default_haul_toml(self) -> None:
@@ -2027,9 +2303,9 @@ manual_landing = true
             }
 
         self.app._controls = object()
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
-        self.app._make_sleeper = lambda: (lambda _: None)
+        self.app._make_sleeper = lambda: lambda _: None
         self.app._make_watcher = lambda: object()
         self.app._run_in_thread = lambda fn: fn()
 
@@ -2039,9 +2315,12 @@ manual_landing = true
                 dispatch=ActionDispatchResult(action="haul_loop", status="ok"),
             )
 
-        with patch("edcr.control_room.routines_haul.load_haul_config", new=fake_load), patch(
-            "edcr.control_room.routines_haul.haul_loop_two_way",
-            new=fake_haul_loop,
+        with (
+            patch("edcr.control_room.routines_haul.load_haul_config", new=fake_load),
+            patch(
+                "edcr.control_room.routines_haul.haul_loop_two_way",
+                new=fake_haul_loop,
+            ),
         ):
             self.app._cmd_haul("load", raw_command="haul load")
 
@@ -2049,7 +2328,9 @@ manual_landing = true
 
     def test_haul_load_reports_missing_file(self) -> None:
         self.app._controls = object()
-        self.app._cmd_haul("load missing-haul.toml", raw_command="haul load missing-haul.toml")
+        self.app._cmd_haul(
+            "load missing-haul.toml", raw_command="haul load missing-haul.toml"
+        )
 
         output = "\n".join(self.app.logged)
         self.assertIn("Haul config file not found", output)
@@ -2080,13 +2361,20 @@ manual_landing = true
         )
 
         with (
-            patch("edcr.control_room.routines_haul.search_trade_routes", return_value=result),
-            patch("edcr.control_room.routines_haul.save_haul_search_config") as save_defaults,
+            patch(
+                "edcr.control_room.routines_haul.search_trade_routes",
+                return_value=result,
+            ),
+            patch(
+                "edcr.control_room.routines_haul.save_haul_search_config"
+            ) as save_defaults,
         ):
             self.app._cmd_haul("search", raw_command="haul search")
             self.assertEqual(self.app._prompt_state.haul_prompt_mode, "search")
             self.assertEqual(self.app._haul_prompt_step, "search_edit")
-            self.assertIn("near_system='Praea Euq AK-A d25'", self.app._command_input.value)
+            self.assertIn(
+                "near_system='Praea Euq AK-A d25'", self.app._command_input.value
+            )
             self.assertIn("cargo_capacity=460", self.app._command_input.value)
             self.app._handle_haul_prompt(self.app._command_input.value)
 
@@ -2097,8 +2385,13 @@ manual_landing = true
         self.assertTrue(self.app._trade_route_picker_open)
         self.assertEqual(self.app._selected_trade_route_index, 1)
         self.assertEqual(self.app._saved_state.history[-1].params["mode"], "search")
-        self.assertEqual(self.app._saved_state.history[-1].params["near_system"], "Praea Euq AK-A d25")
-        self.assertEqual(self.app._saved_state.history[-1].params["cargo_capacity"], "460")
+        self.assertEqual(
+            self.app._saved_state.history[-1].params["near_system"],
+            "Praea Euq AK-A d25",
+        )
+        self.assertEqual(
+            self.app._saved_state.history[-1].params["cargo_capacity"], "460"
+        )
         save_defaults.assert_called_once()
         self.assertIn("max_route_distance_ly", save_defaults.call_args.args[0])
         self.assertEqual(save_defaults.call_args.kwargs["exclude"], ("cargo_capacity",))
@@ -2118,8 +2411,13 @@ manual_landing = true
         )
 
         with (
-            patch("edcr.control_room.routines_haul.search_trade_routes", return_value=result),
-            patch("edcr.control_room.routines_haul.save_haul_search_config") as save_defaults,
+            patch(
+                "edcr.control_room.routines_haul.search_trade_routes",
+                return_value=result,
+            ),
+            patch(
+                "edcr.control_room.routines_haul.save_haul_search_config"
+            ) as save_defaults,
         ):
             self.app._cmd_haul("search", raw_command="haul search")
             self.app._handle_haul_prompt(
@@ -2137,9 +2435,13 @@ manual_landing = true
             save_defaults.call_args.args[0]["max_station_distance_ls"],
             "any",
         )
-        self.assertIn("Max. station distance (Ls): [cyan]Any[/]", "\n".join(self.app.logged))
+        self.assertIn(
+            "Max. station distance (Ls): [cyan]Any[/]", "\n".join(self.app.logged)
+        )
 
-    def test_haul_search_accepts_a_decimal_route_distance_saved_by_the_web_page(self) -> None:
+    def test_haul_search_accepts_a_decimal_route_distance_saved_by_the_web_page(
+        self,
+    ) -> None:
         self.app._ship.system = "Ix"
         self.app._ship.cargo_capacity = 460
         self.app._controls = object()
@@ -2153,7 +2455,10 @@ manual_landing = true
         )
 
         with (
-            patch("edcr.control_room.routines_haul.search_trade_routes", return_value=result),
+            patch(
+                "edcr.control_room.routines_haul.search_trade_routes",
+                return_value=result,
+            ),
             patch("edcr.control_room.routines_haul.save_haul_search_config"),
         ):
             self.app._cmd_haul("search", raw_command="haul search")
@@ -2164,7 +2469,9 @@ manual_landing = true
                 "include_round_trips=true order_by=best_profit_per_hour_estimate"
             )
 
-        self.assertEqual(self.app._saved_state.history[-1].params["max_route_distance_ly"], "17.2")
+        self.assertEqual(
+            self.app._saved_state.history[-1].params["max_route_distance_ly"], "17.2"
+        )
         self.assertNotIn("must be a number", "\n".join(self.app.logged))
 
     def test_haul_search_reports_missing_system_when_current_unknown(self) -> None:
@@ -2188,7 +2495,9 @@ manual_landing = true
         self.assertEqual(self.app._prompt_state.haul_prompt_mode, "search")
         self.assertEqual(self.app._haul_prompt_step, "search_edit")
         self.assertIn("near_system=Achenar", self.app._command_input.value)
-        self.assertEqual(self.app._prompt_state.haul_prompt_raw_command, "haul search home")
+        self.assertEqual(
+            self.app._prompt_state.haul_prompt_raw_command, "haul search home"
+        )
 
     def test_haul_search_home_requires_saved_home_system(self) -> None:
         self.app._cmd_haul("search home", raw_command="haul search home")
@@ -2220,17 +2529,32 @@ manual_landing = true
         )
 
         with (
-            patch("edcr.control_room.routines_haul.search_trade_routes", return_value=result),
-            patch("edcr.control_room.routines_haul.save_haul_search_config") as save_defaults,
+            patch(
+                "edcr.control_room.routines_haul.search_trade_routes",
+                return_value=result,
+            ),
+            patch(
+                "edcr.control_room.routines_haul.save_haul_search_config"
+            ) as save_defaults,
         ):
-            self.app._cmd_haul(f"search url {url}", raw_command=f"haul search url {url}")
+            self.app._cmd_haul(
+                f"search url {url}", raw_command=f"haul search url {url}"
+            )
 
         self.assertEqual(self.app._trade_routes.system_name, "Praea Euq AK-A d25")
         self.assertTrue(self.app._trade_route_picker_open)
         self.assertEqual(self.app._saved_state.history[-1].params["mode"], "search")
-        self.assertEqual(self.app._saved_state.history[-1].params["near_system"], "Praea Euq AK-A d25")
-        self.assertEqual(self.app._saved_state.history[-1].params["order_by"], "best_profit_per_hour_estimate")
-        self.assertEqual(save_defaults.call_args.args[0]["max_route_distance_ly"], "500")
+        self.assertEqual(
+            self.app._saved_state.history[-1].params["near_system"],
+            "Praea Euq AK-A d25",
+        )
+        self.assertEqual(
+            self.app._saved_state.history[-1].params["order_by"],
+            "best_profit_per_hour_estimate",
+        )
+        self.assertEqual(
+            save_defaults.call_args.args[0]["max_route_distance_ly"], "500"
+        )
 
     def test_haul_route_loads_trade_route_into_haul_prompt(self) -> None:
         self.app._trade_routes = TradeRoutesData(
@@ -2252,9 +2576,16 @@ manual_landing = true
 
         self.assertEqual(self.app._haul_prompt_step, "station_1_buying")
         self.assertEqual(self.app._command_input.value, "Beryllium")
-        self.assertEqual(self.app._prompt_state.haul_prompt_defaults["station_2_buying"], "Bauxite")
-        self.assertEqual(self.app._prompt_state.haul_prompt_defaults["station_1"], "Savitskaya Orbital")
-        self.assertEqual(self.app._prompt_state.haul_prompt_defaults["station_2"], "Nyberg Vision")
+        self.assertEqual(
+            self.app._prompt_state.haul_prompt_defaults["station_2_buying"], "Bauxite"
+        )
+        self.assertEqual(
+            self.app._prompt_state.haul_prompt_defaults["station_1"],
+            "Savitskaya Orbital",
+        )
+        self.assertEqual(
+            self.app._prompt_state.haul_prompt_defaults["station_2"], "Nyberg Vision"
+        )
 
     def test_haul_start_dispatches_selected_trade_route(self) -> None:
         route = TradeRoute(
@@ -2286,19 +2617,23 @@ manual_landing = true
         self.assertEqual(self.app._haul_params["station_2_manual_landing"], "false")
         self.assertEqual(self.app._saved_state.selected_trade_route, route)
 
-    def test_haul_track_counts_a_hand_flown_run_without_starting_a_routine(self) -> None:
+    def test_haul_track_counts_a_hand_flown_run_without_starting_a_routine(
+        self,
+    ) -> None:
         self.app._trade_routes = TradeRoutesData(
             system_name="Sol",
-            routes=[TradeRoute(
-                index=1,
-                from_station="Pawelczyk Dock",
-                from_system="Sol",
-                to_station="Hutton Orbital",
-                to_system="Alpha Centauri",
-                source_buy_commodity="Aluminium",
-                target_buy_commodity="Bertrandite",
-                profit_per_trip="250,000 Cr",
-            )],
+            routes=[
+                TradeRoute(
+                    index=1,
+                    from_station="Pawelczyk Dock",
+                    from_system="Sol",
+                    to_station="Hutton Orbital",
+                    to_system="Alpha Centauri",
+                    source_buy_commodity="Aluminium",
+                    target_buy_commodity="Bertrandite",
+                    profit_per_trip="250,000 Cr",
+                )
+            ],
         )
         self.app._selected_trade_route_index = 1
         self.app._ship.status = "in_station"
@@ -2319,27 +2654,48 @@ manual_landing = true
 
         def step(ev: dict[str, object], station_before: str | None) -> None:
             self.app._handle_haul_event(ev, station_before=station_before)
-            phases.append((self.app._runtime_state.haul_phase, self.app._runtime_state.haul_phase_station_index))
+            phases.append(
+                (
+                    self.app._runtime_state.haul_phase,
+                    self.app._runtime_state.haul_phase_station_index,
+                )
+            )
 
-        step({"event": "MarketBuy", "TotalCost": 100_000, "Count": 128}, "Pawelczyk Dock")
+        step(
+            {"event": "MarketBuy", "TotalCost": 100_000, "Count": 128}, "Pawelczyk Dock"
+        )
         self.app._ship.station = None
         step({"event": "Undocked", "StationName": "Pawelczyk Dock"}, "Pawelczyk Dock")
         step({"event": "StartJump", "JumpType": "Hyperspace"}, None)
         step({"event": "FSDJump", "StarSystem": "Alpha Centauri"}, None)
         step({"event": "Docked", "StationName": "Hutton Orbital"}, None)
         step({"event": "MarketSell", "TotalSale": 250_000}, "Hutton Orbital")
-        step({"event": "MarketBuy", "TotalCost": 50_000, "Count": 128}, "Hutton Orbital")
+        step(
+            {"event": "MarketBuy", "TotalCost": 50_000, "Count": 128}, "Hutton Orbital"
+        )
         step({"event": "Undocked", "StationName": "Hutton Orbital"}, "Hutton Orbital")
         step({"event": "Docked", "StationName": "Pawelczyk Dock"}, None)
         step({"event": "MarketSell", "TotalSale": 200_000}, "Pawelczyk Dock")
 
-        self.assertEqual(phases, [
-            ("buy", 1), ("depart", 1), ("transit", 2), ("transit", 2), ("sell", 2),
-            ("sell", 2), ("buy", 2), ("depart", 2), ("sell", 1), ("sell", 1),
-        ])
+        self.assertEqual(
+            phases,
+            [
+                ("buy", 1),
+                ("depart", 1),
+                ("transit", 2),
+                ("transit", 2),
+                ("sell", 2),
+                ("sell", 2),
+                ("buy", 2),
+                ("depart", 2),
+                ("sell", 1),
+                ("sell", 1),
+            ],
+        )
         self.assertEqual(stats.completed_runs, 1)
         self.assertEqual(stats.last_run_profit, 300_000)
         from edcr.haul_history import load_runs
+
         rows, _ = load_runs(self.app._config.control_room.haul_runs_file)
         self.assertEqual(rows[-1]["mode"], "tracked")
 
@@ -2350,10 +2706,20 @@ manual_landing = true
         self.assertIsNone(self.app._runtime_state.haul_phase)
 
     def test_every_routine_stop_ends_haul_tracking(self) -> None:
-        self.app._trade_routes = TradeRoutesData(system_name="Sol", routes=[TradeRoute(
-            index=1, from_station="Pawelczyk Dock", from_system="Sol", to_station="Hutton Orbital",
-            to_system="Alpha Centauri", source_buy_commodity="Aluminium", target_buy_commodity="",
-        )])
+        self.app._trade_routes = TradeRoutesData(
+            system_name="Sol",
+            routes=[
+                TradeRoute(
+                    index=1,
+                    from_station="Pawelczyk Dock",
+                    from_system="Sol",
+                    to_station="Hutton Orbital",
+                    to_system="Alpha Centauri",
+                    source_buy_commodity="Aluminium",
+                    target_buy_commodity="",
+                )
+            ],
+        )
         self.app._selected_trade_route_index = 1
         for mode in ("now", "after_run", "toggle"):
             self.app._cmd_haul("track", raw_command="haul track")
@@ -2368,8 +2734,16 @@ manual_landing = true
         # Three loops from a real journal, cut down to the haul events and fields (no commander or chat data).
         from datetime import datetime
 
-        fixture = Path(__file__).resolve().parent / "fixtures" / "journal" / "two_way_haul_hand_flown.jsonl"
-        events = [json.loads(line) for line in fixture.read_text(encoding="utf-8").splitlines()]
+        fixture = (
+            Path(__file__).resolve().parent
+            / "fixtures"
+            / "journal"
+            / "two_way_haul_hand_flown.jsonl"
+        )
+        events = [
+            json.loads(line)
+            for line in fixture.read_text(encoding="utf-8").splitlines()
+        ]
         clock = [0.0]
         self.app._time_fn = lambda: clock[0]
         self.app._ship.status = "in_station"
@@ -2388,13 +2762,24 @@ manual_landing = true
 
         phases: list[str] = []
         for ev in events:
-            clock[0] = datetime.fromisoformat(ev["timestamp"].replace("Z", "+00:00")).timestamp()
+            clock[0] = datetime.fromisoformat(
+                ev["timestamp"].replace("Z", "+00:00")
+            ).timestamp()
             self.app._handle_event(ev)
             phase = f"{self.app._runtime_state.haul_phase}{self.app._runtime_state.haul_phase_station_index}"
             if not phases or phases[-1] != phase:
                 phases.append(phase)
 
-        loop = ["buy1", "depart1", "transit2", "sell2", "buy2", "depart2", "transit1", "sell1"]
+        loop = [
+            "buy1",
+            "depart1",
+            "transit2",
+            "sell2",
+            "buy2",
+            "depart2",
+            "transit1",
+            "sell1",
+        ]
         self.assertEqual(phases, loop * 3)
         stats = self.app._haul_stats
         self.assertEqual(
@@ -2402,9 +2787,13 @@ manual_landing = true
             (3, 151_505_250, 6_822),
         )
         from edcr.haul_history import load_runs
+
         rows, _ = load_runs(self.app._config.control_room.haul_runs_file)
         self.assertEqual(
-            [(row["mode"], row["status"], row["profit"], round(row["duration_s"])) for row in rows],
+            [
+                (row["mode"], row["status"], row["profit"], round(row["duration_s"]))
+                for row in rows
+            ],
             [
                 ("tracked", "completed", 50_503_266, 599),
                 ("tracked", "completed", 50_500_992, 712),
@@ -2448,9 +2837,9 @@ manual_landing = true
             "dock_timeout": "",
         }
         self.app._controls = object()
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
-        self.app._make_sleeper = lambda: (lambda _: None)
+        self.app._make_sleeper = lambda: lambda _: None
         self.app._make_watcher = lambda: object()
         self.app._run_in_thread = lambda fn: fn()
 
@@ -2461,7 +2850,9 @@ manual_landing = true
                 dispatch=ActionDispatchResult(action="haul_loop", status="ok"),
             )
 
-        with patch("edcr.control_room.routines_haul.haul_loop_two_way", new=fake_haul_loop):
+        with patch(
+            "edcr.control_room.routines_haul.haul_loop_two_way", new=fake_haul_loop
+        ):
             self.app._dispatch_haul_loop()
 
         self.assertFalse(captured["route"].station_1.manual_landing)
@@ -2473,13 +2864,17 @@ manual_landing = true
         definition = type(
             "_Def",
             (),
-            {"route_name": "Fixture route", "total_legs": 2, "source_provider": "spansh"},
+            {
+                "route_name": "Fixture route",
+                "total_legs": 2,
+                "source_provider": "spansh",
+            },
         )()
 
         self.app._controls = object()
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
-        self.app._make_sleeper = lambda: (lambda _: None)
+        self.app._make_sleeper = lambda: lambda _: None
         self.app._make_watcher = lambda: object()
         self.app._run_in_thread = lambda fn: fn()
 
@@ -2490,11 +2885,19 @@ manual_landing = true
                 dispatch=ActionDispatchResult(action="multi_leg_haul", status="ok"),
             )
 
-        with patch("edcr.control_room.routines_haul.load_multi_leg_haul_definition", return_value=definition), patch(
-            "edcr.control_room.routines_haul.multi_leg_haul",
-            new=fake_multi_leg_haul,
+        with (
+            patch(
+                "edcr.control_room.routines_haul.load_multi_leg_haul_definition",
+                return_value=definition,
+            ),
+            patch(
+                "edcr.control_room.routines_haul.multi_leg_haul",
+                new=fake_multi_leg_haul,
+            ),
         ):
-            self.app._cmd_multi_leg_haul("fixture.json", raw_command="multi_leg_haul fixture.json")
+            self.app._cmd_multi_leg_haul(
+                "fixture.json", raw_command="multi_leg_haul fixture.json"
+            )
 
         self.assertEqual(captured["kwargs"]["definition"], definition)
         self.assertEqual(self.app._active_routine_name, "multi_leg_haul")
@@ -2531,11 +2934,19 @@ manual_landing = true
             ),
         )
 
-        self.app._record_history_entry(CommandHistoryEntry(raw="dock", command="dock", timestamp="1"))
-        self.app._record_history_entry(CommandHistoryEntry(raw="jump", command="jump", timestamp="2"))
-        self.app._record_history_entry(CommandHistoryEntry(raw="undock", command="undock", timestamp="3"))
+        self.app._record_history_entry(
+            CommandHistoryEntry(raw="dock", command="dock", timestamp="1")
+        )
+        self.app._record_history_entry(
+            CommandHistoryEntry(raw="jump", command="jump", timestamp="2")
+        )
+        self.app._record_history_entry(
+            CommandHistoryEntry(raw="undock", command="undock", timestamp="3")
+        )
 
-        self.assertEqual([entry.raw for entry in self.app._saved_state.history], ["jump", "undock"])
+        self.assertEqual(
+            [entry.raw for entry in self.app._saved_state.history], ["jump", "undock"]
+        )
         self.assertEqual(self.app._history, ["jump", "undock"])
 
     def test_saved_haul_defaults_use_explicit_default_haul(self) -> None:
@@ -2675,26 +3086,46 @@ manual_landing = true
         self.assertEqual(activity.border_title, "ACTIVITY • AUTO-FOLLOW PAUSED")
 
     def test_cargo_summary_lines_limits_to_top_three(self) -> None:
-        lines = _cargo_summary_lines([
-            {"Name": "gold", "Name_Localised": "Gold", "Count": 4},
-            {"Name": "silver", "Name_Localised": "Silver", "Count": 10},
-            {"Name": "palladium", "Name_Localised": "Palladium", "Count": 6},
-            {"Name": "bertrandite", "Name_Localised": "Bertrandite", "Count": 2},
-        ])
+        lines = _cargo_summary_lines(
+            [
+                {"Name": "gold", "Name_Localised": "Gold", "Count": 4},
+                {"Name": "silver", "Name_Localised": "Silver", "Count": 10},
+                {"Name": "palladium", "Name_Localised": "Palladium", "Count": 6},
+                {"Name": "bertrandite", "Name_Localised": "Bertrandite", "Count": 2},
+            ]
+        )
 
-        self.assertEqual(lines, [
-            "10t Silver",
-            "6t Palladium",
-            "4t Gold",
-        ])
+        self.assertEqual(
+            lines,
+            [
+                "10t Silver",
+                "6t Palladium",
+                "4t Gold",
+            ],
+        )
 
     def test_haul_stats_track_clean_cycle_profit_and_time(self) -> None:
         self.app._tts = _FakeTTS()
-        apply_ship_event(self.app._ship, {"event": "Loadout", "Ship": "panthermkii", "ShipID": 9, "ShipName": "Hauler",
-                                          "ShipIdent": "HL-09", "CargoCapacity": 1137, "MaxJumpRange": 29.390415,
-                                          "UnladenMass": 1753.6, "FuelCapacity": {"Main": 128.0, "Reserve": 1.11},
-                                          "Modules": [{"Slot": "FrameShiftDrive",
-                                                       "Item": "int_hyperdrive_overcharge_size7_class5"}]})
+        apply_ship_event(
+            self.app._ship,
+            {
+                "event": "Loadout",
+                "Ship": "panthermkii",
+                "ShipID": 9,
+                "ShipName": "Hauler",
+                "ShipIdent": "HL-09",
+                "CargoCapacity": 1137,
+                "MaxJumpRange": 29.390415,
+                "UnladenMass": 1753.6,
+                "FuelCapacity": {"Main": 128.0, "Reserve": 1.11},
+                "Modules": [
+                    {
+                        "Slot": "FrameShiftDrive",
+                        "Item": "int_hyperdrive_overcharge_size7_class5",
+                    }
+                ],
+            },
+        )
         self.app._ship.status = "in_station"
         self.app._ship.station = "Pawelczyk Dock"
         self.app._ship.credits = 1_000_000
@@ -2727,13 +3158,18 @@ manual_landing = true
         self.assertIsNone(self.app._haul_stats.current_run_started_at)
 
         self.app._time_fn = lambda: 110.0
-        self.app._handle_haul_event({"event": "Undocked"}, station_before="Pawelczyk Dock")
+        self.app._handle_haul_event(
+            {"event": "Undocked"}, station_before="Pawelczyk Dock"
+        )
         self.assertTrue(self.app._haul_stats.clean_run_active)
         self.assertEqual(self.app._haul_stats.current_run_started_at, 110.0)
         self.assertEqual(self.app._haul_stats.current_run_profit, -100_000)
 
         self.app._time_fn = lambda: 150.0
-        self.app._handle_haul_event({"event": "MarketSell", "TotalSale": 250_000}, station_before="Hutton Orbital")
+        self.app._handle_haul_event(
+            {"event": "MarketSell", "TotalSale": 250_000},
+            station_before="Hutton Orbital",
+        )
         self.assertEqual(self.app._haul_stats.current_run_profit, 150_000)
 
         self.app._time_fn = lambda: 200.0
@@ -2745,22 +3181,37 @@ manual_landing = true
         self.assertEqual(self.app._haul_stats.cargo_moved_t, 192)
 
         self.app._time_fn = lambda: 310.0
-        self.app._handle_haul_event({"event": "Docked", "StationName": "Pawelczyk Dock"}, station_before=None)
+        self.app._handle_haul_event(
+            {"event": "Docked", "StationName": "Pawelczyk Dock"}, station_before=None
+        )
         self.assertTrue(self.app._haul_stats.docked_back_at_station_1)
         self.assertEqual(self.app._haul_stats.current_run_elapsed_s, 200.0)
 
         self.app._time_fn = lambda: 315.0
-        self.app._handle_haul_event({"event": "MarketSell", "TotalSale": 400_000}, station_before="Pawelczyk Dock")
+        self.app._handle_haul_event(
+            {"event": "MarketSell", "TotalSale": 400_000},
+            station_before="Pawelczyk Dock",
+        )
         self.assertEqual(self.app._haul_stats.completed_runs, 1)
         self.assertEqual(self.app._haul_stats.last_run_profit, 300_000)
         from edcr.haul_history import load_runs
+
         rows, skipped = load_runs(self.app._config.control_room.haul_runs_file)
         self.assertEqual(skipped, 0)
         self.assertEqual((rows[-1]["cost"], rows[-1]["revenue"]), (350_000, 650_000))
         self.assertEqual(rows[-1]["mode"], "assisted")
-        self.assertEqual(rows[-1]["ship"], {"id": 9, "type": "panthermkii", "name": "Hauler", "ident": "HL-09",
-                                            "cargo_capacity": 1137, "max_jump_range_ly": 29.390415,
-                                            "laden_jump_range_ly": 17.2})
+        self.assertEqual(
+            rows[-1]["ship"],
+            {
+                "id": 9,
+                "type": "panthermkii",
+                "name": "Hauler",
+                "ident": "HL-09",
+                "cargo_capacity": 1137,
+                "max_jump_range_ly": 29.390415,
+                "laden_jump_range_ly": 17.2,
+            },
+        )
         self.assertEqual(rows[-1]["profit"], self.app._haul_stats.last_run_profit)
         self.assertEqual(self.app._haul_stats.last_run_profit_delta, 50_000)
         self.assertEqual(self.app._haul_stats.accumulated_profit, 300_000)
@@ -2768,20 +3219,33 @@ manual_landing = true
         self.assertIsNone(self.app._haul_stats.current_run_started_at)
         self.assertTrue(self.app._haul_stats.waiting_for_station_1_departure)
         self.assertIn(
-            (AnnouncementId.ROUTE_COMPLETE, {"cycle_count": 1, "total_profit_short": "300 thousand credits"}),
+            (
+                AnnouncementId.ROUTE_COMPLETE,
+                {"cycle_count": 1, "total_profit_short": "300 thousand credits"},
+            ),
             self.app._tts.calls,
         )
         self.assertIn(
-            (AnnouncementId.ROUTE_PROFIT_DELTA, {"comparison_text": "50 thousand credits more"}),
+            (
+                AnnouncementId.ROUTE_PROFIT_DELTA,
+                {"comparison_text": "50 thousand credits more"},
+            ),
             self.app._tts.calls,
         )
-        self.assertIn("50 thousand credits more than expected", "\n".join(self.app.logged))
+        self.assertIn(
+            "50 thousand credits more than expected", "\n".join(self.app.logged)
+        )
 
         self.app._time_fn = lambda: 320.0
-        self.app._handle_haul_event({"event": "MarketBuy", "TotalCost": 125_000}, station_before="Pawelczyk Dock")
+        self.app._handle_haul_event(
+            {"event": "MarketBuy", "TotalCost": 125_000},
+            station_before="Pawelczyk Dock",
+        )
         self.assertEqual(self.app._haul_stats.current_run_profit, -125_000)
 
-        self.app._handle_haul_event({"event": "Undocked"}, station_before="Pawelczyk Dock")
+        self.app._handle_haul_event(
+            {"event": "Undocked"}, station_before="Pawelczyk Dock"
+        )
         self.assertTrue(self.app._haul_stats.clean_run_active)
         self.assertEqual(self.app._haul_stats.current_run_started_at, 320.0)
         self.assertEqual(self.app._haul_stats.current_run_profit, -125_000)
@@ -2815,7 +3279,9 @@ manual_landing = true
         self.assertEqual(self.app._haul_stats.last_run_profit, 350_000)
         self.assertEqual(self.app._haul_stats.last_run_elapsed_s, 180.0)
 
-    def test_haul_stats_count_station_1_sell_before_clean_departure_in_session_only(self) -> None:
+    def test_haul_stats_count_station_1_sell_before_clean_departure_in_session_only(
+        self,
+    ) -> None:
         self.app._ship.status = "in_station"
         self.app._ship.station = "Pawelczyk Dock"
         self.app._time_fn = lambda: 100.0
@@ -2827,7 +3293,10 @@ manual_landing = true
             station_2="Hutton Orbital",
         )
 
-        self.app._handle_haul_event({"event": "MarketSell", "TotalSale": 400_000}, station_before="Pawelczyk Dock")
+        self.app._handle_haul_event(
+            {"event": "MarketSell", "TotalSale": 400_000},
+            station_before="Pawelczyk Dock",
+        )
 
         self.assertEqual(self.app._haul_stats.current_run_profit, 0)
         self.assertEqual(self.app._haul_stats.accumulated_profit, 400_000)
@@ -2837,7 +3306,9 @@ manual_landing = true
             "\n".join(self.app.logged),
         )
 
-    def test_stopping_a_haul_keeps_its_totals_until_the_next_haul_starts_from_zero(self) -> None:
+    def test_stopping_a_haul_keeps_its_totals_until_the_next_haul_starts_from_zero(
+        self,
+    ) -> None:
         self.app._ship.status = "in_station"
         self.app._ship.station = "Pawelczyk Dock"
         self.app._time_fn = lambda: 100.0
@@ -2847,23 +3318,33 @@ manual_landing = true
             station_1="Pawelczyk Dock",
             station_2="Hutton Orbital",
         )
-        self.app._start_haul_stats(
-            tracking=False,**route)
-        self.app._handle_haul_event({"event": "Undocked"}, station_before="Pawelczyk Dock")
+        self.app._start_haul_stats(tracking=False, **route)
         self.app._handle_haul_event(
-            {"event": "MarketSell", "TotalSale": 250_000}, station_before="Hutton Orbital"
+            {"event": "Undocked"}, station_before="Pawelczyk Dock"
+        )
+        self.app._handle_haul_event(
+            {"event": "MarketSell", "TotalSale": 250_000},
+            station_before="Hutton Orbital",
         )
 
         self.app._time_fn = lambda: 400.0
         self.app._stop_haul_stats()
-        self.assertIn("Haul session: 0 runs, 250,000 Cr in 05:00, average run —", "\n".join(self.app.logged))
+        self.assertIn(
+            "Haul session: 0 runs, 250,000 Cr in 05:00, average run —",
+            "\n".join(self.app.logged),
+        )
         self.assertEqual(self.app._haul_stats.accumulated_profit, 250_000)
         self.assertEqual(self.app._saved_state.session_profit, 250_000)
 
         self.app._time_fn = lambda: 500.0
-        self.app._start_haul_stats(
-            tracking=False,**route)
-        self.assertEqual((self.app._haul_stats.accumulated_profit, self.app._haul_stats.session_started_at), (0, 500.0))
+        self.app._start_haul_stats(tracking=False, **route)
+        self.assertEqual(
+            (
+                self.app._haul_stats.accumulated_profit,
+                self.app._haul_stats.session_started_at,
+            ),
+            (0, 500.0),
+        )
 
     def test_haul_stats_ignore_partial_resume_until_next_clean_departure(self) -> None:
         self.app._ship.status = "in_supercruise"
@@ -2880,21 +3361,31 @@ manual_landing = true
         self.assertEqual(self.app._haul_stats.current_run_started_at, 50.0)
 
         self.app._time_fn = lambda: 200.0
-        self.app._handle_haul_event({"event": "MarketSell", "TotalSale": 400_000}, station_before="Pawelczyk Dock")
+        self.app._handle_haul_event(
+            {"event": "MarketSell", "TotalSale": 400_000},
+            station_before="Pawelczyk Dock",
+        )
         self.assertEqual(self.app._haul_stats.current_run_profit, 0)
 
-        self.app._handle_haul_event({"event": "Docked", "StationName": "Pawelczyk Dock"}, station_before=None)
+        self.app._handle_haul_event(
+            {"event": "Docked", "StationName": "Pawelczyk Dock"}, station_before=None
+        )
         self.assertTrue(self.app._haul_stats.waiting_for_station_1_departure)
         self.assertFalse(self.app._haul_stats.clean_run_active)
         self.assertEqual(self.app._haul_stats.current_run_elapsed_s, 150.0)
         self.assertEqual(self.app._haul_stats.completed_runs, 0)
 
-        self.app._handle_haul_event({"event": "MarketBuy", "TotalCost": 175_000}, station_before="Pawelczyk Dock")
+        self.app._handle_haul_event(
+            {"event": "MarketBuy", "TotalCost": 175_000},
+            station_before="Pawelczyk Dock",
+        )
         self.assertEqual(self.app._haul_stats.current_run_profit, -175_000)
         self.assertIsNone(self.app._haul_stats.current_run_started_at)
 
         self.app._time_fn = lambda: 225.0
-        self.app._handle_haul_event({"event": "Undocked"}, station_before="Pawelczyk Dock")
+        self.app._handle_haul_event(
+            {"event": "Undocked"}, station_before="Pawelczyk Dock"
+        )
         self.assertTrue(self.app._haul_stats.clean_run_active)
         self.assertEqual(self.app._haul_stats.current_run_started_at, 225.0)
         self.assertEqual(self.app._haul_stats.current_run_profit, -175_000)
@@ -2908,7 +3399,10 @@ manual_landing = true
         self.app._stop_haul_stats()
 
         self.assertIn(
-            (AnnouncementId.SESSION_COMPLETE, {"cycle_count": 2, "total_profit_short": "1.2 million credits"}),
+            (
+                AnnouncementId.SESSION_COMPLETE,
+                {"cycle_count": 2, "total_profit_short": "1.2 million credits"},
+            ),
             self.app._tts.calls,
         )
 
@@ -2917,7 +3411,10 @@ manual_landing = true
 
         self.app._handle_event({"event": "FSDTarget", "Name": "Achenar"})
 
-        self.assertIn((AnnouncementId.FSD_TARGET_LOCKED, {"system_name": "Achenar"}), self.app._tts.calls)
+        self.assertIn(
+            (AnnouncementId.FSD_TARGET_LOCKED, {"system_name": "Achenar"}),
+            self.app._tts.calls,
+        )
 
     def test_handle_event_does_not_announce_undocking_outside_haul(self) -> None:
         self.app._tts = _FakeTTS()
@@ -2954,7 +3451,9 @@ manual_landing = true
             self.app._tts.calls,
         )
 
-    def test_handle_event_market_sell_clears_manifest_when_cargo_reaches_zero(self) -> None:
+    def test_handle_event_market_sell_clears_manifest_when_cargo_reaches_zero(
+        self,
+    ) -> None:
         self.app._ship.cargo_count = 4
         self.app._ship.cargo_inventory = [
             {"Name": "gold", "Name_Localised": "Gold", "Count": 4, "Stolen": 0},
@@ -2986,7 +3485,12 @@ manual_landing = true
             json.dumps(
                 {
                     "Inventory": [
-                        {"Name": "silver", "Name_Localised": "Silver", "Count": 2, "Stolen": 0},
+                        {
+                            "Name": "silver",
+                            "Name_Localised": "Silver",
+                            "Count": 2,
+                            "Stolen": 0,
+                        },
                     ]
                 }
             ),
@@ -3018,8 +3522,18 @@ manual_landing = true
             json.dumps(
                 {
                     "Inventory": [
-                        {"Name": "gold", "Name_Localised": "Gold", "Count": 1, "Stolen": 0},
-                        {"Name": "silver", "Name_Localised": "Silver", "Count": 3, "Stolen": 0},
+                        {
+                            "Name": "gold",
+                            "Name_Localised": "Gold",
+                            "Count": 1,
+                            "Stolen": 0,
+                        },
+                        {
+                            "Name": "silver",
+                            "Name_Localised": "Silver",
+                            "Count": 3,
+                            "Stolen": 0,
+                        },
                     ]
                 }
             ),
@@ -3055,7 +3569,9 @@ manual_landing = true
 
         lines = log_path.read_text(encoding="utf-8").splitlines()
         self.assertEqual(len(lines), 1)
-        self.assertEqual(json.loads(lines[0]), {"event": "SupercruiseExit", "Body": "Wells Terminal"})
+        self.assertEqual(
+            json.loads(lines[0]), {"event": "SupercruiseExit", "Body": "Wells Terminal"}
+        )
 
     def test_debug_log_writes_control_room_debug_artifact(self) -> None:
         log_path = Path(self.tmpdir.name) / "control-room-debug.log"
@@ -3088,12 +3604,16 @@ manual_landing = true
         self.assertEqual(self.app._journal_artifact_log_pending_writes, 1)
 
         for index in range(_JOURNAL_ARTIFACT_LOG_FLUSH_EVERY - 1):
-            self.app._append_journal_event({"event": "Scan", "BodyName": f"Body {index}"})
+            self.app._append_journal_event(
+                {"event": "Scan", "BodyName": f"Body {index}"}
+            )
 
         self.assertEqual(handle.flush_calls, 1)
         self.assertEqual(self.app._journal_artifact_log_pending_writes, 0)
 
-    def test_finalize_shutdown_flushes_pending_control_room_artifact_log_writes(self) -> None:
+    def test_finalize_shutdown_flushes_pending_control_room_artifact_log_writes(
+        self,
+    ) -> None:
         app = _ShutdownHarnessApp(_make_context(Path(self.tmpdir.name)))
         app._tts = _FakeTTS()
         handle = _ArtifactLogHandleStub()
@@ -3111,7 +3631,9 @@ manual_landing = true
     def test_finalize_shutdown_closes_control_room_artifact_log(self) -> None:
         app = _ShutdownHarnessApp(_make_context(Path(self.tmpdir.name)))
         app._tts = _FakeTTS()
-        app._journal_artifact_log_path = Path(self.tmpdir.name) / "control-room-artifact.log"
+        app._journal_artifact_log_path = (
+            Path(self.tmpdir.name) / "control-room-artifact.log"
+        )
 
         app._append_journal_event({"event": "FSDTarget", "Name": "Achenar"})
         handle = app._journal_artifact_log_handle
@@ -3160,7 +3682,9 @@ class ActivityLogTests(unittest.TestCase):
     def test_manual_scroll_pauses_auto_follow_for_ten_seconds(self) -> None:
         timer = _TimerStub()
         changes: list[bool] = []
-        activity = _HarnessActivityLog(max_scroll_y=10.0, on_pause_changed=changes.append)
+        activity = _HarnessActivityLog(
+            max_scroll_y=10.0, on_pause_changed=changes.append
+        )
         activity.set_timer = lambda delay, callback, *args, **kwargs: timer  # type: ignore[method-assign]
         activity.scroll_y = 4.0
 
@@ -3172,7 +3696,9 @@ class ActivityLogTests(unittest.TestCase):
 
     def test_reaching_bottom_resumes_auto_follow_immediately(self) -> None:
         changes: list[bool] = []
-        activity = _HarnessActivityLog(max_scroll_y=10.0, on_pause_changed=changes.append)
+        activity = _HarnessActivityLog(
+            max_scroll_y=10.0, on_pause_changed=changes.append
+        )
         activity.auto_scroll = False
         activity._resume_timer = _TimerStub()
         activity.scroll_y = 10.0
@@ -3241,9 +3767,9 @@ class ControlRoomDispatchTests(unittest.TestCase):
 
     def test_buy_multi_word_item_records_full_target_and_defaults_to_max(self) -> None:
         self.app._controls = object()
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
-        self.app._make_sleeper = lambda: (lambda _: None)
+        self.app._make_sleeper = lambda: lambda _: None
         self.app._make_watcher = lambda: object()
         self.app._run_in_thread = lambda fn: fn()
 
@@ -3337,7 +3863,8 @@ class ControlRoomDispatchTests(unittest.TestCase):
 [controls]
 
 [runtime]
-""".strip() + "\n",
+""".strip()
+            + "\n",
             encoding="utf-8",
         )
         self.app._config_path = config_path
@@ -3366,22 +3893,31 @@ class ControlRoomDispatchTests(unittest.TestCase):
             play=lambda wav_path: None,
         )
         self.addCleanup(shutil.rmtree, backend._output_dir, True)
-        self.app._tts = TTSAnnouncer(TTSConfig(enabled=False), platform_name="macos", backend=backend)
+        self.app._tts = TTSAnnouncer(
+            TTSConfig(enabled=False), platform_name="macos", backend=backend
+        )
         return cori, jenny, started
 
     def test_voice_set_switches_model_and_tuning_then_save_writes_config(self) -> None:
         cori, jenny, _ = self._piper_app_voice()
         config_path = Path(self.tmpdir.name) / "config.toml"
-        config_path.write_text("[paths]\n\n[controls]\n\n[runtime]\n\n[tts.piper]\n# keep me\nmodel = 'old.onnx'\n", encoding="utf-8")
+        config_path.write_text(
+            "[paths]\n\n[controls]\n\n[runtime]\n\n[tts.piper]\n# keep me\nmodel = 'old.onnx'\n",
+            encoding="utf-8",
+        )
         self.app._config_path = config_path
 
-        self.app._dispatch_command("voice set model=en_GB-jenny_dioco-medium length_scale=0.85 volume=1.4")
+        self.app._dispatch_command(
+            "voice set model=en_GB-jenny_dioco-medium length_scale=0.85 volume=1.4"
+        )
         self.app._dispatch_command("voice set volume=default noise_scale=0.5")
         self.app._dispatch_command("voice save")
 
         voice = self.app._tts.piper_voice
         self.assertEqual(voice.model, jenny)
-        self.assertEqual((voice.length_scale, voice.noise_scale, voice.volume), (0.85, 0.5, None))
+        self.assertEqual(
+            (voice.length_scale, voice.noise_scale, voice.volume), (0.85, 0.5, None)
+        )
         self.assertEqual(self.app._config.tts.piper, voice)
         saved = config_path.read_text(encoding="utf-8")
         self.assertIn("# keep me", saved)
@@ -3394,10 +3930,19 @@ class ControlRoomDispatchTests(unittest.TestCase):
     def test_voice_set_rejects_unknown_voice_and_bad_numbers(self) -> None:
         cori, _, _ = self._piper_app_voice()
 
-        for command in ("voice set model=nope", "voice set length_scale=0", "voice set volume=loud", "voice set pitch=2", "voice set 0.9"):
+        for command in (
+            "voice set model=nope",
+            "voice set length_scale=0",
+            "voice set volume=loud",
+            "voice set pitch=2",
+            "voice set 0.9",
+        ):
             self.app._dispatch_command(command)
 
-        self.assertEqual(self.app._tts.piper_voice, PiperVoiceConfig(executable=Path("piper"), model=cori))
+        self.assertEqual(
+            self.app._tts.piper_voice,
+            PiperVoiceConfig(executable=Path("piper"), model=cori),
+        )
         output = "\n".join(self.app.logged)
         self.assertIn("Unknown voice: nope", output)
         self.assertIn("Bad value for length_scale: 0", output)
@@ -3415,8 +3960,13 @@ class ControlRoomDispatchTests(unittest.TestCase):
         self.app._tts.muted = True
         self.app._dispatch_command("say Hub only")
         self.assertEqual(self.app._tts.said, ["Fly safe, Commander"])
-        self.assertEqual([(a.announcement_id, a.message_text) for a in self.app._protocol_announcements],
-                         [("say", "Fly safe, Commander"), ("say", "Hub only")])
+        self.assertEqual(
+            [
+                (a.announcement_id, a.message_text)
+                for a in self.app._protocol_announcements
+            ],
+            [("say", "Fly safe, Commander"), ("say", "Hub only")],
+        )
         self.app._tts.muted = False
 
         self._piper_app_voice()
@@ -3427,7 +3977,9 @@ class ControlRoomDispatchTests(unittest.TestCase):
         self.assertIn("en_GB-jenny_dioco-medium", output)
 
     def test_voice_without_piper_explains_restart(self) -> None:
-        self.app._tts = TTSAnnouncer(TTSConfig(enabled=False), platform_name="macos", backend=NullSpeechBackend())
+        self.app._tts = TTSAnnouncer(
+            TTSConfig(enabled=False), platform_name="macos", backend=NullSpeechBackend()
+        )
         self.app._dispatch_command("voice set volume=1")
         self.assertIn("No Piper voice is running.", "\n".join(self.app.logged))
 
@@ -3440,7 +3992,8 @@ class ControlRoomDispatchTests(unittest.TestCase):
 [controls]
 
 [runtime]
-""".strip() + "\n",
+""".strip()
+            + "\n",
             encoding="utf-8",
         )
         self.app._config_path = config_path
@@ -3468,7 +4021,9 @@ class ControlRoomDispatchTests(unittest.TestCase):
         self.assertEqual(entry.command, "home")
         self.assertEqual(entry.raw, "home set")
 
-    def test_home_set_creates_repo_config_when_running_from_example_fallback(self) -> None:
+    def test_home_set_creates_repo_config_when_running_from_example_fallback(
+        self,
+    ) -> None:
         original_cwd = Path.cwd()
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_root = Path(temp_dir)
@@ -3480,7 +4035,8 @@ class ControlRoomDispatchTests(unittest.TestCase):
 [controls]
 
 [runtime]
-""".strip() + "\n",
+""".strip()
+                + "\n",
                 encoding="utf-8",
             )
             self.app._config_path = config_path
@@ -3518,7 +4074,9 @@ class ControlRoomDispatchTests(unittest.TestCase):
         self.assertTrue(event.prevented)
         self.assertTrue(self.app._resume_open)
 
-    def test_replay_command_does_not_execute_selected_entry_from_same_enter(self) -> None:
+    def test_replay_command_does_not_execute_selected_entry_from_same_enter(
+        self,
+    ) -> None:
         self.app._saved_state.history = [
             CommandHistoryEntry(raw="jump", command="jump", timestamp="1"),
         ]
@@ -3589,30 +4147,52 @@ class ControlRoomDispatchTests(unittest.TestCase):
         self.assertFalse(self.app._saved_state.instant_mode)
         self.assertIn("Instant mode off", "\n".join(self.app.logged))
 
-    def test_startup_starts_configured_wine_helper_and_logs_failure_without_fallback(self) -> None:
+    def test_startup_starts_configured_wine_helper_and_logs_failure_without_fallback(
+        self,
+    ) -> None:
         controller = _InputControllerStub()
-        controller._target = InputTargetState(platform="macos", mode="wine_helper", process_name="EliteDangerous64.exe")
-        self.app = _HarnessApp(_make_context(Path(self.tmpdir.name), input_controller=controller))
+        controller._target = InputTargetState(
+            platform="macos", mode="wine_helper", process_name="EliteDangerous64.exe"
+        )
+        self.app = _HarnessApp(
+            _make_context(Path(self.tmpdir.name), input_controller=controller)
+        )
         self.app._log_startup_modes()
         self.assertEqual(controller.current_target().helper_version, "0.1.0")
 
         failing = _InputControllerStub()
-        failing._target = InputTargetState(platform="macos", mode="wine_helper", process_name="EliteDangerous64.exe")
+        failing._target = InputTargetState(
+            platform="macos", mode="wine_helper", process_name="EliteDangerous64.exe"
+        )
+
         def refuse() -> InputTargetState:
             raise RuntimeError("wine helper not reachable on 127.0.0.1:47811")
+
         failing.set_wine_helper_target = refuse
-        self.app = _HarnessApp(_make_context(Path(self.tmpdir.name), input_controller=failing))
+        self.app = _HarnessApp(
+            _make_context(Path(self.tmpdir.name), input_controller=failing)
+        )
         self.app._log_startup_modes()
         self.assertEqual(failing.current_target().mode, "wine_helper")
-        self.assertIn("Wine helper startup failed: wine helper not reachable", "\n".join(self.app.logged))
+        self.assertIn(
+            "Wine helper startup failed: wine helper not reachable",
+            "\n".join(self.app.logged),
+        )
 
-    def test_set_input_switches_helper_foreground_and_pid_and_reports_status(self) -> None:
+    def test_set_input_switches_helper_foreground_and_pid_and_reports_status(
+        self,
+    ) -> None:
         controller = _InputControllerStub()
-        self.app = _HarnessApp(_make_context(Path(self.tmpdir.name), input_controller=controller))
+        self.app = _HarnessApp(
+            _make_context(Path(self.tmpdir.name), input_controller=controller)
+        )
         self.app._dispatch_command("set_input wine_helper")
         self.assertEqual(controller.current_target().mode, "wine_helper")
         self.assertEqual(self._last_history().command, "set_input")
-        self.assertEqual(self.app._describe_input_target(), "wine helper (EliteDangerous64.exe hwnd 0x2A, helper 0.1.0)")
+        self.assertEqual(
+            self.app._describe_input_target(),
+            "wine helper (EliteDangerous64.exe hwnd 0x2A, helper 0.1.0)",
+        )
         self.app._dispatch_command("set_input foreground")
         self.assertEqual(controller.current_target().mode, "foreground")
         self.app._dispatch_command("set_input pid 99")
@@ -3624,11 +4204,17 @@ class ControlRoomDispatchTests(unittest.TestCase):
         self.assertEqual(controller.current_target().pid, 4242)
 
     def test_set_pid_auto_targets_default_process_name(self) -> None:
-        self.app = _HarnessApp(_make_context(Path(self.tmpdir.name), input_controller=_InputControllerStub()))
+        self.app = _HarnessApp(
+            _make_context(
+                Path(self.tmpdir.name), input_controller=_InputControllerStub()
+            )
+        )
 
         self.app._dispatch_command("set_pid")
 
-        self.assertIn("Input target: pid 4242 (EliteDangerous64.exe)", "\n".join(self.app.logged))
+        self.assertIn(
+            "Input target: pid 4242 (EliteDangerous64.exe)", "\n".join(self.app.logged)
+        )
         entry = self._last_history()
         self.assertIsNotNone(entry)
         self.assertEqual(entry.command, "set_pid")
@@ -3636,18 +4222,26 @@ class ControlRoomDispatchTests(unittest.TestCase):
     def test_set_pid_foreground_clears_target(self) -> None:
         controller = _InputControllerStub()
         controller.set_pid_target(999)
-        self.app = _HarnessApp(_make_context(Path(self.tmpdir.name), input_controller=controller))
+        self.app = _HarnessApp(
+            _make_context(Path(self.tmpdir.name), input_controller=controller)
+        )
 
         self.app._dispatch_command("set_pid foreground")
 
         self.assertIn("Input target: foreground window", "\n".join(self.app.logged))
 
     def test_set_hwnd_reports_platform_unsupported_error(self) -> None:
-        self.app = _HarnessApp(_make_context(Path(self.tmpdir.name), input_controller=_InputControllerStub()))
+        self.app = _HarnessApp(
+            _make_context(
+                Path(self.tmpdir.name), input_controller=_InputControllerStub()
+            )
+        )
 
         self.app._dispatch_command("set_hwnd")
 
-        self.assertIn("does not support hwnd-targeted input", "\n".join(self.app.logged))
+        self.assertIn(
+            "does not support hwnd-targeted input", "\n".join(self.app.logged)
+        )
 
     def test_load_saved_state_restores_persisted_instant_mode(self) -> None:
         self.app._write_state_file = write_text_plain
@@ -3706,14 +4300,18 @@ class ControlRoomDispatchTests(unittest.TestCase):
         self.assertEqual(self.app._haul_stats.completed_runs, 0)
         self.assertIsNone(self.app._haul_stats.last_run_profit)
         self.assertIsNone(self.app._haul_stats.session_started_at)
-        self.assertIn("Cleared persisted haul session on launch.", "\n".join(self.app.logged))
+        self.assertIn(
+            "Cleared persisted haul session on launch.", "\n".join(self.app.logged)
+        )
 
     def test_log_startup_modes_reports_instant_mode_state(self) -> None:
         self.app._instant_mode = True
 
         self.app._log_startup_modes()
 
-        self.assertIn("Instant mode on — control with: instant", "\n".join(self.app.logged))
+        self.assertIn(
+            "Instant mode on — control with: instant", "\n".join(self.app.logged)
+        )
 
     def test_new_session_clears_persisted_session_and_records_history(self) -> None:
         self.app._haul_stats.station_1_buying = "Aluminium"
@@ -3743,7 +4341,9 @@ class ControlRoomDispatchTests(unittest.TestCase):
         self.assertEqual(self.app._haul_stats.total_run_elapsed_s, 0.0)
         self.assertIsNone(self.app._haul_stats.last_run_profit)
         self.assertEqual(self.app._saved_state.session_profit, 0)
-        self.assertIn("Started a new persisted haul session.", "\n".join(self.app.logged))
+        self.assertIn(
+            "Started a new persisted haul session.", "\n".join(self.app.logged)
+        )
         entry = self._last_history()
         self.assertEqual(entry.command, "new_session")
 
@@ -3780,22 +4380,32 @@ class ControlRoomDispatchTests(unittest.TestCase):
         self.app._time_fn = lambda: now
         self.app._start_haul_stats(
             tracking=False,
-            station_1_buying="Gold", station_2_buying="Silver",
-            station_1="Alpha", station_2="Beta",
+            station_1_buying="Gold",
+            station_2_buying="Silver",
+            station_1="Alpha",
+            station_2="Beta",
         )
 
     def _assert_timer_views(self, session: float, elapsed: float | None) -> None:
         from edcr.control_room.dependencies import LocalControlRoomDataSource
         from edcr.control_room.rendering import fmt_duration, haul_stats_markup
+
         remote = LocalControlRoomDataSource(self.app).current().haul_session
         self.assertEqual(remote.session_elapsed_s, session)
         self.assertEqual(remote.current_run_elapsed_s, elapsed)
         for stats in (self.app._haul_stats, remote):
-            markup = haul_stats_markup(stats, current_balance=None, today_totals=None, now_fn=self.app._time_fn)
-            self.assertIn(f"[dim]{'Session':<12}[/]  {fmt_duration(session) if session else '—'}", markup)
+            markup = haul_stats_markup(
+                stats, current_balance=None, today_totals=None, now_fn=self.app._time_fn
+            )
+            self.assertIn(
+                f"[dim]{'Session':<12}[/]  {fmt_duration(session) if session else '—'}",
+                markup,
+            )
             self.assertIn(f"[dim]{'Elapsed':<12}[/]  {fmt_duration(elapsed)}", markup)
 
-    def test_routine_cleanup_freezes_local_and_remote_timers_until_next_start(self) -> None:
+    def test_routine_cleanup_freezes_local_and_remote_timers_until_next_start(
+        self,
+    ) -> None:
         self._start_timer_test_haul(100.0)
         self.app._active_routine_name = "haul"
         self.app._time_fn = lambda: 160.0
@@ -3825,15 +4435,20 @@ class ControlRoomDispatchTests(unittest.TestCase):
         self.app._time_fn = lambda: 530.0
         self._assert_timer_views(30.0, 30.0)
 
-    def test_stop_preserves_docked_cycle_duration_and_final_completed_elapsed(self) -> None:
+    def test_stop_preserves_docked_cycle_duration_and_final_completed_elapsed(
+        self,
+    ) -> None:
         from edcr.control_room.haul_tracking import finalize_completed_haul_run
+
         for completed in (False, True):
             with self.subTest(completed=completed):
                 self.app._haul_stats = HaulStats()
                 self._start_timer_test_haul(100.0)
                 self.app._haul_stats.clean_run_active = True
                 self.app._time_fn = lambda: 160.0
-                self.app._handle_haul_event({"event": "Docked", "StationName": "Alpha"}, station_before="Beta")
+                self.app._handle_haul_event(
+                    {"event": "Docked", "StationName": "Alpha"}, station_before="Beta"
+                )
                 if completed:
                     finalize_completed_haul_run(self.app)
                 self.app._time_fn = lambda: 180.0
@@ -3841,7 +4456,9 @@ class ControlRoomDispatchTests(unittest.TestCase):
                 self.app._time_fn = lambda: 400.0
                 self._assert_timer_views(80.0, 60.0)
 
-    def test_relaunch_keeps_session_frozen_then_resumes_accumulated_duration(self) -> None:
+    def test_relaunch_keeps_session_frozen_then_resumes_accumulated_duration(
+        self,
+    ) -> None:
         self.app._write_state_file = write_text_plain
         self._start_timer_test_haul(100.0)
         self.app._time_fn = lambda: 160.0
@@ -3851,6 +4468,7 @@ class ControlRoomDispatchTests(unittest.TestCase):
         self.app._load_saved_state()
         self.app._time_fn = lambda: 400.0
         from edcr.control_room.dependencies import LocalControlRoomDataSource
+
         remote = LocalControlRoomDataSource(self.app).current().haul_session
         self.assertEqual(remote.session_elapsed_s, 60.0)
         self.assertIsNone(self.app._haul_stats.session_started_at)
@@ -3859,41 +4477,56 @@ class ControlRoomDispatchTests(unittest.TestCase):
         self.app._time_fn = lambda: 30.0
         self._assert_timer_views(80.0, 20.0)
 
-    def test_haul_stage_times_follow_real_phase_pause_resume_and_session_reset(self) -> None:
+    def test_haul_stage_times_follow_real_phase_pause_resume_and_session_reset(
+        self,
+    ) -> None:
         from edcr.control_room.dependencies import LocalControlRoomDataSource
-        from edcr.control_room.protocol.data_messages import hydrate_message, data_read_model_from_message
+        from edcr.control_room.protocol.data_messages import (
+            hydrate_message,
+            data_read_model_from_message,
+        )
+
         self._start_timer_test_haul(100.0)
-        self.app._set_haul_phase('buy', 1)
+        self.app._set_haul_phase("buy", 1)
+
         def timings(now):
             self.app._time_fn = lambda: now
             data = LocalControlRoomDataSource(self.app).current()
-            return data_read_model_from_message(hydrate_message(data)).routine.haul_phase_timings
-        self.assertEqual(timings(110)['buy']['current_s'], 10)
-        self.app._set_haul_phase('undock', 1)
-        self.assertEqual(timings(120)['buy']['avg_s'], 10)
+            return data_read_model_from_message(
+                hydrate_message(data)
+            ).routine.haul_phase_timings
+
+        self.assertEqual(timings(110)["buy"]["current_s"], 10)
+        self.app._set_haul_phase("undock", 1)
+        self.assertEqual(timings(120)["buy"]["avg_s"], 10)
         self.app._pause_haul_stats()
-        self.assertEqual(timings(500)['undock']['current_s'], 10)
+        self.assertEqual(timings(500)["undock"]["current_s"], 10)
         self.app._resume_haul_stats()
-        self.assertEqual(timings(510)['undock']['current_s'], 20)
-        self.app._set_haul_phase('depart', 1)
-        self.assertEqual(timings(520)['undock']['min_s'], 20)
-        self.app._dispatch_command('new_session')
-        self.assertEqual(timings(525)['depart']['current_s'], 5)
-        self.assertIsNone(timings(525)['buy']['min_s'])
-        self.app._set_haul_phase('transit', 2)
-        self.assertEqual(timings(530)['depart']['samples'], 0)
-        self.app._set_haul_phase('sell', 2)
-        self.assertEqual(timings(535)['transit']['avg_s'], 5)
+        self.assertEqual(timings(510)["undock"]["current_s"], 20)
+        self.app._set_haul_phase("depart", 1)
+        self.assertEqual(timings(520)["undock"]["min_s"], 20)
+        self.app._dispatch_command("new_session")
+        self.assertEqual(timings(525)["depart"]["current_s"], 5)
+        self.assertIsNone(timings(525)["buy"]["min_s"])
+        self.app._set_haul_phase("transit", 2)
+        self.assertEqual(timings(530)["depart"]["samples"], 0)
+        self.app._set_haul_phase("sell", 2)
+        self.assertEqual(timings(535)["transit"]["avg_s"], 5)
         self.app._stop_haul_stats()
         self.app._set_haul_phase(None, None)
-        self.assertEqual(timings(900)['sell']['current_s'], 5)
+        self.assertEqual(timings(900)["sell"]["current_s"], 5)
         self._start_timer_test_haul(1000)
         self.assertEqual(timings(1001), {})
 
-    def test_journal_depart_and_transit_times_agree_for_assisted_and_tracked_multihop_hauls(self) -> None:
+    def test_journal_depart_and_transit_times_agree_for_assisted_and_tracked_multihop_hauls(
+        self,
+    ) -> None:
         from edcr.control_room.dependencies import LocalControlRoomDataSource
         from edcr.control_room.haul_tracking import set_routine_haul_phase
-        from edcr.control_room.protocol.data_messages import hydrate_message, data_read_model_from_message
+        from edcr.control_room.protocol.data_messages import (
+            hydrate_message,
+            data_read_model_from_message,
+        )
 
         for tracking in (False, True):
             with self.subTest(tracking=tracking):
@@ -3902,7 +4535,9 @@ class ControlRoomDispatchTests(unittest.TestCase):
                 self._start_timer_test_haul(100)
                 self.app._haul_stats.tracking = tracking
                 self.app._runtime_state.routine_active = not tracking
-                self.app._runtime_state.active_routine_name = "haul" if not tracking else None
+                self.app._runtime_state.active_routine_name = (
+                    "haul" if not tracking else None
+                )
 
                 def event(now, name, station=None):
                     self.app._time_fn = lambda: now
@@ -3913,81 +4548,120 @@ class ControlRoomDispatchTests(unittest.TestCase):
 
                 def view(now):
                     self.app._time_fn = lambda: now
-                    return data_read_model_from_message(hydrate_message(
-                        LocalControlRoomDataSource(self.app).current())).routine
+                    return data_read_model_from_message(
+                        hydrate_message(LocalControlRoomDataSource(self.app).current())
+                    ).routine
 
                 for source, target, station, destination, start in (
-                    (1, 2, 'Alpha', 'Beta', 100), (2, 1, 'Beta', 'Alpha', 300),
+                    (1, 2, "Alpha", "Beta", 100),
+                    (2, 1, "Beta", "Alpha", 300),
                 ):
-                    event(start, 'MarketBuy', station)
+                    event(start, "MarketBuy", station)
                     if not tracking:
-                        set_routine_haul_phase(self.app, 'buy', source)
+                        set_routine_haul_phase(self.app, "buy", source)
                         self.app._time_fn = lambda: start + 5
-                        set_routine_haul_phase(self.app, 'undock', source)
-                    event(start + 10, 'Undocked', station)
+                        set_routine_haul_phase(self.app, "undock", source)
+                    event(start + 10, "Undocked", station)
                     if not tracking:
                         # The combined undock helper returns before the jump journal arrives.
-                        set_routine_haul_phase(self.app, 'transit', target)
+                        set_routine_haul_phase(self.app, "transit", target)
                     during_depart = view(start + 20)
-                    self.assertEqual(during_depart.haul_phase, 'depart')
+                    self.assertEqual(during_depart.haul_phase, "depart")
                     self.assertEqual(during_depart.haul_phase_station_index, source)
-                    self.assertEqual(during_depart.haul_phase_timings['depart']['current_s'], 10)
-                    event(start + 40, 'StartJump')
-                    event(start + 60, 'FSDJump')
-                    event(start + 70, 'StartJump')
-                    event(start + 90, 'FSDJump')
-                    event(start + 100, 'SupercruiseExit')
-                    event(start + 130, 'Docked', destination)
+                    self.assertEqual(
+                        during_depart.haul_phase_timings["depart"]["current_s"], 10
+                    )
+                    event(start + 40, "StartJump")
+                    event(start + 60, "FSDJump")
+                    event(start + 70, "StartJump")
+                    event(start + 90, "FSDJump")
+                    event(start + 100, "SupercruiseExit")
+                    event(start + 130, "Docked", destination)
                     if not tracking:
                         # A late routine notification must not restart Transit after Docked.
-                        set_routine_haul_phase(self.app, 'transit', target)
-                        set_routine_haul_phase(self.app, 'sell', target)
+                        set_routine_haul_phase(self.app, "transit", target)
+                        set_routine_haul_phase(self.app, "sell", target)
                     result = view(start + 150)
-                    self.assertEqual(result.haul_phase, 'sell')
+                    self.assertEqual(result.haul_phase, "sell")
                     self.assertEqual(result.haul_phase_station_index, target)
-                    for phase, seconds in (('depart', 30), ('transit', 90)):
-                        self.assertEqual(result.haul_phase_timings[phase], dict(
-                            current_s=seconds, min_s=seconds, avg_s=seconds, samples=1))
-                    self.assertEqual(result.haul_phase_timings['undock']['current_s'], None if tracking else 5)
+                    for phase, seconds in (("depart", 30), ("transit", 90)):
+                        self.assertEqual(
+                            result.haul_phase_timings[phase],
+                            dict(
+                                current_s=seconds,
+                                min_s=seconds,
+                                avg_s=seconds,
+                                samples=1,
+                            ),
+                        )
+                    self.assertEqual(
+                        result.haul_phase_timings["undock"]["current_s"],
+                        None if tracking else 5,
+                    )
 
     def test_haul_phase_samples_reset_when_route_or_ship_changes(self) -> None:
         from edcr.control_room.dependencies import LocalControlRoomDataSource
+
         self._start_timer_test_haul(100)
-        self.app._set_haul_phase('buy', 1)
+        self.app._set_haul_phase("buy", 1)
         self.app._time_fn = lambda: 110
-        self.app._set_haul_phase('undock', 1)
-        self.assertEqual(LocalControlRoomDataSource(self.app).current().routine.haul_phase_timings['buy']['min_s'], 10)
+        self.app._set_haul_phase("undock", 1)
+        self.assertEqual(
+            LocalControlRoomDataSource(self.app)
+            .current()
+            .routine.haul_phase_timings["buy"]["min_s"],
+            10,
+        )
         self.app._ship.ship_id = 99
         self._start_timer_test_haul(120)
-        self.assertEqual(LocalControlRoomDataSource(self.app).current().routine.haul_phase_timings, {})
-        self.app._set_haul_phase('buy', 1)
+        self.assertEqual(
+            LocalControlRoomDataSource(self.app).current().routine.haul_phase_timings,
+            {},
+        )
+        self.app._set_haul_phase("buy", 1)
         self.app._time_fn = lambda: 130
-        self.app._set_haul_phase('undock', 1)
-        self.app._start_haul_stats(tracking=False, station_1_buying='Gold', station_2_buying='Silver',
-                                    station_1='Different', station_2='Beta')
-        self.assertEqual(LocalControlRoomDataSource(self.app).current().routine.haul_phase_timings, {})
+        self.app._set_haul_phase("undock", 1)
+        self.app._start_haul_stats(
+            tracking=False,
+            station_1_buying="Gold",
+            station_2_buying="Silver",
+            station_1="Different",
+            station_2="Beta",
+        )
+        self.assertEqual(
+            LocalControlRoomDataSource(self.app).current().routine.haul_phase_timings,
+            {},
+        )
 
-    def test_haul_stage_averages_restore_but_partial_stage_does_not_become_a_sample(self) -> None:
+    def test_haul_stage_averages_restore_but_partial_stage_does_not_become_a_sample(
+        self,
+    ) -> None:
         self.app._write_state_file = write_text_plain
         from edcr.control_room.dependencies import LocalControlRoomDataSource
+
         self._start_timer_test_haul(100.0)
-        self.app._set_haul_phase('buy', 1)
+        self.app._set_haul_phase("buy", 1)
         self.app._time_fn = lambda: 110.0
-        self.app._set_haul_phase('undock', 1)
+        self.app._set_haul_phase("undock", 1)
         self.app._time_fn = lambda: 120.0
         self.app._save_saved_state()
         self.app._haul_stats = HaulStats()
         self.app._time_fn = lambda: 0.0
         self.app._load_saved_state()
-        self.assertEqual(LocalControlRoomDataSource(self.app).current().routine.haul_phase_timings['buy']['avg_s'], 10)
+        self.assertEqual(
+            LocalControlRoomDataSource(self.app)
+            .current()
+            .routine.haul_phase_timings["buy"]["avg_s"],
+            10,
+        )
         self._start_timer_test_haul(10.0)
-        self.app._set_haul_phase('undock', 1)
+        self.app._set_haul_phase("undock", 1)
         self.app._time_fn = lambda: 20.0
-        self.app._set_haul_phase('depart', 1)
+        self.app._set_haul_phase("depart", 1)
         view = LocalControlRoomDataSource(self.app).current().routine.haul_phase_timings
-        self.assertEqual(view['undock']['current_s'], 20)
-        self.assertEqual(view['undock']['samples'], 0)
-        self.assertEqual(view['buy']['avg_s'], 10)
+        self.assertEqual(view["undock"]["current_s"], 20)
+        self.assertEqual(view["undock"]["samples"], 0)
+        self.assertEqual(view["buy"]["avg_s"], 10)
 
     def test_new_session_while_idle_stays_frozen_until_haul_starts(self) -> None:
         self._start_timer_test_haul(100.0)
@@ -4051,13 +4725,25 @@ class ControlRoomDispatchTests(unittest.TestCase):
             50.0,
         )
         self.assertTrue(self.app._haul_stats.session_active)
-        self.assertIn("Stop the active haul before stopping the persisted session.", "\n".join(self.app.logged))
+        self.assertIn(
+            "Stop the active haul before stopping the persisted session.",
+            "\n".join(self.app.logged),
+        )
+
     def test_log_startup_modes_reports_input_target_when_backend_exists(self) -> None:
-        self.app = _HarnessApp(_make_context(Path(self.tmpdir.name), input_controller=_InputControllerStub()))
+        self.app = _HarnessApp(
+            _make_context(
+                Path(self.tmpdir.name), input_controller=_InputControllerStub()
+            )
+        )
 
         self.app._log_startup_modes()
 
-        self.assertIn("Input target foreground window — control with: set_input | set_pid | set_hwnd", "\n".join(self.app.logged))
+        self.assertIn(
+            "Input target foreground window — control with: set_input | set_pid | set_hwnd",
+            "\n".join(self.app.logged),
+        )
+
     def test_announce_startup_greeting_emits_tts_announcement(self) -> None:
         self.app._tts = _FakeTTS()
 
@@ -4065,7 +4751,9 @@ class ControlRoomDispatchTests(unittest.TestCase):
 
         self.assertIn((AnnouncementId.STARTUP_GREETING, {}), self.app._tts.calls)
 
-    def test_mount_local_runtime_bootstraps_commander_before_startup_greeting(self) -> None:
+    def test_mount_local_runtime_bootstraps_commander_before_startup_greeting(
+        self,
+    ) -> None:
         journal_dir = Path(self.tmpdir.name)
         (journal_dir / "Journal.240101000000.01.log").write_text(
             json.dumps({"event": "LoadGame", "Commander": "VRYAE"}) + "\n",
@@ -4115,14 +4803,19 @@ class ControlRoomDispatchTests(unittest.TestCase):
 
         self.app._mount_local_runtime()
 
-        self.assertEqual(self.app._protocol_announcements[0].message_text, "Hello VRYAE")
+        self.assertEqual(
+            self.app._protocol_announcements[0].message_text, "Hello VRYAE"
+        )
 
     def test_log_current_version_reports_current_version(self) -> None:
         self.app._current_version = "1.7.1"
 
         self.app._log_current_version(is_latest=None)
 
-        self.assertIn("Currently running version *v1.7.1* of EDControlRoom", "\n".join(self.app.logged))
+        self.assertIn(
+            "Currently running version *v1.7.1* of EDControlRoom",
+            "\n".join(self.app.logged),
+        )
 
     def test_log_current_version_reports_latest_version(self) -> None:
         self.app._current_version = "1.7.1"
@@ -4182,8 +4875,16 @@ class ControlRoomDispatchTests(unittest.TestCase):
     def test_log_bindings_status_reports_effective_bindings_file(self) -> None:
         bindings_path = Path(self.tmpdir.name) / "Custom.binds"
         resolved = ResolvedPath(
-            configured={"path": str(bindings_path), "status": "ok", "reason": "test bindings file"},
-            auto_detected={"path": str(bindings_path), "status": "ok", "reason": "test bindings file"},
+            configured={
+                "path": str(bindings_path),
+                "status": "ok",
+                "reason": "test bindings file",
+            },
+            auto_detected={
+                "path": str(bindings_path),
+                "status": "ok",
+                "reason": "test bindings file",
+            },
             effective={
                 "path": str(bindings_path),
                 "status": "ok",
@@ -4211,15 +4912,26 @@ class ControlRoomDispatchTests(unittest.TestCase):
 
     def _use_bindings_file(self, boost_key: str) -> Path:
         bindings_path = Path(self.tmpdir.name) / "Custom.binds"
-        boost = f'<Primary Device="Keyboard" Key="{boost_key}" />' if boost_key else '<Primary Device="{NoDevice}" Key="" />'
+        boost = (
+            f'<Primary Device="Keyboard" Key="{boost_key}" />'
+            if boost_key
+            else '<Primary Device="{NoDevice}" Key="" />'
+        )
         bindings_path.write_text(
             f'<Root><UseBoostJuice>{boost}<Secondary Device="{{NoDevice}}" Key="" /></UseBoostJuice></Root>',
             encoding="utf-8",
         )
-        report = {"path": str(bindings_path), "status": "ok", "source": "configured", "reason": "test bindings file"}
+        report = {
+            "path": str(bindings_path),
+            "status": "ok",
+            "source": "configured",
+            "reason": "test bindings file",
+        }
         self.app._ctx = replace(
             self.app._ctx,
-            bindings=ResolvedPath(configured=report, auto_detected=report, effective=report),
+            bindings=ResolvedPath(
+                configured=report, auto_detected=report, effective=report
+            ),
             input_controller=_InputControllerStub(),
         )
         return bindings_path
@@ -4246,7 +4958,9 @@ class ControlRoomDispatchTests(unittest.TestCase):
         self.app._dispatch_command("reload_keymap")
 
         self.assertIsNone(self.app._ctx.binding_lookup)
-        self.assertIn("Stop the running routine before reload_keymap.", "\n".join(self.app.logged))
+        self.assertIn(
+            "Stop the running routine before reload_keymap.", "\n".join(self.app.logged)
+        )
 
     def test_reload_config_applies_the_edited_file_to_the_next_routine(self) -> None:
         config_path = Path(self.tmpdir.name) / "config.toml"
@@ -4260,13 +4974,20 @@ class ControlRoomDispatchTests(unittest.TestCase):
 
         self.assertEqual(self.app._config.controls.market_nav_delay_seconds, 0.25)
         self.assertIs(self.app._ctx.config, self.app._config)
-        self.assertIn("boss", self.app._tts.render_announcement(AnnouncementId.STARTUP_GREETING) or "")
+        self.assertIn(
+            "boss",
+            self.app._tts.render_announcement(AnnouncementId.STARTUP_GREETING) or "",
+        )
         self.assertIn("Config reloaded from", "\n".join(self.app.logged))
         self.assertEqual(self.app._saved_state.history[-1].command, "reload_config")
 
-    def test_reload_config_keeps_the_running_config_when_refused_or_broken(self) -> None:
+    def test_reload_config_keeps_the_running_config_when_refused_or_broken(
+        self,
+    ) -> None:
         config_path = Path(self.tmpdir.name) / "config.toml"
-        config_path.write_text("[controls.market]\nnav_delay_seconds = 0.25\n", encoding="utf-8")
+        config_path.write_text(
+            "[controls.market]\nnav_delay_seconds = 0.25\n", encoding="utf-8"
+        )
         self.app._config_path = config_path
         original = self.app._config
 
@@ -4301,8 +5022,16 @@ class ControlRoomDispatchTests(unittest.TestCase):
     def test_log_bindings_status_warns_about_missing_mappings(self) -> None:
         bindings_path = Path(self.tmpdir.name) / "Custom.binds"
         resolved = ResolvedPath(
-            configured={"path": str(bindings_path), "status": "ok", "reason": "test bindings file"},
-            auto_detected={"path": str(bindings_path), "status": "ok", "reason": "test bindings file"},
+            configured={
+                "path": str(bindings_path),
+                "status": "ok",
+                "reason": "test bindings file",
+            },
+            auto_detected={
+                "path": str(bindings_path),
+                "status": "ok",
+                "reason": "test bindings file",
+            },
             effective={
                 "path": str(bindings_path),
                 "status": "ok",
@@ -4336,8 +5065,16 @@ class ControlRoomDispatchTests(unittest.TestCase):
     def test_log_bindings_status_reports_joystick_only_binding_reason(self) -> None:
         bindings_path = Path(self.tmpdir.name) / "Custom.binds"
         resolved = ResolvedPath(
-            configured={"path": str(bindings_path), "status": "ok", "reason": "test bindings file"},
-            auto_detected={"path": str(bindings_path), "status": "ok", "reason": "test bindings file"},
+            configured={
+                "path": str(bindings_path),
+                "status": "ok",
+                "reason": "test bindings file",
+            },
+            auto_detected={
+                "path": str(bindings_path),
+                "status": "ok",
+                "reason": "test bindings file",
+            },
             effective={
                 "path": str(bindings_path),
                 "status": "ok",
@@ -4376,8 +5113,16 @@ class ControlRoomDispatchTests(unittest.TestCase):
     def test_log_bindings_status_ignores_unused_maneuver_mappings(self) -> None:
         bindings_path = Path(self.tmpdir.name) / "Custom.binds"
         resolved = ResolvedPath(
-            configured={"path": str(bindings_path), "status": "ok", "reason": "test bindings file"},
-            auto_detected={"path": str(bindings_path), "status": "ok", "reason": "test bindings file"},
+            configured={
+                "path": str(bindings_path),
+                "status": "ok",
+                "reason": "test bindings file",
+            },
+            auto_detected={
+                "path": str(bindings_path),
+                "status": "ok",
+                "reason": "test bindings file",
+            },
             effective={
                 "path": str(bindings_path),
                 "status": "ok",
@@ -4417,7 +5162,9 @@ class ControlRoomDispatchTests(unittest.TestCase):
         self.assertEqual(entry.command, "market")
         self.assertEqual(entry.params, {"value": "filter Aluminium"})
 
-    def test_market_lock_pins_display_to_current_market_and_keeps_matching_updates(self) -> None:
+    def test_market_lock_pins_display_to_current_market_and_keeps_matching_updates(
+        self,
+    ) -> None:
         market_path = Path(self.tmpdir.name) / "Market.json"
         market_path.write_text(
             json.dumps(
@@ -4510,10 +5257,10 @@ class ControlRoomDispatchTests(unittest.TestCase):
                 command_delay_seconds=5.0,
             ),
         )
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
         self.app._make_watcher = lambda: object()
-        self.app._make_sleeper = lambda: (lambda delay: delays.append(delay))
+        self.app._make_sleeper = lambda: lambda delay: delays.append(delay)
         self.app._run_in_thread = lambda fn: fn()
 
         def fake_jump(controls, watcher, **kwargs):
@@ -4547,10 +5294,10 @@ class ControlRoomDispatchTests(unittest.TestCase):
                 command_delay_seconds=5.0,
             ),
         )
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
         self.app._make_watcher = lambda: object()
-        self.app._make_sleeper = lambda: (lambda delay: delays.append(delay))
+        self.app._make_sleeper = lambda: lambda delay: delays.append(delay)
         self.app._run_in_thread = lambda fn: fn()
 
         def fake_jump(controls, watcher, **kwargs):
@@ -4585,10 +5332,10 @@ class ControlRoomDispatchTests(unittest.TestCase):
                 command_delay_seconds=5.0,
             ),
         )
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
         self.app._make_watcher = lambda: object()
-        self.app._make_sleeper = lambda: (lambda delay: delays.append(delay))
+        self.app._make_sleeper = lambda: lambda delay: delays.append(delay)
         self.app._run_in_thread = lambda fn: fn()
 
         def fake_jump(controls, watcher, **kwargs):
@@ -4621,10 +5368,10 @@ class ControlRoomDispatchTests(unittest.TestCase):
                 command_delay_seconds=5.0,
             ),
         )
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
         self.app._make_watcher = lambda: object()
-        self.app._make_sleeper = lambda: (lambda delay: delays.append(delay))
+        self.app._make_sleeper = lambda: lambda delay: delays.append(delay)
         self.app._run_in_thread = lambda fn: fn()
 
         def fake_jump(controls, watcher, **kwargs):
@@ -4659,10 +5406,10 @@ class ControlRoomDispatchTests(unittest.TestCase):
                 command_delay_seconds=5.0,
             ),
         )
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
         self.app._make_watcher = lambda: object()
-        self.app._make_sleeper = lambda: (lambda delay: delays.append(delay))
+        self.app._make_sleeper = lambda: lambda delay: delays.append(delay)
         self.app._run_in_thread = lambda fn: fn()
 
         def fake_jump(controls, watcher, **kwargs):
@@ -4699,7 +5446,7 @@ class ControlRoomDispatchTests(unittest.TestCase):
                 command_delay_seconds=5.0,
             ),
         )
-        self.app._make_sleeper = lambda: (lambda delay: delays.append(delay))
+        self.app._make_sleeper = lambda: lambda delay: delays.append(delay)
         self.app.query_one = lambda *args, **kwargs: input_stub  # type: ignore[method-assign]
         self.app.set_focus = lambda widget: focused.append(widget)  # type: ignore[method-assign]
 
@@ -4723,7 +5470,9 @@ class ControlRoomDispatchTests(unittest.TestCase):
         self.app._prompt_state.command_input_value = "near_system='Sol'"
         self.app._prompt_state.haul_prompt_step = "search_edit"
         self.app._prompt_state.haul_prompt_mode = "search"
-        self.app._command_input.placeholder = self.app._prompt_state.command_input_placeholder
+        self.app._command_input.placeholder = (
+            self.app._prompt_state.command_input_placeholder
+        )
         self.app._command_input.value = "near_system='Achenar'"
         self.app._command_input.cursor_position = 5
 
@@ -4734,11 +5483,15 @@ class ControlRoomDispatchTests(unittest.TestCase):
         )()
         self.app.on_input_changed(changed_event)
 
-        self.assertEqual(self.app._prompt_state.command_input_value, "near_system='Achenar'")
+        self.assertEqual(
+            self.app._prompt_state.command_input_value, "near_system='Achenar'"
+        )
         self.assertEqual(self.app._command_input.value, "near_system='Achenar'")
         self.assertEqual(self.app._command_input.cursor_position, 5)
 
-    def test_non_executable_command_stays_immediate_even_with_delay_configured(self) -> None:
+    def test_non_executable_command_stays_immediate_even_with_delay_configured(
+        self,
+    ) -> None:
         delays: list[float] = []
 
         self.app._config = self.app._config.__class__(
@@ -4755,7 +5508,7 @@ class ControlRoomDispatchTests(unittest.TestCase):
                 command_delay_seconds=5.0,
             ),
         )
-        self.app._make_sleeper = lambda: (lambda delay: delays.append(delay))
+        self.app._make_sleeper = lambda: lambda delay: delays.append(delay)
 
         self.app._dispatch_command("help dock")
 
@@ -4780,10 +5533,12 @@ class ControlRoomDispatchTests(unittest.TestCase):
                 command_delay_seconds=5.0,
             ),
         )
-        self.app._make_progress = lambda: (lambda _: None)
+        self.app._make_progress = lambda: lambda _: None
         self.app._make_controls = lambda progress: object()
         self.app._make_watcher = lambda: object()
-        self.app._make_sleeper = lambda: (lambda delay: (_ for _ in ()).throw(RoutineCancelled()))
+        self.app._make_sleeper = lambda: (
+            lambda delay: (_ for _ in ()).throw(RoutineCancelled())
+        )
 
         def fake_run_in_thread(fn):
             try:
@@ -4804,12 +5559,16 @@ class ControlRoomDispatchTests(unittest.TestCase):
 
         self.assertEqual(called, [])
         self.assertFalse(self.app._routine_active)
-        self.assertIn("Cancelled pending jump before execution.", "\n".join(self.app.logged))
+        self.assertIn(
+            "Cancelled pending jump before execution.", "\n".join(self.app.logged)
+        )
 
 
 class ControlRoomEventReducerTests(unittest.TestCase):
     def test_undocked_waits_for_no_track_before_clearing_station(self) -> None:
-        ship = ShipState(system="HIP 58412", station="Pawelczyk Dock", status="in_station")
+        ship = ShipState(
+            system="HIP 58412", station="Pawelczyk Dock", status="in_station"
+        )
 
         apply_ship_event(ship, {"event": "Undocked", "StationName": "Pawelczyk Dock"})
 
@@ -4826,28 +5585,46 @@ class ControlRoomEventReducerTests(unittest.TestCase):
         self.assertEqual(ship.status, "in_space")
         self.assertIsNone(ship.station)
 
-    def test_no_fire_zone_exit_clears_station_when_combat_music_replaces_no_track(self) -> None:
-        ship = ShipState(system="Pegasi Sector KD-R b5-0", station="Voltaire Terminal", status="in_station")
+    def test_no_fire_zone_exit_clears_station_when_combat_music_replaces_no_track(
+        self,
+    ) -> None:
+        ship = ShipState(
+            system="Pegasi Sector KD-R b5-0",
+            station="Voltaire Terminal",
+            status="in_station",
+        )
 
-        apply_ship_event(ship, {"event": "Undocked", "StationName": "Voltaire Terminal"})
+        apply_ship_event(
+            ship, {"event": "Undocked", "StationName": "Voltaire Terminal"}
+        )
         apply_ship_event(ship, {"event": "Music", "MusicTrack": "Combat_Dogfight"})
 
         self.assertEqual(ship.status, "in_undocking")
 
         apply_ship_event(
             ship,
-            {"event": "ReceiveText", "Message": "$STATION_NoFireZone_exited;", "Channel": "npc"},
+            {
+                "event": "ReceiveText",
+                "Message": "$STATION_NoFireZone_exited;",
+                "Channel": "npc",
+            },
         )
 
         self.assertEqual(ship.status, "in_space")
         self.assertIsNone(ship.station)
 
     def test_carrier_exploration_marks_manual_launch_resume(self) -> None:
-        ship = ShipState(system="HIP 17597", station="Stronghold Carrier", status="in_station")
+        ship = ShipState(
+            system="HIP 17597", station="Stronghold Carrier", status="in_station"
+        )
 
         apply_ship_event(
             ship,
-            {"event": "Undocked", "StationName": "Stronghold Carrier", "StationType": "SurfaceStation"},
+            {
+                "event": "Undocked",
+                "StationName": "Stronghold Carrier",
+                "StationType": "SurfaceStation",
+            },
         )
 
         self.assertEqual(ship.status, "in_undocking")
@@ -4876,7 +5653,9 @@ class ControlRoomEventReducerTests(unittest.TestCase):
 
     def test_apply_ship_event_fsd_sco(self) -> None:
         ship = ShipState()
-        apply_ship_event(ship, self._loadout_ev("int_hyperdrive_overcharge_size5_class5"))
+        apply_ship_event(
+            ship, self._loadout_ev("int_hyperdrive_overcharge_size5_class5")
+        )
         self.assertEqual(ship.fsd_type, "sco")
         self.assertEqual(ship.supercharge_multiplier, 4)
 
@@ -4884,7 +5663,9 @@ class ControlRoomEventReducerTests(unittest.TestCase):
         ship = ShipState()
         apply_ship_event(
             ship,
-            self._loadout_ev("int_hyperdrive_overcharge_size8_class5_overchargebooster_mkii"),
+            self._loadout_ev(
+                "int_hyperdrive_overcharge_size8_class5_overchargebooster_mkii"
+            ),
         )
         self.assertEqual(ship.fsd_type, "overcharge_mkii")
         self.assertEqual(ship.supercharge_multiplier, 6)
@@ -4926,14 +5707,18 @@ class ControlRoomFailureMessageTests(unittest.TestCase):
         self.assertIn("press e to edit", suggestion or "")
 
     def test_wine_helper_focus_failure_names_input_and_recovery_commands(self) -> None:
-        message, suggestion = describe_routine_exception(FocusFailed(FOCUS_FAILED_MESSAGE), self.app._config)
+        message, suggestion = describe_routine_exception(
+            FocusFailed(FOCUS_FAILED_MESSAGE), self.app._config
+        )
 
         self.assertEqual(message, f"Input to Elite failed: {FOCUS_FAILED_MESSAGE}")
         self.assertIn("set_input wine_helper", suggestion or "")
         self.assertIn("set_input foreground", suggestion or "")
 
     def test_unexpected_routine_exception_shows_its_error(self) -> None:
-        message, suggestion = describe_routine_exception(ValueError("boom"), self.app._config)
+        message, suggestion = describe_routine_exception(
+            ValueError("boom"), self.app._config
+        )
 
         self.assertEqual(message, "Routine hit an unexpected error: boom.")
         self.assertIn("ACTIVITY", suggestion or "")
@@ -4986,7 +5771,9 @@ class ControlRoomFailureMessageTests(unittest.TestCase):
         app._active_routine_name = "haul"
         app._routine_worker = newer_worker
 
-        with patch("edcr.control_room.workers.get_current_worker", return_value=_Worker()):
+        with patch(
+            "edcr.control_room.workers.get_current_worker", return_value=_Worker()
+        ):
             run_routine_thread(app, lambda: None)
 
         self.assertIn("Routine cancelled.", "\n".join(app.logged))
@@ -5030,7 +5817,9 @@ class ControlRoomFailureMessageTests(unittest.TestCase):
             ),
         )
 
-        with patch("edcr.control_room.workers.get_current_worker", return_value=_Worker()):
+        with patch(
+            "edcr.control_room.workers.get_current_worker", return_value=_Worker()
+        ):
             run_routine_thread(app, lambda: result)
 
         joined = "\n".join(app.logged)
@@ -5050,7 +5839,9 @@ class ControlRoomFailureMessageTests(unittest.TestCase):
 
 
 class ControlRoomPromptStateTests(unittest.TestCase):
-    def test_advance_haul_prompt_progresses_from_station_1_buying_to_station_1(self) -> None:
+    def test_advance_haul_prompt_progresses_from_station_1_buying_to_station_1(
+        self,
+    ) -> None:
         prompt_state = PromptState(
             haul_params={"station_1_buying": ""},
             haul_prompt_defaults={"station_1": "Jameson Memorial"},
@@ -5079,7 +5870,9 @@ class ControlRoomPromptStateTests(unittest.TestCase):
             ),
         )
         assert transition.ui_state is not None
-        self.assertEqual(transition.ui_state.placeholder, "station 1 (Enter = Jameson Memorial)...")
+        self.assertEqual(
+            transition.ui_state.placeholder, "station 1 (Enter = Jameson Memorial)..."
+        )
         self.assertEqual(transition.ui_state.value, "Jameson Memorial")
 
     def test_advance_haul_prompt_rejects_missing_station_2_name(self) -> None:
@@ -5156,9 +5949,13 @@ class ControlRoomPromptStateTests(unittest.TestCase):
 
         self.assertEqual(prompt_state.haul_prompt_step, "station_1_buying")
         self.assertEqual(prompt_state.haul_params["station_1_buying"], "Gold")
-        self.assertEqual(prompt_state.haul_params["route_profit_per_trip"], "17,435,380 Cr")
+        self.assertEqual(
+            prompt_state.haul_params["route_profit_per_trip"], "17,435,380 Cr"
+        )
         self.assertEqual(prompt_state.haul_prompt_raw_command, "haul gold")
-        self.assertEqual(ui_state.placeholder, "station 1 buying (Enter = Aluminium)...")
+        self.assertEqual(
+            ui_state.placeholder, "station 1 buying (Enter = Aluminium)..."
+        )
         self.assertEqual(ui_state.value, "Aluminium")
 
     def test_resolve_haul_confirm_prompt_updates_prompt_state(self) -> None:
@@ -5195,7 +5992,9 @@ class ControlRoomPromptStateTests(unittest.TestCase):
         self.assertEqual(prompt_state.haul_prompt_raw_command, "")
         self.assertFalse(prompt_state.haul_prompt_skip_delay)
 
-    def test_begin_and_resolve_destination_prompt_use_explicit_prompt_state(self) -> None:
+    def test_begin_and_resolve_destination_prompt_use_explicit_prompt_state(
+        self,
+    ) -> None:
         prompt_state = PromptState()
 
         default_settle = control_room_prompts.begin_destination_prompt(
@@ -5250,7 +6049,9 @@ class HaulRunHistoryTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmpdir.cleanup)
-        self.app = _HarnessApp(_make_context(Path(self.tmpdir.name)), write_state_file=write_text_plain)
+        self.app = _HarnessApp(
+            _make_context(Path(self.tmpdir.name)), write_state_file=write_text_plain
+        )
         self.app._tts = _FakeTTS()
         self.app._ship.status = "in_station"
         self.app._ship.station = "Alpha"
@@ -5261,9 +6062,13 @@ class HaulRunHistoryTests(unittest.TestCase):
 
     def start(self) -> None:
         self.app._start_haul_stats(
-            tracking=False,station_1_buying="Gold", station_2_buying="Silver",
-                                    station_1="Alpha", station_2="Beta",
-                                    expected_profit_per_trip_text="100")
+            tracking=False,
+            station_1_buying="Gold",
+            station_2_buying="Silver",
+            station_1="Alpha",
+            station_2="Beta",
+            expected_profit_per_trip_text="100",
+        )
 
     def event(self, name: str, station: str, second: int, **fields) -> None:
         self.app._time_fn = lambda: 100.0 + second
@@ -5274,6 +6079,7 @@ class HaulRunHistoryTests(unittest.TestCase):
 
     def rows(self):
         from edcr.haul_history import load_runs
+
         rows, skipped = load_runs(self.path)
         self.assertEqual(skipped, 0)
         return rows
@@ -5282,17 +6088,24 @@ class HaulRunHistoryTests(unittest.TestCase):
         self.event("MarketBuy", "Alpha", offset + 0, Type="gold", Count=4, TotalCost=40)
         self.event("MarketBuy", "Alpha", offset + 1, Type="gold", Count=1, TotalCost=10)
         self.event("Undocked", "Alpha", offset + 2)
-        self.event("MarketSell", "Beta", offset + 10, Type="gold", Count=5, TotalSale=100)
-        self.event("MarketBuy", "Beta", offset + 11, Type="silver", Count=5, TotalCost=20)
+        self.event(
+            "MarketSell", "Beta", offset + 10, Type="gold", Count=5, TotalSale=100
+        )
+        self.event(
+            "MarketBuy", "Beta", offset + 11, Type="silver", Count=5, TotalCost=20
+        )
         self.event("Undocked", "Beta", offset + 12)
         self.event("Docked", "Alpha", offset + 20, StationName="Alpha")
-        self.event("MarketSell", "Alpha", offset + 21, Type="silver", Count=5, TotalSale=70)
+        self.event(
+            "MarketSell", "Alpha", offset + 21, Type="silver", Count=5, TotalSale=70
+        )
         row = self.rows()[-1]
         self.assertEqual((row["cost"], row["revenue"]), (70, 170))
         self.assertEqual(row["profit"], self.app._haul_stats.last_run_profit)
 
     def run_worker(self, fn, *, cancelled=False) -> None:
         from types import SimpleNamespace
+
         worker = SimpleNamespace(is_cancelled=cancelled)
         self.app._active_routine_name = "haul"
         self.app._routine_active = True
@@ -5303,16 +6116,22 @@ class HaulRunHistoryTests(unittest.TestCase):
     def failure_result(self):
         return RoutineResult(
             action="MarketBuy",
-            dispatch=ActionDispatchResult(action="MarketBuy", status="error", reason="services not confirmed"),
+            dispatch=ActionDispatchResult(
+                action="MarketBuy", status="error", reason="services not confirmed"
+            ),
             details={"phase": "open_market"},
         )
 
     def test_failed_buy_before_first_trade_records_status_and_warnings(self) -> None:
-        (self.app._journal_dir / "Status.json").write_text('{"Flags": 9, "GuiFocus": 5}')
+        (self.app._journal_dir / "Status.json").write_text(
+            '{"Flags": 9, "GuiFocus": 5}'
+        )
         self.app._announce_tts(AnnouncementId.HAUL_CARGO_STATE_STALE, cargo_count=5)
         self.run_worker(self.failure_result)
-        row, = self.rows()
-        self.assertEqual((row["status"], row["profit"], row["events"]), ("aborted", 0, []))
+        (row,) = self.rows()
+        self.assertEqual(
+            (row["status"], row["profit"], row["events"]), ("aborted", 0, [])
+        )
         self.assertEqual(row["failure"]["step"], "open_market")
         self.assertEqual(row["failure"]["action"], "MarketBuy")
         self.assertEqual(row["failure"]["reason"], "services not confirmed")
@@ -5330,22 +6149,30 @@ class HaulRunHistoryTests(unittest.TestCase):
         self.assertNotIn("failure", self.rows()[-1])
         self.assertEqual(self.rows()[-1]["warnings"], [])
 
-    def test_failure_without_status_or_phase_still_records_action_and_realized_trades(self) -> None:
+    def test_failure_without_status_or_phase_still_records_action_and_realized_trades(
+        self,
+    ) -> None:
         self.event("MarketBuy", "Alpha", 0, Type="gold", Count=4, TotalCost=40)
-        (self.app._journal_dir / "Status.json").write_text('{')
-        result = RoutineResult(action="MarketBuy", dispatch=ActionDispatchResult(
-            action="MarketBuy", status="error", reason="failed"))
+        (self.app._journal_dir / "Status.json").write_text("{")
+        result = RoutineResult(
+            action="MarketBuy",
+            dispatch=ActionDispatchResult(
+                action="MarketBuy", status="error", reason="failed"
+            ),
+        )
         self.run_worker(lambda: result)
-        row, = self.rows()
+        (row,) = self.rows()
         self.assertEqual(row["profit"], -40)
         self.assertEqual(self.app._haul_stats.accumulated_profit, -40)
         self.assertEqual(row["failure"]["step"], "MarketBuy")
         self.assertIsNone(row["failure"]["gui_focus"])
         self.assertIsNone(row["failure"]["status_flags"])
 
-    def test_failure_before_any_trade_or_warning_creates_a_row_without_status_file(self) -> None:
+    def test_failure_before_any_trade_or_warning_creates_a_row_without_status_file(
+        self,
+    ) -> None:
         self.run_worker(self.failure_result)
-        row, = self.rows()
+        (row,) = self.rows()
         self.assertEqual(row["warnings"], [])
         self.assertEqual(row["failure"]["warning_ids"], [])
         self.assertIsNone(row["failure"]["status_flags"])
@@ -5367,27 +6194,33 @@ class HaulRunHistoryTests(unittest.TestCase):
 
     def test_successful_routine_exit_does_not_mark_the_open_run_failed(self) -> None:
         self.event("MarketBuy", "Alpha", 0, Type="gold", Count=4, TotalCost=40)
-        self.run_worker(lambda: RoutineResult(
-            action="Haul", dispatch=ActionDispatchResult(action="Haul", status="ok")))
+        self.run_worker(
+            lambda: RoutineResult(
+                action="Haul", dispatch=ActionDispatchResult(action="Haul", status="ok")
+            )
+        )
         self.assertEqual(self.rows(), [])
         self.assertTrue(self.app._haul_stats.suspended)
         self.assertNotIn("failure", self.app._haul_stats.current_run)
 
     def test_exception_ends_haul_as_failure_and_survives_restart(self) -> None:
         from edcr.control_room.persistence import load_saved_state
+
         self.event("MarketBuy", "Alpha", 0, Type="gold", Count=4, TotalCost=40)
 
         def broken_input():
             raise RuntimeError("input helper disconnected")
 
         self.run_worker(broken_input)
-        row, = self.rows()
+        (row,) = self.rows()
         self.assertEqual(row["status"], "aborted")
         self.assertEqual(row["failure"]["step"], "RuntimeError")
         self.assertEqual(row["failure"]["reason"], "input helper disconnected")
         self.assertEqual(row["failure"]["details"]["exception_type"], "RuntimeError")
         self.assertFalse(self.app._haul_stats.suspended)
-        restarted = _HarnessApp(_make_context(Path(self.tmpdir.name)), write_state_file=write_text_plain)
+        restarted = _HarnessApp(
+            _make_context(Path(self.tmpdir.name)), write_state_file=write_text_plain
+        )
         load_saved_state(restarted)
         self.assertEqual(self.rows(), [row])
 
@@ -5396,12 +6229,14 @@ class HaulRunHistoryTests(unittest.TestCase):
             raise OSError("input unavailable")
 
         self.run_worker(broken_input)
-        row, = self.rows()
+        (row,) = self.rows()
         self.assertEqual(row["failure"]["step"], "OSError")
         self.assertEqual(row["failure"]["reason"], "input unavailable")
         self.assertEqual(row["profit"], 0)
 
-    def test_cancelled_or_replaced_worker_exception_cannot_fail_current_run(self) -> None:
+    def test_cancelled_or_replaced_worker_exception_cannot_fail_current_run(
+        self,
+    ) -> None:
         self.event("MarketBuy", "Alpha", 0, Type="gold", Count=4, TotalCost=40)
         newer = object()
 
@@ -5420,20 +6255,32 @@ class HaulRunHistoryTests(unittest.TestCase):
         self.run_worker(cancelled_error, cancelled=True)
         self.assertTrue(self.app._haul_stats.suspended)
         self.app._stop_haul_stats()
-        row, = self.rows()
+        (row,) = self.rows()
         self.assertNotIn("failure", row)
 
-    def test_failure_retains_step_observations_separately_from_later_status(self) -> None:
-        (self.app._journal_dir / "Status.json").write_text('{"Flags": 0, "GuiFocus": 0}')
+    def test_failure_retains_step_observations_separately_from_later_status(
+        self,
+    ) -> None:
+        (self.app._journal_dir / "Status.json").write_text(
+            '{"Flags": 0, "GuiFocus": 0}'
+        )
         observations = {
-            "phase": "confirm_launch_menu", "attempt_count": 3,
-            "actual_gui_focus": 5, "expected_gui_focus": 0, "docked": True,
+            "phase": "confirm_launch_menu",
+            "attempt_count": 3,
+            "actual_gui_focus": 5,
+            "expected_gui_focus": 0,
+            "docked": True,
             "confirm_launch_timeout_s": 10.0,
         }
-        result = RoutineResult(action="Undock", dispatch=ActionDispatchResult(
-            action="Undock", status="error", reason="menu not confirmed"), details=observations)
+        result = RoutineResult(
+            action="Undock",
+            dispatch=ActionDispatchResult(
+                action="Undock", status="error", reason="menu not confirmed"
+            ),
+            details=observations,
+        )
         self.run_worker(lambda: result)
-        row, = self.rows()
+        (row,) = self.rows()
         failure = row["failure"]
         self.assertEqual(failure["details"], observations)
         self.assertEqual(failure["status_snapshot_source"], "post_failure_status_json")
@@ -5444,19 +6291,33 @@ class HaulRunHistoryTests(unittest.TestCase):
 
     def test_failure_details_are_bounded_and_json_safe(self) -> None:
         import json
-        result = RoutineResult(action="MarketBuy", dispatch=ActionDispatchResult(
-            action="MarketBuy", status="error", reason="failed"), details={
-                "phase": "open_market", "market_error": "x" * 10000,
-                "attempt_count": object(), "timeout_s": float("nan"),
-                "max_retries": 1 << 100, "actual_gui_focus": None,
+
+        result = RoutineResult(
+            action="MarketBuy",
+            dispatch=ActionDispatchResult(
+                action="MarketBuy", status="error", reason="failed"
+            ),
+            details={
+                "phase": "open_market",
+                "market_error": "x" * 10000,
+                "attempt_count": object(),
+                "timeout_s": float("nan"),
+                "max_retries": 1 << 100,
+                "actual_gui_focus": None,
                 "unknown_payload": {"nested": object()},
-            })
+            },
+        )
         self.run_worker(lambda: result)
-        row, = self.rows()
+        (row,) = self.rows()
         failure = row["failure"]
-        self.assertEqual(failure["details"], {
-            "phase": "open_market", "market_error": "x" * 512, "actual_gui_focus": None,
-        })
+        self.assertEqual(
+            failure["details"],
+            {
+                "phase": "open_market",
+                "market_error": "x" * 512,
+                "actual_gui_focus": None,
+            },
+        )
         self.assertEqual(failure["details_omitted_count"], 4)
         self.assertEqual(failure["details_truncated_fields"], ["market_error"])
         json.dumps(row, allow_nan=False)
@@ -5464,7 +6325,7 @@ class HaulRunHistoryTests(unittest.TestCase):
     def test_warning_before_first_buy_is_retained_on_completed_run(self) -> None:
         self.app._announce_tts(AnnouncementId.ROUTE_UNCONFIRMED)
         self.complete()
-        row, = self.rows()
+        (row,) = self.rows()
         self.assertEqual(row["warnings"], ["route_unconfirmed"])
         self.assertNotIn("failure", row)
 
@@ -5473,12 +6334,12 @@ class HaulRunHistoryTests(unittest.TestCase):
         self.run_worker(self.failure_result, cancelled=True)
         self.assertEqual(self.rows(), [])
         self.app._stop_haul_stats()
-        row, = self.rows()
+        (row,) = self.rows()
         self.assertNotIn("failure", row)
 
     def test_completed_run_retains_all_trades_and_top_ups(self) -> None:
         self.complete()
-        row, = self.rows()
+        (row,) = self.rows()
         self.assertEqual(row["status"], "completed")
         self.assertEqual((row["cost"], row["revenue"], row["profit"]), (70, 170, 100))
         self.assertEqual((row["expected_profit"], row["profit_delta"]), (100, 0))
@@ -5486,7 +6347,9 @@ class HaulRunHistoryTests(unittest.TestCase):
         self.assertEqual(row["duration_s"], 18)
         self.assertEqual(row["route"]["system_1"], "Sol")
         self.assertEqual(row["legs"][0]["market_buy_events"], 2)
-        self.assertEqual(row["legs"][0]["buys"][0], {"commodity": "gold", "tons": 4, "cost": 40})
+        self.assertEqual(
+            row["legs"][0]["buys"][0], {"commodity": "gold", "tons": 4, "cost": 40}
+        )
         self.assertEqual(len(row["events"]), 8)
         self.assertTrue(row["app_version"])
         self.app._stop_haul_stats()
@@ -5494,6 +6357,7 @@ class HaulRunHistoryTests(unittest.TestCase):
 
     def test_appended_run_invalidates_today_cache(self) -> None:
         from datetime import datetime, timezone
+
         now = datetime(2026, 11, 7, 13, tzinfo=timezone.utc)
         cache = self.app._haul_history_cache
         self.assertEqual(cache.current(self.path, now=now).count, 0)
@@ -5504,24 +6368,37 @@ class HaulRunHistoryTests(unittest.TestCase):
     def test_stop_partial_run_keeps_money_phase_and_warning_ids(self) -> None:
         self.event("MarketBuy", "Alpha", 0, Type="gold", Count=4, TotalCost=40)
         self.app._set_haul_phase("at_station_1_buy", 1)
-        for message in (AnnouncementId.HAUL_BUY_STILL_SHORT, AnnouncementId.HAUL_TOP_UP_UNAFFORDABLE,
-                        AnnouncementId.MARKET_BUY_NONE_AVAILABLE):
+        for message in (
+            AnnouncementId.HAUL_BUY_STILL_SHORT,
+            AnnouncementId.HAUL_TOP_UP_UNAFFORDABLE,
+            AnnouncementId.MARKET_BUY_NONE_AVAILABLE,
+        ):
             self.app._announce_tts(message, commodity_name="Gold", station_name="Alpha")
         self.app._stop_haul_stats()
-        row, = self.rows()
+        (row,) = self.rows()
         self.assertEqual(row["status"], "aborted")
         self.assertEqual(row["profit"], -40)
         self.assertEqual(row["reason"], "stats stopped")
         self.assertEqual(row["phase"], "at_station_1_buy")
-        self.assertEqual(row["warnings"], ["haul_buy_still_short", "haul_top_up_unaffordable", "market_buy_none_available"])
+        self.assertEqual(
+            row["warnings"],
+            [
+                "haul_buy_still_short",
+                "haul_top_up_unaffordable",
+                "market_buy_none_available",
+            ],
+        )
 
     def test_restart_flushes_saved_partial_run(self) -> None:
         from edcr.control_room.persistence import load_saved_state
+
         self.event("Undocked", "Alpha", 0)
         self.event("MarketSell", "Beta", 10, Type="gold", Count=2, TotalSale=50)
-        restarted = _HarnessApp(_make_context(Path(self.tmpdir.name)), write_state_file=write_text_plain)
+        restarted = _HarnessApp(
+            _make_context(Path(self.tmpdir.name)), write_state_file=write_text_plain
+        )
         load_saved_state(restarted)
-        row, = self.rows()
+        (row,) = self.rows()
         self.assertEqual(row["status"], "aborted")
         self.assertEqual(row["revenue"], 50)
         self.assertEqual(row["duration_s"], 10)
@@ -5531,6 +6408,7 @@ class HaulRunHistoryTests(unittest.TestCase):
 
     def test_clear_keeps_history_and_flushes_even_trade_free_departure(self) -> None:
         from edcr.control_room.persistence import clear_session_stats
+
         self.complete()
         self.event("Undocked", "Alpha", 25)
         clear_session_stats(self.app)
@@ -5542,32 +6420,40 @@ class HaulRunHistoryTests(unittest.TestCase):
     def test_new_haul_flushes_stale_run_and_initial_sale_is_not_lost(self) -> None:
         self.event("MarketSell", "Alpha", 0, Type="silver", Count=2, TotalSale=50)
         self.start()
-        row, = self.rows()
+        (row,) = self.rows()
         self.assertEqual(row["revenue"], 50)
         self.assertIn("not a clean run", row["reason"])
 
     def test_failed_append_survives_clear_and_restart(self) -> None:
         from edcr.control_room.persistence import clear_session_stats, load_saved_state
         from edcr.control_room_state import load_control_room_state
+
         self.event("MarketBuy", "Alpha", 0, Type="gold", Count=1, TotalCost=10)
         self.path.mkdir()  # Real filesystem failure, not a simulated successful write.
         self.app._stop_haul_stats()
         clear_session_stats(self.app)
         saved = load_control_room_state(self.app._state_path)
         self.assertEqual(saved.haul_pending_runs[0]["cost"], 10)
-        self.assertTrue(any("failed to append haul history" in text for text in self.app.logged))
+        self.assertTrue(
+            any("failed to append haul history" in text for text in self.app.logged)
+        )
         self.path.rmdir()
-        restarted = _HarnessApp(_make_context(Path(self.tmpdir.name)), write_state_file=write_text_plain)
+        restarted = _HarnessApp(
+            _make_context(Path(self.tmpdir.name)), write_state_file=write_text_plain
+        )
         load_saved_state(restarted)
-        row, = self.rows()
+        (row,) = self.rows()
         self.assertEqual(row["cost"], 10)
-        self.assertEqual(load_control_room_state(self.app._state_path).haul_pending_runs, [])
+        self.assertEqual(
+            load_control_room_state(self.app._state_path).haul_pending_runs, []
+        )
 
     def test_reader_skips_torn_invalid_lines_and_deduplicates_retries(self) -> None:
         import json
         from edcr.haul_history import append_run, load_runs
+
         self.complete()
-        row, = self.rows()
+        (row,) = self.rows()
         with self.path.open("ab") as handle:
             handle.write(b'[]\n{"schema":')
         self.assertTrue(append_run(self.path, row, self.app._log))
@@ -5586,11 +6472,12 @@ class HaulRunHistoryTests(unittest.TestCase):
         self.app._resume_haul_stats()
         self.event("MarketBuy", "Beta", 50, Type="silver", Count=1, TotalCost=5)
         self.app._stop_haul_stats()
-        row, = self.rows()
+        (row,) = self.rows()
         self.assertEqual(row["duration_s"], 20)
 
     def suspend_mid_run(self) -> None:
         from edcr.control_room.workers import clear_routine
+
         self.event("MarketBuy", "Alpha", 0, Type="gold", Count=5, TotalCost=50)
         self.event("Undocked", "Alpha", 2)
         self.event("MarketSell", "Beta", 10, Type="gold", Count=5, TotalSale=100)
@@ -5611,7 +6498,7 @@ class HaulRunHistoryTests(unittest.TestCase):
         self.start()
         self.event("Docked", "Alpha", 38, StationName="Alpha")
         self.event("MarketSell", "Alpha", 39, Type="silver", Count=5, TotalSale=70)
-        row, = self.rows()
+        (row,) = self.rows()
         self.assertEqual(row["status"], "completed")
         self.assertFalse(row["partial_start"])
         self.assertEqual((row["cost"], row["revenue"], row["profit"]), (70, 170, 100))
@@ -5619,25 +6506,32 @@ class HaulRunHistoryTests(unittest.TestCase):
         self.assertEqual(row["duration_s"], 21)
         self.assertEqual(self.app._haul_stats.completed_runs, 1)
 
-    def test_continuing_after_docking_at_station_one_by_hand_completes_on_the_sale(self) -> None:
+    def test_continuing_after_docking_at_station_one_by_hand_completes_on_the_sale(
+        self,
+    ) -> None:
         self.suspend_mid_run()
         # Docked at Alpha by hand while the haul was ended, so no `Docked` reached the stats.
         self.app._time_fn = lambda: 130.0
         self.start()
         self.event("MarketSell", "Alpha", 39, Type="silver", Count=5, TotalSale=70)
-        row, = self.rows()
+        (row,) = self.rows()
         self.assertEqual(row["status"], "completed")
         self.assertEqual(row["profit"], 100)
         # The run time stops where the haul ended; the hand-flown docking is not counted.
         self.assertEqual(row["duration_s"], 13)
         self.assertEqual(self.app._haul_stats.completed_runs, 1)
 
-    def test_continuing_a_run_already_sold_at_station_one_completes_it_at_once(self) -> None:
+    def test_continuing_a_run_already_sold_at_station_one_completes_it_at_once(
+        self,
+    ) -> None:
         from edcr.control_room.workers import clear_routine
+
         self.suspend_mid_run()
         self.app._time_fn = lambda: 130.0
         self.start()
-        self.app._haul_stats.docked_back_at_station_1 = False  # as before the fix: the sale did not close the run
+        self.app._haul_stats.docked_back_at_station_1 = (
+            False  # as before the fix: the sale did not close the run
+        )
         self.event("MarketSell", "Alpha", 39, Type="silver", Count=5, TotalSale=70)
         self.app._time_fn = lambda: 145.0
         self.app._active_routine_name = "haul"
@@ -5647,7 +6541,7 @@ class HaulRunHistoryTests(unittest.TestCase):
 
         self.start()
 
-        row, = self.rows()
+        (row,) = self.rows()
         self.assertEqual(row["status"], "completed")
         self.assertEqual(row["profit"], 100)
         self.assertEqual(self.app._haul_stats.completed_runs, 1)
@@ -5656,25 +6550,30 @@ class HaulRunHistoryTests(unittest.TestCase):
         self.suspend_mid_run()
         self.app._time_fn = lambda: 130.0
         self.app._start_haul_stats(
-            tracking=False,station_1_buying="Gold", station_2_buying="Silver",
-                                    station_1="Alpha", station_2="Gamma",
-                                    expected_profit_per_trip_text="100")
-        row, = self.rows()
+            tracking=False,
+            station_1_buying="Gold",
+            station_2_buying="Silver",
+            station_1="Alpha",
+            station_2="Gamma",
+            expected_profit_per_trip_text="100",
+        )
+        (row,) = self.rows()
         self.assertEqual(row["status"], "aborted")
         self.assertEqual(row["duration_s"], 13)
         self.assertEqual(row["profit"], 30)
         self.assertFalse(self.app._haul_stats.suspended)
 
-    def test_unplanned_station_trade_is_preserved_with_unknown_expectation(self) -> None:
+    def test_unplanned_station_trade_is_preserved_with_unknown_expectation(
+        self,
+    ) -> None:
         self.app._haul_stats.expected_profit_per_trip = None
         self.event("MarketBuy", "Other station", 0, Type="gold", Count=1, TotalCost=10)
         self.app._stop_haul_stats()
-        row, = self.rows()
+        (row,) = self.rows()
         self.assertEqual(row["legs"][0]["station"], "Other station")
         self.assertEqual(row["cost"], 10)
         self.assertIsNone(row["expected_profit"])
         self.assertIsNone(row["profit_delta"])
-
 
     def test_resumed_remainder_is_aborted_before_clean_run(self) -> None:
         self.app._ship.station = "Beta"
@@ -5687,11 +6586,15 @@ class HaulRunHistoryTests(unittest.TestCase):
         aborted, completed = self.rows()
         self.assertEqual(aborted["status"], "aborted")
         self.assertIn("not a clean run", aborted["reason"])
-        self.assertEqual((aborted["cost"], aborted["revenue"], aborted["profit"]), (20, 90, 70))
+        self.assertEqual(
+            (aborted["cost"], aborted["revenue"], aborted["profit"]), (20, 90, 70)
+        )
         self.assertEqual(completed["status"], "completed")
         self.assertEqual(completed["profit"], self.app._haul_stats.last_run_profit)
 
-    def test_resumed_remainder_without_sale_is_aborted_before_station_one_buy(self) -> None:
+    def test_resumed_remainder_without_sale_is_aborted_before_station_one_buy(
+        self,
+    ) -> None:
         self.app._ship.station = "Beta"
         self.start()
         self.event("MarketSell", "Beta", 0, Type="gold", Count=2, TotalSale=50)
@@ -5723,9 +6626,21 @@ class HaulStatsCommandTests(unittest.TestCase):
     def test_stats_includes_journal_trades_when_no_runs_were_recorded(self):
         from datetime import datetime, timezone
         from edcr.control_room.commands import cmd_stats
+
         path = Path(self.directory.name) / "Journal.2026-11-01T100000.01.log"
-        path.write_text(json.dumps({"event": "MarketSell", "timestamp": "2026-11-01T10:00:00Z",
-                                   "Type": "gold", "Count": 2, "TotalSale": 50, "AvgPricePaid": 10}) + "\n")
+        path.write_text(
+            json.dumps(
+                {
+                    "event": "MarketSell",
+                    "timestamp": "2026-11-01T10:00:00Z",
+                    "Type": "gold",
+                    "Count": 2,
+                    "TotalSale": 50,
+                    "AvgPricePaid": 10,
+                }
+            )
+            + "\n"
+        )
         cmd_stats(self.app, "all", now=datetime(2026, 11, 2, tzinfo=timezone.utc))
         output = "\n".join(self.app.logged)
         self.assertIn("no haul runs recorded yet", output)
@@ -5734,7 +6649,9 @@ class HaulStatsCommandTests(unittest.TestCase):
         self.app._journal_dir = None
         self.app.logged.clear()
         cmd_stats(self.app, "all", now=datetime(2026, 11, 2, tzinfo=timezone.utc))
-        self.assertIn("[dim]All trading (journal): unavailable", "\n".join(self.app.logged))
+        self.assertIn(
+            "[dim]All trading (journal): unavailable", "\n".join(self.app.logged)
+        )
 
     def test_usage_and_help_are_available(self):
         self.app._dispatch_command("stats yesterday")
@@ -5745,16 +6662,40 @@ class HaulStatsCommandTests(unittest.TestCase):
     def test_populated_summary_keeps_aborted_and_expected_values_separate(self):
         from datetime import datetime, timezone
         from edcr.control_room.commands import cmd_stats
-        rows = [dict(schema=1, kind="two_way", status=status, started_at="2026-11-01T10:00:00Z",
-                     ended_at=("2026-11-01T11:00:00Z" if status == "completed" else "2026-11-01T12:00:00Z"), cost=100, revenue=revenue,
-                     duration_s=3600, expected_profit=50,
-                     route={"station_1": "[red]Alpha", "station_2": "Beta"}, legs=[])
-                for status, revenue in (("completed", 150), ("aborted", 0))]
-        self.path.write_text("\n".join(json.dumps(row) for row in rows) + "\ninvalid\n", encoding="utf-8")
+
+        rows = [
+            dict(
+                schema=1,
+                kind="two_way",
+                status=status,
+                started_at="2026-11-01T10:00:00Z",
+                ended_at=(
+                    "2026-11-01T11:00:00Z"
+                    if status == "completed"
+                    else "2026-11-01T12:00:00Z"
+                ),
+                cost=100,
+                revenue=revenue,
+                duration_s=3600,
+                expected_profit=50,
+                route={"station_1": "[red]Alpha", "station_2": "Beta"},
+                legs=[],
+            )
+            for status, revenue in (("completed", 150), ("aborted", 0))
+        ]
+        self.path.write_text(
+            "\n".join(json.dumps(row) for row in rows) + "\ninvalid\n", encoding="utf-8"
+        )
         cmd_stats(self.app, "all", now=datetime(2026, 11, 2, tzinfo=timezone.utc))
         output = "\n".join(self.app.logged)
-        for expected in ("Completed: 1 runs | profit 50 CR", "Operator aborts: 1 runs | realized profit -100 CR", "Routine failures: 0 runs",
-                         "All-in: profit -50 CR", "Expected vs actual (1 completed runs)", "Skipped 1"):
+        for expected in (
+            "Completed: 1 runs | profit 50 CR",
+            "Operator aborts: 1 runs | realized profit -100 CR",
+            "Routine failures: 0 runs",
+            "All-in: profit -50 CR",
+            "Expected vs actual (1 completed runs)",
+            "Skipped 1",
+        ):
             self.assertIn(expected, output)
         self.assertIn(r"\[red]Alpha", output)
 

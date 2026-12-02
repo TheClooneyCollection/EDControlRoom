@@ -36,7 +36,9 @@ class IterationLogNamingTests(unittest.TestCase):
         )
         parsed = parse_iteration_log_filename(filename)
 
-        self.assertEqual(filename, "2026-06-11-13-45_____docs_____iteration-log-migration.md")
+        self.assertEqual(
+            filename, "2026-06-11-13-45_____docs_____iteration-log-migration.md"
+        )
         self.assertEqual(parsed.timestamp, "2026-06-11-13-45")
         self.assertEqual(parsed.area, "docs")
         self.assertEqual(parsed.title, "iteration-log-migration")
@@ -55,19 +57,27 @@ class IterationLogWorkflowTests(unittest.TestCase):
             )
 
             self.assertTrue(created.exists())
-            self.assertEqual(created.name, "2026-06-11-13-45_____docs_____iteration-log-migration.md")
+            self.assertEqual(
+                created.name, "2026-06-11-13-45_____docs_____iteration-log-migration.md"
+            )
             self.assertIn("- Area: `docs`", created.read_text(encoding="utf-8"))
             self.assertEqual(
-                next_iteration_number(logs_dir=logs_dir, baseline=LEGACY_SESSION_BASELINE),
+                next_iteration_number(
+                    logs_dir=logs_dir, baseline=LEGACY_SESSION_BASELINE
+                ),
                 LEGACY_SESSION_BASELINE + 2,
             )
 
     def test_render_iteration_archive_numbers_logs_from_baseline(self) -> None:
         with TemporaryDirectory() as tmp:
             logs_dir = Path(tmp)
-            first = logs_dir / "2026-06-11-13-45_____docs_____iteration-log-migration.md"
+            first = (
+                logs_dir / "2026-06-11-13-45_____docs_____iteration-log-migration.md"
+            )
             first.write_text("# Iteration Log\n\nFirst body.\n", encoding="utf-8")
-            second = logs_dir / "2026-06-11-13-50______ci______timing-threshold-follow-up.md"
+            second = (
+                logs_dir / "2026-06-11-13-50______ci______timing-threshold-follow-up.md"
+            )
             second.write_text("# Iteration Log\n\nSecond body.\n", encoding="utf-8")
 
             archive = render_iteration_archive(
@@ -102,7 +112,10 @@ class IterationLogWorkflowTests(unittest.TestCase):
             errors = validate_iteration_logs(logs_dir=logs_dir)
 
             self.assertEqual(len(iter_iteration_log_paths(logs_dir)), 3)
-            self.assertEqual([error.path.name for error in errors], [
-                "2026-06-11-16-16____haul____broken-name.md",
-                "bad.md",
-            ])
+            self.assertEqual(
+                [error.path.name for error in errors],
+                [
+                    "2026-06-11-16-16____haul____broken-name.md",
+                    "bad.md",
+                ],
+            )

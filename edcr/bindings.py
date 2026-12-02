@@ -90,7 +90,9 @@ def normalize_binding_token(token: str | None) -> str | None:
     return token
 
 
-def read_bindings(bindings_file: Path, keys_to_obtain: list[str] | None = None) -> tuple[dict[str, Binding], list[str]]:
+def read_bindings(
+    bindings_file: Path, keys_to_obtain: list[str] | None = None
+) -> tuple[dict[str, Binding], list[str]]:
     wanted = keys_to_obtain or REQUIRED_BINDINGS
     bindings_tree = parse(bindings_file)
     bindings_root = bindings_tree.getroot()
@@ -108,12 +110,18 @@ def read_bindings(bindings_file: Path, keys_to_obtain: list[str] | None = None) 
         primary = item[0] if len(item) > 0 else None
         secondary = item[1] if len(item) > 1 else None
 
-        if primary is not None and primary.attrib.get("Device", "").strip() == "Keyboard":
+        if (
+            primary is not None
+            and primary.attrib.get("Device", "").strip() == "Keyboard"
+        ):
             key = normalize_binding_token(primary.attrib.get("Key"))
             if len(primary) > 0:
                 modifier = normalize_binding_token(primary[0].attrib.get("Key"))
 
-        if secondary is not None and secondary.attrib.get("Device", "").strip() == "Keyboard":
+        if (
+            secondary is not None
+            and secondary.attrib.get("Device", "").strip() == "Keyboard"
+        ):
             key = normalize_binding_token(secondary.attrib.get("Key"))
             modifier = None
             if len(secondary) > 0:

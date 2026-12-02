@@ -12,7 +12,9 @@ class MacOSGamePaths(GamePaths):
             Path("~/Library/Application Support/CrossOver").expanduser(),
         ]
 
-    def _find_first_directory_match(self, patterns: list[str]) -> tuple[Path | None, dict[str, object]]:
+    def _find_first_directory_match(
+        self, patterns: list[str]
+    ) -> tuple[Path | None, dict[str, object]]:
         searched_roots: list[str] = []
         candidates: list[Path] = []
 
@@ -26,7 +28,11 @@ class MacOSGamePaths(GamePaths):
 
         candidates = sorted(set(candidates), key=lambda path: str(path))
         selected = candidates[0] if candidates else None
-        reason = "found candidate directory" if selected else "no matching directories found under CrossOver roots"
+        reason = (
+            "found candidate directory"
+            if selected
+            else "no matching directories found under CrossOver roots"
+        )
         return selected, {
             "searched_roots": searched_roots,
             "searched_patterns": patterns,
@@ -37,7 +43,9 @@ class MacOSGamePaths(GamePaths):
             "reason": reason,
         }
 
-    def _find_latest_file_match(self, patterns: list[str]) -> tuple[Path | None, dict[str, object]]:
+    def _find_latest_file_match(
+        self, patterns: list[str]
+    ) -> tuple[Path | None, dict[str, object]]:
         searched_roots: list[str] = []
         candidates: list[Path] = []
 
@@ -54,7 +62,11 @@ class MacOSGamePaths(GamePaths):
         if unique_candidates:
             selected = max(unique_candidates, key=lambda path: path.stat().st_mtime)
 
-        reason = "selected newest .binds file by mtime" if selected else "no .binds files found under CrossOver roots"
+        reason = (
+            "selected newest .binds file by mtime"
+            if selected
+            else "no .binds files found under CrossOver roots"
+        )
         return selected, {
             "searched_roots": searched_roots,
             "searched_patterns": patterns,

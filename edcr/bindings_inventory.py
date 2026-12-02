@@ -40,10 +40,14 @@ def list_bindings_files(bindings_dir: Path) -> list[BindingsFileEntry]:
         for path in bindings_dir.glob("*.binds")
         if path.is_file()
     ]
-    return sorted(entries, key=lambda entry: (-entry.modified_at.timestamp(), entry.name.lower()))
+    return sorted(
+        entries, key=lambda entry: (-entry.modified_at.timestamp(), entry.name.lower())
+    )
 
 
-def choose_bindings_file(entries: list[BindingsFileEntry], selector: str | None = None) -> BindingsFileEntry:
+def choose_bindings_file(
+    entries: list[BindingsFileEntry], selector: str | None = None
+) -> BindingsFileEntry:
     if not entries:
         raise ValueError("no .binds files found in detected bindings folder")
     if selector is None or selector == "latest":
@@ -102,9 +106,15 @@ def list_backup_files(backup_dir: Path = DEFAULT_BACKUP_DIR) -> list[BindingsFil
 def list_default_preset_files(bindings_file: Path) -> list[PresetFileEntry]:
     entries: list[PresetFileEntry] = []
     seen_paths: set[Path] = set()
-    anchor_root = Path(bindings_file.anchor) if bindings_file.anchor else bindings_file.parent
-    for control_schemes_dir in _control_schemes_dirs(bindings_file, anchor_root=anchor_root):
-        for path in sorted(control_schemes_dir.glob("*.binds"), key=lambda item: item.name.lower()):
+    anchor_root = (
+        Path(bindings_file.anchor) if bindings_file.anchor else bindings_file.parent
+    )
+    for control_schemes_dir in _control_schemes_dirs(
+        bindings_file, anchor_root=anchor_root
+    ):
+        for path in sorted(
+            control_schemes_dir.glob("*.binds"), key=lambda item: item.name.lower()
+        ):
             if not path.is_file() or path in seen_paths:
                 continue
             seen_paths.add(path)
@@ -115,7 +125,9 @@ def list_default_preset_files(bindings_file: Path) -> list[PresetFileEntry]:
                     preset_name=_read_preset_name(path),
                 )
             )
-    return sorted(entries, key=lambda entry: (entry.preset_name.lower(), entry.name.lower()))
+    return sorted(
+        entries, key=lambda entry: (entry.preset_name.lower(), entry.name.lower())
+    )
 
 
 def restore_bindings_file(source: Path, target: Path) -> None:
@@ -133,7 +145,9 @@ def apply_preset_to_bindings_file(source: Path, target: Path) -> None:
                 source_root.attrib[key] = target_root.attrib[key]
 
     ET.indent(source_tree, space="\t", level=0)
-    source_tree.write(target, encoding="utf-8", xml_declaration=True, short_empty_elements=True)
+    source_tree.write(
+        target, encoding="utf-8", xml_declaration=True, short_empty_elements=True
+    )
 
 
 def _control_schemes_dirs(bindings_file: Path, *, anchor_root: Path) -> list[Path]:

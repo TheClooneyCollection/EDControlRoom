@@ -103,7 +103,9 @@ class ShipControls:
         continuous_action_hold_s: float = 0.2,
         sleeper: Callable[[float], None] = sleep,
     ) -> ShipControls:
-        binding_lookup = load_binding_lookup(bindings_file, actions=actions or DEFAULT_SHIP_CONTROL_ACTIONS)
+        binding_lookup = load_binding_lookup(
+            bindings_file, actions=actions or DEFAULT_SHIP_CONTROL_ACTIONS
+        )
         return cls.from_binding_lookup(
             binding_lookup,
             input_controller,
@@ -128,7 +130,11 @@ class ShipControls:
             raise ValueError("total_s must be non-negative")
 
         is_continuous = action in CONTINUOUS_ACTIONS
-        default_hold_s = self._continuous_action_hold_s if is_continuous else self._minimum_action_hold_s
+        default_hold_s = (
+            self._continuous_action_hold_s
+            if is_continuous
+            else self._minimum_action_hold_s
+        )
         requested_hold_s = hold_s if hold_s is not None else default_hold_s
         planned_hold_s = max(self._minimum_action_hold_s, requested_hold_s)
 
@@ -146,7 +152,9 @@ class ShipControls:
             total_s=total_s,
         )
 
-    def tap_action(self, action: str, repeat: int = 1, hold_s: float = 0.0) -> ActionDispatchResult:
+    def tap_action(
+        self, action: str, repeat: int = 1, hold_s: float = 0.0
+    ) -> ActionDispatchResult:
         if repeat < 1:
             raise ValueError("repeat must be at least 1")
         if hold_s < 0:
@@ -164,10 +172,14 @@ class ShipControls:
         plan = self.plan_action(action, repeat=repeat, hold_s=hold_s, total_s=total_s)
         return self.tap_action(plan.action, repeat=plan.repeat, hold_s=plan.hold_s)
 
-    def set_speed_zero(self, repeat: int = 1, hold_s: float | None = None) -> ActionDispatchResult:
+    def set_speed_zero(
+        self, repeat: int = 1, hold_s: float | None = None
+    ) -> ActionDispatchResult:
         return self.dispatch_action("SetSpeedZero", repeat=repeat, hold_s=hold_s)
 
-    def set_speed_full(self, repeat: int = 1, hold_s: float | None = None) -> ActionDispatchResult:
+    def set_speed_full(
+        self, repeat: int = 1, hold_s: float | None = None
+    ) -> ActionDispatchResult:
         return self.dispatch_action("SetSpeed100", repeat=repeat, hold_s=hold_s)
 
     def roll_left(
@@ -176,7 +188,9 @@ class ShipControls:
         hold_s: float | None = None,
         total_s: float | None = None,
     ) -> ActionDispatchResult:
-        return self.dispatch_action("RollLeftButton", repeat=repeat, hold_s=hold_s, total_s=total_s)
+        return self.dispatch_action(
+            "RollLeftButton", repeat=repeat, hold_s=hold_s, total_s=total_s
+        )
 
     def roll_right(
         self,
@@ -184,57 +198,97 @@ class ShipControls:
         hold_s: float | None = None,
         total_s: float | None = None,
     ) -> ActionDispatchResult:
-        return self.dispatch_action("RollRightButton", repeat=repeat, hold_s=hold_s, total_s=total_s)
+        return self.dispatch_action(
+            "RollRightButton", repeat=repeat, hold_s=hold_s, total_s=total_s
+        )
 
-    def ui_select(self, repeat: int = 1, hold_s: float | None = None) -> ActionDispatchResult:
+    def ui_select(
+        self, repeat: int = 1, hold_s: float | None = None
+    ) -> ActionDispatchResult:
         return self.dispatch_action("UI_Select", repeat=repeat, hold_s=hold_s)
 
-    def focus_left_panel(self, repeat: int = 1, hold_s: float | None = None) -> ActionDispatchResult:
+    def focus_left_panel(
+        self, repeat: int = 1, hold_s: float | None = None
+    ) -> ActionDispatchResult:
         return self.dispatch_action("FocusLeftPanel", repeat=repeat, hold_s=hold_s)
 
-    def ui_back(self, repeat: int = 1, hold_s: float | None = None) -> ActionDispatchResult:
+    def ui_back(
+        self, repeat: int = 1, hold_s: float | None = None
+    ) -> ActionDispatchResult:
         return self.dispatch_action("UI_Back", repeat=repeat, hold_s=hold_s)
 
-    def ui_focus(self, repeat: int = 1, hold_s: float | None = None) -> ActionDispatchResult:
+    def ui_focus(
+        self, repeat: int = 1, hold_s: float | None = None
+    ) -> ActionDispatchResult:
         return self.dispatch_action("UIFocus", repeat=repeat, hold_s=hold_s)
 
-    def ui_left(self, repeat: int = 1, hold_s: float | None = None) -> ActionDispatchResult:
+    def ui_left(
+        self, repeat: int = 1, hold_s: float | None = None
+    ) -> ActionDispatchResult:
         return self.dispatch_action("UI_Left", repeat=repeat, hold_s=hold_s)
 
-    def ui_right(self, repeat: int = 1, hold_s: float | None = None) -> ActionDispatchResult:
+    def ui_right(
+        self, repeat: int = 1, hold_s: float | None = None
+    ) -> ActionDispatchResult:
         return self.dispatch_action("UI_Right", repeat=repeat, hold_s=hold_s)
 
-    def ui_up(self, repeat: int = 1, hold_s: float | None = None) -> ActionDispatchResult:
+    def ui_up(
+        self, repeat: int = 1, hold_s: float | None = None
+    ) -> ActionDispatchResult:
         return self.dispatch_action("UI_Up", repeat=repeat, hold_s=hold_s)
 
-    def ui_down(self, repeat: int = 1, hold_s: float | None = None) -> ActionDispatchResult:
+    def ui_down(
+        self, repeat: int = 1, hold_s: float | None = None
+    ) -> ActionDispatchResult:
         return self.dispatch_action("UI_Down", repeat=repeat, hold_s=hold_s)
 
-    def cycle_next_panel(self, repeat: int = 1, hold_s: float | None = None) -> ActionDispatchResult:
+    def cycle_next_panel(
+        self, repeat: int = 1, hold_s: float | None = None
+    ) -> ActionDispatchResult:
         return self.dispatch_action("CycleNextPanel", repeat=repeat, hold_s=hold_s)
 
-    def cycle_previous_panel(self, repeat: int = 1, hold_s: float | None = None) -> ActionDispatchResult:
+    def cycle_previous_panel(
+        self, repeat: int = 1, hold_s: float | None = None
+    ) -> ActionDispatchResult:
         return self.dispatch_action("CyclePreviousPanel", repeat=repeat, hold_s=hold_s)
 
-    def head_look_reset(self, repeat: int = 1, hold_s: float | None = None) -> ActionDispatchResult:
+    def head_look_reset(
+        self, repeat: int = 1, hold_s: float | None = None
+    ) -> ActionDispatchResult:
         return self.dispatch_action("HeadLookReset", repeat=repeat, hold_s=hold_s)
 
-    def boost(self, repeat: int = 1, hold_s: float | None = None) -> ActionDispatchResult:
+    def boost(
+        self, repeat: int = 1, hold_s: float | None = None
+    ) -> ActionDispatchResult:
         return self.dispatch_action("UseBoostJuice", repeat=repeat, hold_s=hold_s)
 
-    def deploy_hardpoint_toggle(self, repeat: int = 1, hold_s: float | None = None) -> ActionDispatchResult:
-        return self.dispatch_action("DeployHardpointToggle", repeat=repeat, hold_s=hold_s)
+    def deploy_hardpoint_toggle(
+        self, repeat: int = 1, hold_s: float | None = None
+    ) -> ActionDispatchResult:
+        return self.dispatch_action(
+            "DeployHardpointToggle", repeat=repeat, hold_s=hold_s
+        )
 
-    def hyper_super_combination(self, repeat: int = 1, hold_s: float | None = None) -> ActionDispatchResult:
-        return self.dispatch_action("HyperSuperCombination", repeat=repeat, hold_s=hold_s)
+    def hyper_super_combination(
+        self, repeat: int = 1, hold_s: float | None = None
+    ) -> ActionDispatchResult:
+        return self.dispatch_action(
+            "HyperSuperCombination", repeat=repeat, hold_s=hold_s
+        )
 
-    def supercruise(self, repeat: int = 1, hold_s: float | None = None) -> ActionDispatchResult:
+    def supercruise(
+        self, repeat: int = 1, hold_s: float | None = None
+    ) -> ActionDispatchResult:
         return self.dispatch_action("Supercruise", repeat=repeat, hold_s=hold_s)
 
-    def galaxy_map_open(self, repeat: int = 1, hold_s: float | None = None) -> ActionDispatchResult:
+    def galaxy_map_open(
+        self, repeat: int = 1, hold_s: float | None = None
+    ) -> ActionDispatchResult:
         return self.dispatch_action("GalaxyMapOpen", repeat=repeat, hold_s=hold_s)
 
-    def cam_zoom_in(self, repeat: int = 1, hold_s: float | None = None) -> ActionDispatchResult:
+    def cam_zoom_in(
+        self, repeat: int = 1, hold_s: float | None = None
+    ) -> ActionDispatchResult:
         return self.dispatch_action("CamZoomIn", repeat=repeat, hold_s=hold_s)
 
     def type_text(self, text: str, char_delay_s: float = 0.05) -> None:
@@ -252,4 +306,6 @@ class ShipControls:
         hold_s: float | None = None,
     ) -> ActionDispatchResult:
         plan = self.plan_action(f"raw:{key}", repeat=repeat, hold_s=hold_s)
-        return self._dispatcher.tap_key(key, modifier=modifier, repeat=plan.repeat, hold_s=plan.hold_s)
+        return self._dispatcher.tap_key(
+            key, modifier=modifier, repeat=plan.repeat, hold_s=plan.hold_s
+        )

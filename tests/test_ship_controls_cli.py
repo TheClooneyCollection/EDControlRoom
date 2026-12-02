@@ -23,12 +23,26 @@ class _FakeControls:
         self.calls: list[dict[str, object]] = []
         self.plans: list[dict[str, object]] = []
 
-    def plan_action(self, action: str, *, repeat: int = 1, hold_s: float | None = None, total_s: float | None = None):
-        self.plans.append({"action": action, "repeat": repeat, "hold_s": hold_s, "total_s": total_s})
+    def plan_action(
+        self,
+        action: str,
+        *,
+        repeat: int = 1,
+        hold_s: float | None = None,
+        total_s: float | None = None,
+    ):
+        self.plans.append(
+            {"action": action, "repeat": repeat, "hold_s": hold_s, "total_s": total_s}
+        )
         return type(
             "_Plan",
             (),
-            {"action": action, "repeat": 3 if total_s else repeat, "hold_s": 0.2 if hold_s is None else hold_s, "total_s": total_s},
+            {
+                "action": action,
+                "repeat": 3 if total_s else repeat,
+                "hold_s": 0.2 if hold_s is None else hold_s,
+                "total_s": total_s,
+            },
         )()
 
     def dispatch_action(
@@ -39,7 +53,9 @@ class _FakeControls:
         hold_s: float | None = None,
         total_s: float | None = None,
     ):
-        self.calls.append({"action": action, "repeat": repeat, "hold_s": hold_s, "total_s": total_s})
+        self.calls.append(
+            {"action": action, "repeat": repeat, "hold_s": hold_s, "total_s": total_s}
+        )
 
         class _Result:
             def __init__(self, payload: dict[str, object]) -> None:
@@ -54,14 +70,22 @@ class _FakeControls:
 
 class ShipControlsCliTests(unittest.TestCase):
     def test_parse_sequence_supports_per_step_fields(self) -> None:
-        steps = ship_controls._parse_sequence("SetSpeedZero; RollLeftButton total=0.45; UI_Select repeat=2 hold=0.1 delay=5")
+        steps = ship_controls._parse_sequence(
+            "SetSpeedZero; RollLeftButton total=0.45; UI_Select repeat=2 hold=0.1 delay=5"
+        )
 
         self.assertEqual(
             steps,
             [
-                ship_controls.SequenceStep(action="SetSpeedZero", repeat=None, hold_s=None, total_s=None),
-                ship_controls.SequenceStep(action="RollLeftButton", repeat=None, hold_s=None, total_s=0.45),
-                ship_controls.SequenceStep(action="UI_Select", repeat=2, hold_s=0.1, total_s=None, delay_s=5.0),
+                ship_controls.SequenceStep(
+                    action="SetSpeedZero", repeat=None, hold_s=None, total_s=None
+                ),
+                ship_controls.SequenceStep(
+                    action="RollLeftButton", repeat=None, hold_s=None, total_s=0.45
+                ),
+                ship_controls.SequenceStep(
+                    action="UI_Select", repeat=2, hold_s=0.1, total_s=None, delay_s=5.0
+                ),
             ],
         )
 
@@ -90,15 +114,31 @@ class ShipControlsCliTests(unittest.TestCase):
             },
         )()
 
-        with patch("tools.ship_controls.load_config_with_fallback", return_value=loaded), patch(
-            "tools.ship_controls.build_runtime_context",
-            return_value=runtime,
-        ), patch("tools.ship_controls.ShipControls.from_binding_lookup",
-            return_value=fake_controls,
-        ), patch("sys.stdout", new_callable=io.StringIO) as stdout, patch(
-            "sys.stderr", new_callable=io.StringIO
-        ) as stderr:
-            with patch("sys.argv", ["tools/ship_controls.py", "--action", "RollLeftButton", "--repeat", "2", "--hold-seconds", "0.1"]):
+        with (
+            patch("tools.ship_controls.load_config_with_fallback", return_value=loaded),
+            patch(
+                "tools.ship_controls.build_runtime_context",
+                return_value=runtime,
+            ),
+            patch(
+                "tools.ship_controls.ShipControls.from_binding_lookup",
+                return_value=fake_controls,
+            ),
+            patch("sys.stdout", new_callable=io.StringIO) as stdout,
+            patch("sys.stderr", new_callable=io.StringIO) as stderr,
+        ):
+            with patch(
+                "sys.argv",
+                [
+                    "tools/ship_controls.py",
+                    "--action",
+                    "RollLeftButton",
+                    "--repeat",
+                    "2",
+                    "--hold-seconds",
+                    "0.1",
+                ],
+            ):
                 exit_code = ship_controls.main()
 
         self.assertEqual(exit_code, 0)
@@ -137,23 +177,47 @@ class ShipControlsCliTests(unittest.TestCase):
             },
         )()
 
-        with patch("tools.ship_controls.load_config_with_fallback", return_value=loaded), patch(
-            "tools.ship_controls.build_runtime_context",
-            return_value=runtime,
-        ), patch("tools.ship_controls.ShipControls.from_binding_lookup",
-            return_value=fake_controls,
-        ), patch("sys.stdout", new_callable=io.StringIO) as stdout, patch(
-            "sys.stderr", new_callable=io.StringIO
-        ) as stderr:
-            with patch("sys.argv", ["tools/ship_controls.py", "--action", "RollLeftButton", "--total-seconds", "0.45"]):
+        with (
+            patch("tools.ship_controls.load_config_with_fallback", return_value=loaded),
+            patch(
+                "tools.ship_controls.build_runtime_context",
+                return_value=runtime,
+            ),
+            patch(
+                "tools.ship_controls.ShipControls.from_binding_lookup",
+                return_value=fake_controls,
+            ),
+            patch("sys.stdout", new_callable=io.StringIO) as stdout,
+            patch("sys.stderr", new_callable=io.StringIO) as stderr,
+        ):
+            with patch(
+                "sys.argv",
+                [
+                    "tools/ship_controls.py",
+                    "--action",
+                    "RollLeftButton",
+                    "--total-seconds",
+                    "0.45",
+                ],
+            ):
                 exit_code = ship_controls.main()
 
         self.assertEqual(exit_code, 0)
         self.assertEqual(
             fake_controls.calls,
-            [{"action": "RollLeftButton", "repeat": 1, "hold_s": None, "total_s": 0.45}],
+            [
+                {
+                    "action": "RollLeftButton",
+                    "repeat": 1,
+                    "hold_s": None,
+                    "total_s": 0.45,
+                }
+            ],
         )
-        self.assertIn("Planned RollLeftButton for total 0.45s as 3 activations at 0.20s each.", stderr.getvalue())
+        self.assertIn(
+            "Planned RollLeftButton for total 0.45s as 3 activations at 0.20s each.",
+            stderr.getvalue(),
+        )
         payload = json.loads(stdout.getvalue())
         self.assertEqual(payload["result"]["status"], "ok")
 
@@ -182,17 +246,24 @@ class ShipControlsCliTests(unittest.TestCase):
             },
         )()
 
-        with patch("tools.ship_controls.load_config_with_fallback", return_value=loaded), patch(
-            "tools.ship_controls.build_runtime_context",
-            return_value=runtime,
-        ), patch("tools.ship_controls.ShipControls.from_binding_lookup",
-            return_value=fake_controls,
-        ), patch("tools.ship_controls.sleep") as sleep_mock, patch(
-            "tools.ship_controls._sleep_with_countdown",
-            wraps=ship_controls._sleep_with_countdown,
-        ), patch("sys.stdout", new_callable=io.StringIO) as stdout, patch(
-            "sys.stderr", new_callable=io.StringIO
-        ) as stderr:
+        with (
+            patch("tools.ship_controls.load_config_with_fallback", return_value=loaded),
+            patch(
+                "tools.ship_controls.build_runtime_context",
+                return_value=runtime,
+            ),
+            patch(
+                "tools.ship_controls.ShipControls.from_binding_lookup",
+                return_value=fake_controls,
+            ),
+            patch("tools.ship_controls.sleep") as sleep_mock,
+            patch(
+                "tools.ship_controls._sleep_with_countdown",
+                wraps=ship_controls._sleep_with_countdown,
+            ),
+            patch("sys.stdout", new_callable=io.StringIO) as stdout,
+            patch("sys.stderr", new_callable=io.StringIO) as stderr,
+        ):
             with patch(
                 "sys.argv",
                 [
@@ -207,8 +278,18 @@ class ShipControlsCliTests(unittest.TestCase):
         self.assertEqual(
             fake_controls.calls,
             [
-                {"action": "SetSpeedZero", "repeat": 1, "hold_s": None, "total_s": None},
-                {"action": "RollLeftButton", "repeat": 1, "hold_s": None, "total_s": 0.45},
+                {
+                    "action": "SetSpeedZero",
+                    "repeat": 1,
+                    "hold_s": None,
+                    "total_s": None,
+                },
+                {
+                    "action": "RollLeftButton",
+                    "repeat": 1,
+                    "hold_s": None,
+                    "total_s": 0.45,
+                },
                 {"action": "UI_Select", "repeat": 2, "hold_s": 0.1, "total_s": None},
             ],
         )
@@ -247,15 +328,20 @@ class ShipControlsCliTests(unittest.TestCase):
             },
         )()
 
-        with patch("tools.ship_controls.load_config_with_fallback", return_value=loaded), patch(
-            "tools.ship_controls.build_runtime_context",
-            return_value=runtime,
-        ), patch(
-            "tools.ship_controls.ShipControls.from_binding_lookup",
-            return_value=fake_controls,
-        ), patch("tools.ship_controls.sleep") as sleep_mock, patch(
-            "sys.stdout", new_callable=io.StringIO
-        ) as stdout, patch("sys.stderr", new_callable=io.StringIO) as stderr:
+        with (
+            patch("tools.ship_controls.load_config_with_fallback", return_value=loaded),
+            patch(
+                "tools.ship_controls.build_runtime_context",
+                return_value=runtime,
+            ),
+            patch(
+                "tools.ship_controls.ShipControls.from_binding_lookup",
+                return_value=fake_controls,
+            ),
+            patch("tools.ship_controls.sleep") as sleep_mock,
+            patch("sys.stdout", new_callable=io.StringIO) as stdout,
+            patch("sys.stderr", new_callable=io.StringIO) as stderr,
+        ):
             with patch(
                 "sys.argv",
                 [
@@ -283,9 +369,10 @@ class ShipControlsCliTests(unittest.TestCase):
         self.assertEqual(sleep_mock.call_count, 2)
 
     def test_countdown_logs_to_stderr(self) -> None:
-        with patch("tools.ship_controls.sleep") as sleep_mock, patch(
-            "sys.stderr", new_callable=io.StringIO
-        ) as stderr:
+        with (
+            patch("tools.ship_controls.sleep") as sleep_mock,
+            patch("sys.stderr", new_callable=io.StringIO) as stderr,
+        ):
             ship_controls._sleep_with_countdown("RollLeftButton", 2.0)
 
         self.assertEqual(sleep_mock.call_count, 2)

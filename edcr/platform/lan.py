@@ -4,6 +4,7 @@ address on its own subnet.
 POSIX reads `ifconfig` (address and netmask). Windows has no stdlib call that lists netmasks, so it takes
 every address the host name resolves to and assumes a /24, the common home LAN size.
 """
+
 from __future__ import annotations
 
 import ipaddress
@@ -43,7 +44,9 @@ def hostname_interfaces(addresses: list[str]) -> list[ipaddress.IPv4Interface]:
     interfaces: list[ipaddress.IPv4Interface] = []
     for address in dict.fromkeys(addresses):
         try:
-            interfaces.append(ipaddress.IPv4Interface(f"{address}/{WINDOWS_ASSUMED_PREFIX}"))
+            interfaces.append(
+                ipaddress.IPv4Interface(f"{address}/{WINDOWS_ASSUMED_PREFIX}")
+            )
         except ValueError:
             continue
     return interfaces
@@ -51,7 +54,9 @@ def hostname_interfaces(addresses: list[str]) -> list[ipaddress.IPv4Interface]:
 
 def _run_ifconfig() -> str:
     try:
-        return subprocess.check_output(["ifconfig"], text=True, stderr=subprocess.DEVNULL, timeout=2)
+        return subprocess.check_output(
+            ["ifconfig"], text=True, stderr=subprocess.DEVNULL, timeout=2
+        )
     except (OSError, subprocess.SubprocessError):
         return ""
 
@@ -70,12 +75,15 @@ def local_ipv4_interfaces(platform: str) -> list[ipaddress.IPv4Interface]:
     return ifconfig_interfaces(_run_ifconfig())
 
 
-def preferred_addresses(addresses: list[str],
-                        local: Callable[[], list[ipaddress.IPv4Interface]]) -> list[str]:
+def preferred_addresses(
+    addresses: list[str], local: Callable[[], list[ipaddress.IPv4Interface]]
+) -> list[str]:
     """`addresses` with the ones on a subnet this machine is on first, otherwise in their given order."""
     if len(addresses) < 2:
         return list(addresses)
-    networks = [interface.network for interface in local() if not interface.ip.is_loopback]
+    networks = [
+        interface.network for interface in local() if not interface.ip.is_loopback
+    ]
 
     def on_our_subnet(address: str) -> bool:
         try:

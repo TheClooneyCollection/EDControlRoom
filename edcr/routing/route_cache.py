@@ -5,6 +5,7 @@ short route_id from a previous `/api/route-compare` response, and the server
 resolves it back to the full Route without a Spansh refetch. LRU-evicting so
 long-running sessions do not grow unbounded.
 """
+
 from __future__ import annotations
 
 import hashlib

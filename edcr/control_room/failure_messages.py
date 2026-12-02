@@ -24,10 +24,15 @@ def describe_routine_failure(
     result: RoutineResult,
     config: AppConfig,
 ) -> tuple[str, str | None]:
-    reason = (result.dispatch.reason or result.dispatch.status or "unknown error").strip()
+    reason = (
+        result.dispatch.reason or result.dispatch.status or "unknown error"
+    ).strip()
 
     if result.action == "RetractHardpoints":
-        return reason, "Retract hardpoints manually, check DeployHardpointToggle in Ship Controls > Weapons and Status.json, then retry the routine."
+        return (
+            reason,
+            "Retract hardpoints manually, check DeployHardpointToggle in Ship Controls > Weapons and Status.json, then retry the routine.",
+        )
 
     station_message = _describe_station_mismatch(reason, config)
     if station_message is not None:
@@ -96,7 +101,10 @@ def describe_routine_failure(
             error_text.render(config, "supercruise_exit_timeout_suggestion"),
         )
 
-    if reason == "docking request/grant was not observed before retry budget was exhausted":
+    if (
+        reason
+        == "docking request/grant was not observed before retry budget was exhausted"
+    ):
         return (
             error_text.render(config, "docking_request_timeout_message"),
             error_text.render(config, "docking_request_timeout_suggestion"),
@@ -108,10 +116,14 @@ def describe_routine_failure(
             error_text.render(config, "undocked_timeout_suggestion"),
         )
 
-    if reason.startswith("NoTrack music event was not observed within") or reason.startswith(
-        "NoTrack or carrier Exploration music event was not observed within"
-    ) or reason.startswith(
-        "NoTrack, no-fire-zone exit or carrier Exploration event was not observed within"
+    if (
+        reason.startswith("NoTrack music event was not observed within")
+        or reason.startswith(
+            "NoTrack or carrier Exploration music event was not observed within"
+        )
+        or reason.startswith(
+            "NoTrack, no-fire-zone exit or carrier Exploration event was not observed within"
+        )
     ):
         return (
             error_text.render(config, "no_track_timeout_message"),
@@ -121,19 +133,25 @@ def describe_routine_failure(
     return (_clean_reason(reason), None)
 
 
-def describe_routine_exception(exc: Exception, config: AppConfig) -> tuple[str, str | None]:
+def describe_routine_exception(
+    exc: Exception, config: AppConfig
+) -> tuple[str, str | None]:
     if isinstance(exc, (HelperError, BurstAborted)):
         return (
             error_text.render(config, "input_backend_failed_message", error=str(exc)),
             error_text.render(config, "input_backend_failed_suggestion"),
         )
     return (
-        error_text.render(config, "routine_unexpected_exception_message", error=str(exc)),
+        error_text.render(
+            config, "routine_unexpected_exception_message", error=str(exc)
+        ),
         error_text.render(config, "routine_unexpected_exception_suggestion"),
     )
 
 
-def _describe_station_mismatch(reason: str, config: AppConfig) -> tuple[str, str] | None:
+def _describe_station_mismatch(
+    reason: str, config: AppConfig
+) -> tuple[str, str] | None:
     match = _STATION_MISMATCH_RE.search(reason)
     if match is None:
         return None
@@ -167,7 +185,9 @@ def _describe_route_mismatch(reason: str, config: AppConfig) -> tuple[str, str] 
     )
 
 
-def _describe_market_target_mismatch(reason: str, config: AppConfig) -> tuple[str, str] | None:
+def _describe_market_target_mismatch(
+    reason: str, config: AppConfig
+) -> tuple[str, str] | None:
     match = _MARKET_NOT_FOUND_RE.search(reason)
     if match is not None:
         target = match.group("target")
@@ -176,7 +196,9 @@ def _describe_market_target_mismatch(reason: str, config: AppConfig) -> tuple[st
             error_text.render(config, "market_target_not_found_suggestion"),
         )
 
-    data_match = re.search(r"'(?P<target>.+)' matched navigation list but not market item data", reason)
+    data_match = re.search(
+        r"'(?P<target>.+)' matched navigation list but not market item data", reason
+    )
     if data_match is None:
         return None
     target = data_match.group("target")
@@ -186,7 +208,9 @@ def _describe_market_target_mismatch(reason: str, config: AppConfig) -> tuple[st
     )
 
 
-def _describe_trade_event_timeout(reason: str, config: AppConfig) -> tuple[str, str] | None:
+def _describe_trade_event_timeout(
+    reason: str, config: AppConfig
+) -> tuple[str, str] | None:
     match = _MARKET_EVENT_TIMEOUT_RE.search(reason)
     if match is None:
         return None

@@ -8,7 +8,10 @@ from edcr.control_room.protocol import SUPPORTED_MESSAGE_TYPES
 
 
 _SCHEMA_PATH = (
-    Path(__file__).resolve().parent.parent / "docs" / "schemas" / "control_room_message.schema.json"
+    Path(__file__).resolve().parent.parent
+    / "docs"
+    / "schemas"
+    / "control_room_message.schema.json"
 )
 
 
@@ -16,7 +19,9 @@ class ControlRoomMessageSchemaTests(unittest.TestCase):
     def test_schema_message_types_match_server_surface(self) -> None:
         schema = json.loads(_SCHEMA_PATH.read_text(encoding="utf-8"))
 
-        self.assertEqual(schema["properties"]["message_type"]["enum"], SUPPORTED_MESSAGE_TYPES)
+        self.assertEqual(
+            schema["properties"]["message_type"]["enum"], SUPPORTED_MESSAGE_TYPES
+        )
 
         schema_message_types = {
             block["if"]["properties"]["message_type"]["const"]
@@ -37,7 +42,9 @@ class ControlRoomMessageSchemaTests(unittest.TestCase):
             ["string", "null"],
         )
 
-    def test_capabilities_payload_schema_includes_runtime_auth_and_schema_fields(self) -> None:
+    def test_capabilities_payload_schema_includes_runtime_auth_and_schema_fields(
+        self,
+    ) -> None:
         schema = json.loads(_SCHEMA_PATH.read_text(encoding="utf-8"))
         payload = schema["$defs"]["response_capabilities_payload"]
 

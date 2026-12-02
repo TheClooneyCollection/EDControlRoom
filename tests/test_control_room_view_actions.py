@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import unittest
 
-from edcr.control_room.view_actions import MarketPanelViewActions, TradeRoutePickerViewActions
+from edcr.control_room.view_actions import (
+    MarketPanelViewActions,
+    TradeRoutePickerViewActions,
+)
 from edcr.inara.trade_routes import TradeRoute
 
 
@@ -54,7 +57,9 @@ class _TradeRouteDependencies:
         self.selected_index = index
 
     def selected_route(self) -> TradeRoute | None:
-        return next((route for route in self.routes if route.index == self.selected_index), None)
+        return next(
+            (route for route in self.routes if route.index == self.selected_index), None
+        )
 
     def set_picker_open(self, is_open: bool) -> None:
         self.open = is_open
@@ -113,8 +118,20 @@ class ControlRoomViewActionsTests(unittest.TestCase):
     def test_trade_route_actions_move_selection_and_close_picker(self) -> None:
         dependencies = _TradeRouteDependencies(
             routes=[
-                TradeRoute(index=1, from_station="A", from_system="Sol", to_station="B", to_system="Sol"),
-                TradeRoute(index=2, from_station="C", from_system="Achenar", to_station="D", to_system="Sol"),
+                TradeRoute(
+                    index=1,
+                    from_station="A",
+                    from_system="Sol",
+                    to_station="B",
+                    to_system="Sol",
+                ),
+                TradeRoute(
+                    index=2,
+                    from_station="C",
+                    from_system="Achenar",
+                    to_station="D",
+                    to_system="Sol",
+                ),
             ]
         )
         actions = TradeRoutePickerViewActions(dependencies)

@@ -8,7 +8,10 @@ import urllib.parse
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from edcr.haul_search_config import DEFAULT_HAUL_SEARCH_DEFAULTS_PATH, load_haul_search_config
+from edcr.haul_search_config import (
+    DEFAULT_HAUL_SEARCH_DEFAULTS_PATH,
+    load_haul_search_config,
+)
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _DEFAULT_PROFILE_DIR = _REPO_ROOT / "artifacts" / "playwright" / "inara-profile"
@@ -22,7 +25,9 @@ DEFAULT_TRADE_ROUTE_QUERY_PARAMS: dict[str, str] = {
     "pi15": "0",
 }
 
-DEFAULT_TRADE_ROUTE_SEARCH_PARAMS: dict[str, str] = load_haul_search_config(DEFAULT_HAUL_SEARCH_DEFAULTS_PATH)
+DEFAULT_TRADE_ROUTE_SEARCH_PARAMS: dict[str, str] = load_haul_search_config(
+    DEFAULT_HAUL_SEARCH_DEFAULTS_PATH
+)
 
 _LANDING_PAD_TO_QUERY = {
     "small": "1",
@@ -59,6 +64,7 @@ def parse_surface_stations(value: str, *, default: str) -> str | None:
     if not raw:
         return default
     return _SURFACE_STATIONS_ALIASES.get(raw)
+
 
 _ORDER_BY_TO_QUERY = {
     "best_profit": "0",
@@ -142,7 +148,9 @@ def route_flag_from_payload(value: object) -> bool:
 
 def manual_landing_from_payload(payload: Mapping[str, object], side: str) -> bool:
     """The `from` or `to` manual landing flag; `<side>_on_land` is its old name in saved routes."""
-    return route_flag_from_payload(payload.get(f"{side}_manual_landing", payload.get(f"{side}_on_land")))
+    return route_flag_from_payload(
+        payload.get(f"{side}_manual_landing", payload.get(f"{side}_on_land"))
+    )
 
 
 @dataclass(frozen=True)
@@ -192,14 +200,18 @@ def _clean_search_params(params: Mapping[str, str] | None) -> dict[str, str]:
         if value is None:
             continue
         cleaned[str(key)] = str(value).strip()
-    cleaned["include_round_trips"] = _as_bool_string(cleaned.get("include_round_trips", "true"))
+    cleaned["include_round_trips"] = _as_bool_string(
+        cleaned.get("include_round_trips", "true")
+    )
     cleaned["max_station_distance_ls"] = _normalize_max_station_distance_ls(
         cleaned.get("max_station_distance_ls", "")
     )
     return cleaned
 
 
-def build_trade_route_query_params(search_params: Mapping[str, str] | None = None) -> dict[str, str]:
+def build_trade_route_query_params(
+    search_params: Mapping[str, str] | None = None,
+) -> dict[str, str]:
     params = _clean_search_params(search_params)
     query_params = dict(DEFAULT_TRADE_ROUTE_QUERY_PARAMS)
     query_params["pi10"] = params["cargo_capacity"]
@@ -207,7 +219,9 @@ def build_trade_route_query_params(search_params: Mapping[str, str] | None = Non
     query_params["pi5"] = params["max_price_age_hours"]
     query_params["pi3"] = _LANDING_PAD_TO_QUERY.get(params["min_landing_pad"], "3")
     query_params["pi9"] = params["max_station_distance_ls"]
-    query_params["pi4"] = _SURFACE_STATIONS_TO_QUERY.get(params["use_surface_stations"], "1")
+    query_params["pi4"] = _SURFACE_STATIONS_TO_QUERY.get(
+        params["use_surface_stations"], "1"
+    )
     query_params["pi7"] = params["min_supply"]
     query_params["pi12"] = params["min_demand"]
     query_params["pi1"] = _ORDER_BY_TO_QUERY.get(params["order_by"], "4")
@@ -230,26 +244,47 @@ def parse_trade_routes_url(query_url: str) -> tuple[str, dict[str, str]]:
     query = urllib.parse.parse_qs(parsed.query)
     system_name = (query.get("ps1", [""])[0] or "").strip()
     if not system_name:
-        raise ValueError("Inara trade-route URL is missing the ps1 source-system parameter.")
+        raise ValueError(
+            "Inara trade-route URL is missing the ps1 source-system parameter."
+        )
 
     return system_name, {
-        "cargo_capacity": (query.get("pi10", [""])[0] or DEFAULT_TRADE_ROUTE_SEARCH_PARAMS["cargo_capacity"]).strip(),
-        "max_route_distance_ly": (query.get("pi2", [""])[0] or DEFAULT_TRADE_ROUTE_SEARCH_PARAMS["max_route_distance_ly"]).strip(),
-        "max_price_age_hours": (query.get("pi5", [""])[0] or DEFAULT_TRADE_ROUTE_SEARCH_PARAMS["max_price_age_hours"]).strip(),
+        "cargo_capacity": (
+            query.get("pi10", [""])[0]
+            or DEFAULT_TRADE_ROUTE_SEARCH_PARAMS["cargo_capacity"]
+        ).strip(),
+        "max_route_distance_ly": (
+            query.get("pi2", [""])[0]
+            or DEFAULT_TRADE_ROUTE_SEARCH_PARAMS["max_route_distance_ly"]
+        ).strip(),
+        "max_price_age_hours": (
+            query.get("pi5", [""])[0]
+            or DEFAULT_TRADE_ROUTE_SEARCH_PARAMS["max_price_age_hours"]
+        ).strip(),
         "min_landing_pad": _LANDING_PAD_FROM_QUERY.get(
             (query.get("pi3", [""])[0] or "").strip(),
             DEFAULT_TRADE_ROUTE_SEARCH_PARAMS["min_landing_pad"],
         ),
         "max_station_distance_ls": _normalize_max_station_distance_ls(
-            (query.get("pi9", [""])[0] or DEFAULT_TRADE_ROUTE_SEARCH_PARAMS["max_station_distance_ls"]).strip()
+            (
+                query.get("pi9", [""])[0]
+                or DEFAULT_TRADE_ROUTE_SEARCH_PARAMS["max_station_distance_ls"]
+            ).strip()
         ),
         "use_surface_stations": _SURFACE_STATIONS_FROM_QUERY.get(
             (query.get("pi4", [""])[0] or "").strip(),
             DEFAULT_TRADE_ROUTE_SEARCH_PARAMS["use_surface_stations"],
         ),
-        "min_supply": (query.get("pi7", [""])[0] or DEFAULT_TRADE_ROUTE_SEARCH_PARAMS["min_supply"]).strip(),
-        "min_demand": (query.get("pi12", [""])[0] or DEFAULT_TRADE_ROUTE_SEARCH_PARAMS["min_demand"]).strip(),
-        "include_round_trips": "true" if (query.get("pi8", [""])[0] or "").strip() == "1" else "false",
+        "min_supply": (
+            query.get("pi7", [""])[0] or DEFAULT_TRADE_ROUTE_SEARCH_PARAMS["min_supply"]
+        ).strip(),
+        "min_demand": (
+            query.get("pi12", [""])[0]
+            or DEFAULT_TRADE_ROUTE_SEARCH_PARAMS["min_demand"]
+        ).strip(),
+        "include_round_trips": "true"
+        if (query.get("pi8", [""])[0] or "").strip() == "1"
+        else "false",
         "order_by": _ORDER_BY_FROM_QUERY.get(
             (query.get("pi1", [""])[0] or "").strip(),
             DEFAULT_TRADE_ROUTE_SEARCH_PARAMS["order_by"],
@@ -296,13 +331,13 @@ def _extract_key_value_pairs(lines: list[str]) -> dict[str, str]:
         for label in _FIELD_LABELS:
             prefix = f"{label} "
             if line.startswith(prefix):
-                fields[label] = line[len(prefix):].strip()
+                fields[label] = line[len(prefix) :].strip()
                 break
         else:
             for alias, canonical_label in _FIELD_ALIASES.items():
                 prefix = f"{alias} "
                 if line.startswith(prefix):
-                    fields[canonical_label] = line[len(prefix):].strip()
+                    fields[canonical_label] = line[len(prefix) :].strip()
                     break
     return fields
 
@@ -316,7 +351,7 @@ def _extract_repeated_field_values(lines: list[str], label: str) -> list[str]:
             if not _FIELD_LABEL_RE.fullmatch(next_line):
                 values.append(next_line)
         elif line.startswith(prefix):
-                values.append(line[len(prefix):].strip())
+            values.append(line[len(prefix) :].strip())
     return values
 
 
@@ -332,7 +367,7 @@ def _extract_trade_commodity_values(lines: list[str], label: str) -> list[str]:
         elif line.startswith(metric_prefix):
             continue
         elif line.startswith(prefix):
-            values.append(line[len(prefix):].strip())
+            values.append(line[len(prefix) :].strip())
     return values
 
 
@@ -365,8 +400,12 @@ def _row_to_route(row: dict[str, Any]) -> TradeRoute:
     supply_values = _extract_repeated_field_values(lines, "SUPPLY")
     demand_values = _extract_repeated_field_values(lines, "DEMAND")
     # Inara lists the `from` station's block first; a one-way route has only the outbound buy and sell.
-    buy_prices = [_price(value) for value in _extract_repeated_field_values(lines, "BUY PRICE")]
-    sell_prices = [_price(value) for value in _extract_repeated_field_values(lines, "SELL PRICE")]
+    buy_prices = [
+        _price(value) for value in _extract_repeated_field_values(lines, "BUY PRICE")
+    ]
+    sell_prices = [
+        _price(value) for value in _extract_repeated_field_values(lines, "SELL PRICE")
+    ]
 
     return TradeRoute(
         index=int(row.get("index", 0) or 0),
@@ -377,7 +416,9 @@ def _row_to_route(row: dict[str, Any]) -> TradeRoute:
         source_buy_commodity=buy_commodities[0] if buy_commodities else None,
         target_buy_commodity=buy_commodities[-1] if len(buy_commodities) > 1 else None,
         from_station_distance=station_distances[0] if station_distances else None,
-        to_station_distance=station_distances[1] if len(station_distances) > 1 else None,
+        to_station_distance=station_distances[1]
+        if len(station_distances) > 1
+        else None,
         distance_from_system=fields.get("DISTANCE"),
         route_distance=fields.get("ROUTE DISTANCE"),
         profit_per_unit=fields.get("PROFIT PER UNIT"),
@@ -446,13 +487,17 @@ def _wait_for_route_rows(
             "inara_wait_rows_poll",
             attempt=attempt,
             row_count=len(rows),
-            first_row_text=(str(first_row.get("text", "")) if first_row is not None else ""),
+            first_row_text=(
+                str(first_row.get("text", "")) if first_row is not None else ""
+            ),
         )
         if rows:
             return rows
         if not challenge_logged and _challenge_present(page):
             challenge_logged = True
-            _emit_debug(debug_hook, "inara_wait_rows_challenge_detected", attempt=attempt)
+            _emit_debug(
+                debug_hook, "inara_wait_rows_challenge_detected", attempt=attempt
+            )
             if show_browser:
                 print(
                     "Inara access check detected. Complete it in the opened browser window; "
@@ -519,7 +564,9 @@ def fetch_trade_routes(
                 debug_hook,
                 "inara_fetch_rows_ready",
                 row_count=len(rows),
-                first_row_text=(str(first_row.get("text", "")) if first_row is not None else ""),
+                first_row_text=(
+                    str(first_row.get("text", "")) if first_row is not None else ""
+                ),
             )
             routes: list[TradeRoute] = []
             for row in rows:

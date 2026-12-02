@@ -1,4 +1,5 @@
 """Shared runtime types used by all routines (haul, travel, spansh route)."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass

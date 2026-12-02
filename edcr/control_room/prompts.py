@@ -119,9 +119,9 @@ def start_dest_prompt(
     )
     app._log(f"Destination: [bold]{escape(destination)}[/]")
     app._log(f"[dim]Galaxy-map settle seconds? (Enter = {default_settle:.1f})[/]")
-    app.query_one("#cmd", Input).placeholder = (
-        f"galaxy map settle seconds (Enter = {default_settle:.1f})..."
-    )
+    app.query_one(
+        "#cmd", Input
+    ).placeholder = f"galaxy map settle seconds (Enter = {default_settle:.1f})..."
 
 
 def begin_destination_prompt(
@@ -227,7 +227,9 @@ def saved_haul_defaults(
     if not defaults.get("station_1_system") and app._ship.system:
         defaults["station_1_system"] = app._ship.system
     if not defaults.get("galaxy_map_settle"):
-        defaults["galaxy_map_settle"] = str(app._config.controls.galaxy_map_settle_seconds)
+        defaults["galaxy_map_settle"] = str(
+            app._config.controls.galaxy_map_settle_seconds
+        )
     if not defaults.get("dock_timeout"):
         defaults["dock_timeout"] = str(app._config.controls.haul_dock_timeout_seconds)
     return defaults
@@ -287,12 +289,16 @@ def cancel_prompt_flow(
     if app._haul_confirm_buy_station:
         clear_haul_confirm_prompt(app._prompt_state)
         _set_prompt_input(app, placeholder=default_placeholder, prefill_active=False)
-        app._log(f"[yellow]{escape(source)} received — cancelling haul confirmation.[/]")
+        app._log(
+            f"[yellow]{escape(source)} received — cancelling haul confirmation.[/]"
+        )
         return True
     if app._dest_prompt_destination:
         clear_destination_prompt(app._prompt_state)
         _set_prompt_input(app, placeholder=default_placeholder, prefill_active=False)
-        app._log(f"[yellow]{escape(source)} received — cancelling destination prompt.[/]")
+        app._log(
+            f"[yellow]{escape(source)} received — cancelling destination prompt.[/]"
+        )
         return True
     return False
 
@@ -483,7 +489,9 @@ def begin_haul_prompt(
     prompt_state.haul_prompt_defaults = dict(haul_prompt_defaults)
     if prompt_for_commodity:
         prompt_state.haul_prompt_step = "station_1_buying"
-        default_commodity = prompt_state.haul_prompt_defaults.get("station_1_buying", "")
+        default_commodity = prompt_state.haul_prompt_defaults.get(
+            "station_1_buying", ""
+        )
         if default_commodity:
             return HaulPromptUiState(
                 placeholder=f"station 1 buying (Enter = {default_commodity})...",
@@ -579,7 +587,9 @@ def advance_haul_prompt(
         resolved = value.strip()
         prompt_state.haul_params["station_1"] = resolved
         prompt_state.haul_prompt_step = "station_1_system"
-        default_station_1_system = prompt_state.haul_prompt_defaults.get("station_1_system", "")
+        default_station_1_system = prompt_state.haul_prompt_defaults.get(
+            "station_1_system", ""
+        )
         station_log = (
             f"  Station 1: [cyan]{escape(resolved)}[/]"
             if resolved
@@ -626,7 +636,9 @@ def advance_haul_prompt(
             ),
             ui_state=HaulPromptUiState(
                 placeholder=f"station 1 manual landing? (Enter = {default_label})...",
-                value=_prefill_value_from_state(prompt_state, "station_1_manual_landing"),
+                value=_prefill_value_from_state(
+                    prompt_state, "station_1_manual_landing"
+                ),
             ),
         )
 
@@ -640,9 +652,13 @@ def advance_haul_prompt(
             return HaulPromptTransition(
                 log_lines=(f"[red]{escape(render_error('confirm_yes_no'))}[/]",),
             )
-        prompt_state.haul_params["station_1_manual_landing"] = "true" if parsed else "false"
+        prompt_state.haul_params["station_1_manual_landing"] = (
+            "true" if parsed else "false"
+        )
         prompt_state.haul_prompt_step = "station_2_buying"
-        default_station_2_buying = prompt_state.haul_prompt_defaults.get("station_2_buying", "")
+        default_station_2_buying = prompt_state.haul_prompt_defaults.get(
+            "station_2_buying", ""
+        )
         if default_station_2_buying:
             return HaulPromptTransition(
                 log_lines=(
@@ -700,11 +716,15 @@ def advance_haul_prompt(
         resolved = value.strip()
         if not resolved:
             return HaulPromptTransition(
-                log_lines=(f"[red]{escape(render_error('station_2_name_required'))}[/]",),
+                log_lines=(
+                    f"[red]{escape(render_error('station_2_name_required'))}[/]",
+                ),
             )
         prompt_state.haul_params["station_2"] = resolved
         prompt_state.haul_prompt_step = "station_2_system"
-        default_station_2_system = prompt_state.haul_prompt_defaults.get("station_2_system", "")
+        default_station_2_system = prompt_state.haul_prompt_defaults.get(
+            "station_2_system", ""
+        )
         if default_station_2_system:
             return HaulPromptTransition(
                 log_lines=(
@@ -731,7 +751,9 @@ def advance_haul_prompt(
         resolved = value.strip()
         if not resolved:
             return HaulPromptTransition(
-                log_lines=(f"[red]{escape(render_error('station_2_system_required'))}[/]",),
+                log_lines=(
+                    f"[red]{escape(render_error('station_2_system_required'))}[/]",
+                ),
             )
         prompt_state.haul_params["station_2_system"] = resolved
         prompt_state.haul_prompt_step = "station_2_manual_landing"
@@ -747,7 +769,9 @@ def advance_haul_prompt(
             ),
             ui_state=HaulPromptUiState(
                 placeholder=f"station 2 manual landing? (Enter = {default_label})...",
-                value=_prefill_value_from_state(prompt_state, "station_2_manual_landing"),
+                value=_prefill_value_from_state(
+                    prompt_state, "station_2_manual_landing"
+                ),
             ),
         )
 
@@ -761,7 +785,9 @@ def advance_haul_prompt(
             return HaulPromptTransition(
                 log_lines=(f"[red]{escape(render_error('confirm_yes_no'))}[/]",),
             )
-        prompt_state.haul_params["station_2_manual_landing"] = "true" if parsed else "false"
+        prompt_state.haul_params["station_2_manual_landing"] = (
+            "true" if parsed else "false"
+        )
         default_settle = float(
             prompt_state.haul_prompt_defaults.get(
                 "galaxy_map_settle",
@@ -776,7 +802,8 @@ def advance_haul_prompt(
             ),
             ui_state=HaulPromptUiState(
                 placeholder=f"galaxy map settle seconds (Enter = {default_settle:.1f})...",
-                value=prompt_state.haul_params.get("galaxy_map_settle", "") or str(default_settle),
+                value=prompt_state.haul_params.get("galaxy_map_settle", "")
+                or str(default_settle),
             ),
         )
 
@@ -808,7 +835,8 @@ def advance_haul_prompt(
             ),
             ui_state=HaulPromptUiState(
                 placeholder=f"haul docking timeout seconds (Enter = {default_timeout:.1f})...",
-                value=prompt_state.haul_params.get("dock_timeout", "") or str(default_timeout),
+                value=prompt_state.haul_params.get("dock_timeout", "")
+                or str(default_timeout),
             ),
         )
 
@@ -848,7 +876,9 @@ def start_haul_prompt(
     skip_delay: bool = False,
     raw_command: str | None = None,
 ) -> None:
-    resolved_raw_command = raw_command or f"{'!' if skip_delay else ''}haul {commodity}".strip()
+    resolved_raw_command = (
+        raw_command or f"{'!' if skip_delay else ''}haul {commodity}".strip()
+    )
     defaults = saved_haul_defaults(app, seed)
     ui_state = begin_haul_prompt(
         app._prompt_state,
@@ -863,9 +893,13 @@ def start_haul_prompt(
     if prompt_for_commodity:
         default_commodity = defaults.get("station_1_buying", "")
         if default_commodity:
-            app._log(f"[dim]Station 1 buying? (optional, Enter = {escape(default_commodity)})[/]")
+            app._log(
+                f"[dim]Station 1 buying? (optional, Enter = {escape(default_commodity)})[/]"
+            )
         else:
-            app._log("[dim]Station 1 buying? (optional; this cargo will be sold at station 2)[/]")
+            app._log(
+                "[dim]Station 1 buying? (optional; this cargo will be sold at station 2)[/]"
+            )
         _set_prompt_input(app, placeholder=ui_state.placeholder, value=ui_state.value)
         return
 
@@ -1001,7 +1035,9 @@ def handle_haul_prompt(
         configured_galaxy_map_settle_default=app._config.controls.galaxy_map_settle_seconds,
         configured_dock_timeout_default=app._config.controls.haul_dock_timeout_seconds,
         default_placeholder=default_placeholder,
-        render_error=lambda key, **kwargs: error_text.render(app._config, key, **kwargs),
+        render_error=lambda key, **kwargs: error_text.render(
+            app._config, key, **kwargs
+        ),
         parse_optional_nonnegative_float=lambda raw_value, default, label: (
             parse_optional_nonnegative_float(
                 app,
@@ -1048,7 +1084,9 @@ def advance_haul_search_prompt(
     for token in tokens:
         if "=" not in token:
             return HaulSearchPromptTransition(
-                log_lines=(f"[red]Expected key=value pairs only; got `{escape(token)}`.[/]",),
+                log_lines=(
+                    f"[red]Expected key=value pairs only; got `{escape(token)}`.[/]",
+                ),
             )
         key, raw_value = token.split("=", 1)
         key = key.strip()
@@ -1148,7 +1186,9 @@ def advance_haul_search_prompt(
     )
     if round_trips is None:
         return HaulSearchPromptTransition(
-            log_lines=(f"[red]{escape(error_text.render(app._config, 'confirm_yes_no'))}[/]",),
+            log_lines=(
+                f"[red]{escape(error_text.render(app._config, 'confirm_yes_no'))}[/]",
+            ),
         )
 
     query_params = {
@@ -1169,7 +1209,9 @@ def advance_haul_search_prompt(
     prompt_state.haul_search_prompt_defaults = {}
     prompt_state.haul_search_params = {}
     return HaulSearchPromptTransition(
-        log_lines=_render_haul_search_summary({"near_system": near_system, **query_params}),
+        log_lines=_render_haul_search_summary(
+            {"near_system": near_system, **query_params}
+        ),
         ui_state=HaulPromptUiState(placeholder=default_placeholder),
         launch_haul_search=True,
         system_name=near_system,

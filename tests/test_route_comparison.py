@@ -20,11 +20,16 @@ class RouteComparisonTests(unittest.TestCase):
     def setUp(self) -> None:
         self.in_game = read_navroute(FIXTURES / "navroute_hd232819_xinca.json")
         self.spansh_normal = _load_spansh("spansh_hd232819_xinca_normal_completed.json")
-        self.spansh_overcharge = _load_spansh("spansh_hd232819_xinca_overcharge_completed.json")
+        self.spansh_overcharge = _load_spansh(
+            "spansh_hd232819_xinca_overcharge_completed.json"
+        )
 
     def test_in_game_beats_spansh_normal(self) -> None:
         result = compare(self.in_game, self.spansh_normal)
-        self.assertEqual(result.jumps_delta, self.spansh_normal.total_jumps - self.in_game.total_jumps)
+        self.assertEqual(
+            result.jumps_delta,
+            self.spansh_normal.total_jumps - self.in_game.total_jumps,
+        )
         self.assertGreater(result.jumps_delta, 0)
         self.assertEqual(result.verdict, "in_game_better")
         self.assertIn("adds", result.tts_phrase)
@@ -40,7 +45,9 @@ class RouteComparisonTests(unittest.TestCase):
 
     def test_neutron_delta_and_more_wording(self) -> None:
         result = compare(self.in_game, self.spansh_overcharge)
-        expected_delta = self.spansh_overcharge.neutron_count - self.in_game.neutron_count
+        expected_delta = (
+            self.spansh_overcharge.neutron_count - self.in_game.neutron_count
+        )
         self.assertEqual(result.neutron_delta, expected_delta)
         self.assertIn("more neutron jumps", result.tts_phrase)
 
@@ -52,6 +59,7 @@ class RouteComparisonTests(unittest.TestCase):
         even_spansh = _load_spansh("spansh_hd232819_xinca_overcharge_completed.json")
         # Fabricate an even comparison by mutating in_game to match spansh totals.
         from dataclasses import replace
+
         stubbed = replace(
             self.in_game,
             total_jumps=even_spansh.total_jumps,
@@ -65,6 +73,7 @@ class RouteComparisonTests(unittest.TestCase):
     def test_fewer_neutrons_phrasing(self) -> None:
         # Fabricate a spansh route with fewer neutrons than in-game.
         from dataclasses import replace
+
         stubbed_in_game = replace(
             self.in_game,
             neutron_count=self.spansh_normal.neutron_count + 3,

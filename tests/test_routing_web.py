@@ -55,7 +55,9 @@ class FixtureComparisonTests(unittest.TestCase):
 
 class LiveComparisonTests(unittest.TestCase):
     def test_uses_injected_fns(self) -> None:
-        with (FIXTURES / "spansh_hd232819_xinca_overcharge_completed.json").open() as fh:
+        with (
+            FIXTURES / "spansh_hd232819_xinca_overcharge_completed.json"
+        ).open() as fh:
             spansh_payload = json.load(fh)
         stub_spansh = parse_spansh_result(spansh_payload)
 
@@ -68,6 +70,7 @@ class LiveComparisonTests(unittest.TestCase):
         def fake_read(path: Path) -> Route:
             self.assertEqual(path.name, "NavRoute.json")
             from edcr.routing.navroute import read_navroute
+
             return read_navroute(FIXTURES / "navroute_hd232819_xinca.json")
 
         comparison = build_live_comparison(

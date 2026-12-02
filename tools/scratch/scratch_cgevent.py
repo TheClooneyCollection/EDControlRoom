@@ -28,6 +28,7 @@ raw virtual-key-code event only, similar to osascript `key down key code N`.
 Comparing the two for `.` directly tests whether the missing payload is
 why ED's `Key_Period` binding never matched.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -49,16 +50,63 @@ from Quartz import (
 
 
 KEY_CODES = {
-    "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9,
-    "b": 11, "q": 12, "w": 13, "e": 14, "r": 15, "y": 16, "t": 17,
-    "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23,
-    "=": 24, "9": 25, "7": 26, "-": 27, "8": 28, "0": 29,
-    "]": 30, "o": 31, "u": 32, "[": 33, "i": 34, "p": 35,
-    "l": 37, "j": 38, "'": 39, "k": 40, ";": 41, "\\": 42,
-    ",": 43, "/": 44, "n": 45, "m": 46, ".": 47,
-    "return": 36, "enter": 36, "tab": 48, "space": 49,
-    "`": 50, "delete": 51, "escape": 53,
-    "left": 123, "right": 124, "down": 125, "up": 126,
+    "a": 0,
+    "s": 1,
+    "d": 2,
+    "f": 3,
+    "h": 4,
+    "g": 5,
+    "z": 6,
+    "x": 7,
+    "c": 8,
+    "v": 9,
+    "b": 11,
+    "q": 12,
+    "w": 13,
+    "e": 14,
+    "r": 15,
+    "y": 16,
+    "t": 17,
+    "1": 18,
+    "2": 19,
+    "3": 20,
+    "4": 21,
+    "6": 22,
+    "5": 23,
+    "=": 24,
+    "9": 25,
+    "7": 26,
+    "-": 27,
+    "8": 28,
+    "0": 29,
+    "]": 30,
+    "o": 31,
+    "u": 32,
+    "[": 33,
+    "i": 34,
+    "p": 35,
+    "l": 37,
+    "j": 38,
+    "'": 39,
+    "k": 40,
+    ";": 41,
+    "\\": 42,
+    ",": 43,
+    "/": 44,
+    "n": 45,
+    "m": 46,
+    ".": 47,
+    "return": 36,
+    "enter": 36,
+    "tab": 48,
+    "space": 49,
+    "`": 50,
+    "delete": 51,
+    "escape": 53,
+    "left": 123,
+    "right": 124,
+    "down": 125,
+    "up": 126,
 }
 
 MODIFIER_FLAGS = {
@@ -110,7 +158,12 @@ def _parse_sequence(raw: str) -> list[dict[str, object]]:
         if not step_text:
             continue
         parts = step_text.split()
-        step: dict[str, object] = {"key": parts[0], "hold": None, "delay": None, "modifier": None}
+        step: dict[str, object] = {
+            "key": parts[0],
+            "hold": None,
+            "delay": None,
+            "modifier": None,
+        }
         for token in parts[1:]:
             if "=" not in token:
                 raise SystemExit(f"invalid sequence token: {token}")
@@ -131,10 +184,20 @@ def _parse_sequence(raw: str) -> list[dict[str, object]]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="CGEvent keyboard input prototype")
-    parser.add_argument("key", nargs="?", help="single key character or special name (omit when using --sequence)")
-    parser.add_argument("--hold", type=float, default=0.4, help="hold duration in seconds")
-    parser.add_argument("--modifier", default=None, help="optional modifier: shift, ctrl, alt, cmd")
-    parser.add_argument("--delay", type=float, default=3.0, help="seconds to wait before sending")
+    parser.add_argument(
+        "key",
+        nargs="?",
+        help="single key character or special name (omit when using --sequence)",
+    )
+    parser.add_argument(
+        "--hold", type=float, default=0.4, help="hold duration in seconds"
+    )
+    parser.add_argument(
+        "--modifier", default=None, help="optional modifier: shift, ctrl, alt, cmd"
+    )
+    parser.add_argument(
+        "--delay", type=float, default=3.0, help="seconds to wait before sending"
+    )
     parser.add_argument(
         "--sequence",
         default=None,
@@ -170,8 +233,12 @@ def main() -> None:
                 time.sleep(step["delay"])
             key = step["key"]
             hold_s = step["hold"] if step["hold"] is not None else args.hold
-            modifier = step["modifier"] if step["modifier"] is not None else args.modifier
-            print(f"step {index}/{len(steps)}: {key!r} hold={hold_s:.2f}s modifier={modifier}")
+            modifier = (
+                step["modifier"] if step["modifier"] is not None else args.modifier
+            )
+            print(
+                f"step {index}/{len(steps)}: {key!r} hold={hold_s:.2f}s modifier={modifier}"
+            )
             post_key(key, hold_s, modifier, args.with_unicode)
     else:
         post_key(args.key, args.hold, args.modifier, args.with_unicode)

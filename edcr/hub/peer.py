@@ -3,6 +3,7 @@
 The link is one websocket to the hub's `/api/peer-link`, kept open and redialled with backoff.
 `connect` is a plain function returning a `LinkConnection`, so tests use an in-memory pair.
 """
+
 from __future__ import annotations
 
 import itertools
@@ -20,7 +21,15 @@ from edcr.eddn.messages import EddnUpdate
 from edcr.haul_history import run_key
 from edcr.hub.outbox import Outbox
 from edcr.hub.protocol import (
-    ITEM_HAUL_RUN, ITEM_JOURNAL_EVENTS, ITEM_MARKET, ITEM_STATION_FACTS, PEER_LINK_PATH, HubUnreachable, LinkClosed, LinkConnection, LinkReply,
+    ITEM_HAUL_RUN,
+    ITEM_JOURNAL_EVENTS,
+    ITEM_MARKET,
+    ITEM_STATION_FACTS,
+    PEER_LINK_PATH,
+    HubUnreachable,
+    LinkClosed,
+    LinkConnection,
+    LinkReply,
     encode_update,
 )
 from edcr.hub.voice import VOICE_MUTE_FRAME
@@ -71,7 +80,11 @@ def new_node_id() -> str:
 def iso_utc(seconds: float | None) -> str | None:
     if seconds is None:
         return None
-    return datetime.fromtimestamp(seconds, timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    return (
+        datetime.fromtimestamp(seconds, timezone.utc)
+        .isoformat(timespec="seconds")
+        .replace("+00:00", "Z")
+    )
 
 
 class _Waiter:
@@ -144,7 +157,11 @@ class PeerLink:
     # Outbox ------------------------------------------------------------------------------------
 
     def enqueue_market(self, market: MarketSnapshot) -> None:
-        self._enqueue(ITEM_MARKET, snapshot_entry(market), key=f"market:{market.market_id}:{market.timestamp}")
+        self._enqueue(
+            ITEM_MARKET,
+            snapshot_entry(market),
+            key=f"market:{market.market_id}:{market.timestamp}",
+        )
 
     def enqueue_markets(self, markets: tuple[MarketSnapshot, ...]) -> None:
         """Queue every market not queued before; the recent-markets watcher calls this at start and on change."""
@@ -155,33 +172,53 @@ class PeerLink:
         for update in updates:
             body = encode_update(update)
             identity = body.get("market_id", body.get("address", body.get("callsign")))
-            self._enqueue(ITEM_STATION_FACTS, body, key=f"{body['kind']}:{identity}:{update.timestamp}")
+            self._enqueue(
+                ITEM_STATION_FACTS,
+                body,
+                key=f"{body['kind']}:{identity}:{update.timestamp}",
+            )
 
     def enqueue_runs(self, rows: list[dict[str, Any]]) -> None:
         """Queue every finished haul run not queued before; the run history watcher calls this at
         start (the first link backfills the whole file once) and whenever the file changes."""
         for row in rows:
             started_at, ended_at, station_1, _ = run_key(row)
-            self._enqueue(ITEM_HAUL_RUN, row, key=f"run:{started_at}|{ended_at}|{station_1}", forever=True)
+            self._enqueue(
+                ITEM_HAUL_RUN,
+                row,
+                key=f"run:{started_at}|{ended_at}|{station_1}",
+                forever=True,
+            )
 
     def enqueue_journal(self, batch: JournalBatch) -> None:
         """Queue a batch of journal lines; raises when it could not be queued, so the sync retries it."""
         first = batch.lines[0].line if batch.lines else batch.position.line
-        if not self._enqueue(ITEM_JOURNAL_EVENTS, batch_body(batch), key=f"journal:{batch.file}:{first}", forever=True):
+        if not self._enqueue(
+            ITEM_JOURNAL_EVENTS,
+            batch_body(batch),
+            key=f"journal:{batch.file}:{first}",
+            forever=True,
+        ):
             raise OSError("hub outbox write failed")
 
-    def _enqueue(self, kind: str, body: Any, *, key: str, forever: bool = False) -> bool:
+    def _enqueue(
+        self, kind: str, body: Any, *, key: str, forever: bool = False
+    ) -> bool:
         """False only when the outbox could not be written."""
         with self._lock:
             try:
-                seq = self.outbox.add(kind, body, key=key, now=self._now(), forever=forever)
+                seq = self.outbox.add(
+                    kind, body, key=key, now=self._now(), forever=forever
+                )
             except sqlite3.Error as exc:
                 self._log(f"Warning: hub outbox write failed, {kind} not queued: {exc}")
                 return False
             if seq is not None and self._live:
                 try:
                     self._send_items()
-                except Exception as exc:  # Still queued; the read loop notices the broken link.
+                except (
+                    Exception
+                ) as exc:  # Still queued; the read loop notices the broken link.
                     self._log(f"Hub link send failed, {kind} stays queued: {exc}")
             return True
 
@@ -193,7 +230,14 @@ class PeerLink:
             if not items:
                 return
             for item in items:
-                self._conn.send({"type": "item", "seq": item.seq, "kind": item.kind, "body": item.body})
+                self._conn.send(
+                    {
+                        "type": "item",
+                        "seq": item.seq,
+                        "kind": item.kind,
+                        "body": item.body,
+                    }
+                )
                 self._sent_upto = item.seq
 
     # One connection ----------------------------------------------------------------------------
@@ -203,8 +247,14 @@ class PeerLink:
             self._conn = conn
             self._welcomed = self._live = False
             self._sent_upto = 0
-            conn.send({"type": "hello", "node_id": self.hello.node_id, "name": self.hello.name,
-                       "version": self.hello.version})
+            conn.send(
+                {
+                    "type": "hello",
+                    "node_id": self.hello.node_id,
+                    "name": self.hello.name,
+                    "version": self.hello.version,
+                }
+            )
 
     def detach(self, conn: LinkConnection, error: str) -> bool:
         """Forget the connection; True when the hub had welcomed it."""
@@ -237,7 +287,15 @@ class PeerLink:
         kind = frame.get("type")
         # Hub pages looking at and driving this node (`edcr.hub.relay.HUB_RELAY_FRAMES`); they arrive
         # only here, on the link this peer dialled to its own hub.
-        if kind in {"channel_open", "channel_close", "channel_command", "read", "act", VOICE_MUTE_FRAME, "route_recommendation"}:
+        if kind in {
+            "channel_open",
+            "channel_close",
+            "channel_command",
+            "read",
+            "act",
+            VOICE_MUTE_FRAME,
+            "route_recommendation",
+        }:
             with self._lock:
                 self._last_contact = self._now()
             self._relay.on_frame(frame)
@@ -245,8 +303,11 @@ class PeerLink:
         with self._lock:
             self._last_contact = self._now()
             if kind == "welcome":
-                refusal = self._accept_hub(str(frame.get("node_id") or ""), str(frame.get("name") or ""),
-                                           self.hub_url)
+                refusal = self._accept_hub(
+                    str(frame.get("node_id") or ""),
+                    str(frame.get("name") or ""),
+                    self.hub_url,
+                )
                 if refusal:
                     self._last_error = refusal
                     self._log(f"WARNING: not linking to {self.host}: {refusal}")
@@ -257,7 +318,9 @@ class PeerLink:
                 self._hub_name = str(frame.get("name") or "")
                 self._hub_version = str(frame.get("version") or "")
                 pending = self.outbox.count()
-                self._log(f"Hub link up: {self.hub_label} ({self.host}); sending {pending} queued item(s)")
+                self._log(
+                    f"Hub link up: {self.hub_label} ({self.host}); sending {pending} queued item(s)"
+                )
                 if self._conn is not None:
                     self._send_items()
                 self._live = True
@@ -266,10 +329,14 @@ class PeerLink:
                 if isinstance(seq, int):
                     self.outbox.remove(seq)
                 if frame.get("error"):
-                    self._log(f"Hub {self.hub_label} dropped outbox item {seq}: {frame['error']}")
+                    self._log(
+                        f"Hub {self.hub_label} dropped outbox item {seq}: {frame['error']}"
+                    )
             elif kind == "nack":
                 # Kept; the next connection sends it again.
-                self._log(f"Hub {self.hub_label} could not store outbox item {frame.get('seq')}: {frame.get('error')}")
+                self._log(
+                    f"Hub {self.hub_label} could not store outbox item {frame.get('seq')}: {frame.get('error')}"
+                )
             elif kind == "error":
                 self._last_error = str(frame.get("detail") or "refused by the hub")
                 self._log(f"Hub {self.host} refused the link: {self._last_error}")
@@ -279,7 +346,9 @@ class PeerLink:
         if kind == "response":
             waiter = self._waiters.pop(str(frame.get("id")), None)
             if waiter is not None:
-                waiter.reply = LinkReply(int(frame.get("status") or 0), frame.get("body"))
+                waiter.reply = LinkReply(
+                    int(frame.get("status") or 0), frame.get("body")
+                )
                 waiter.done.set()
 
     def serve(self, conn: LinkConnection) -> bool:
@@ -301,7 +370,9 @@ class PeerLink:
                 conn.send({"type": "ping"})
         except LinkClosed as exc:
             error = str(exc) or "closed"
-        except Exception as exc:  # A broken socket or bad frame ends this connection only.
+        except (
+            Exception
+        ) as exc:  # A broken socket or bad frame ends this connection only.
             error = str(exc) or type(exc).__name__
         finally:
             was_up = self.detach(conn, error)
@@ -320,7 +391,9 @@ class PeerLink:
                 with self._lock:
                     self._last_error = error
                 if not quiet:
-                    self._log(f"Hub link to {self.host or 'the hub'} failed: {error}; redialling with backoff")
+                    self._log(
+                        f"Hub link to {self.host or 'the hub'} failed: {error}; redialling with backoff"
+                    )
                     quiet = True
             else:
                 if self.serve(conn):
@@ -343,7 +416,9 @@ class PeerLink:
                 raise HubUnreachable(f"not connected to the hub{reason}")
             self._waiters[request_id] = waiter
             try:
-                self._conn.send({"type": "request", "id": request_id, "kind": kind, "body": body})
+                self._conn.send(
+                    {"type": "request", "id": request_id, "kind": kind, "body": body}
+                )
             except Exception as exc:
                 self._waiters.pop(request_id, None)
                 raise HubUnreachable(str(exc) or type(exc).__name__) from exc
@@ -420,7 +495,9 @@ class WebSocketLink:
         self._socket.close()
 
 
-def websocket_dialer(token: str, *, timeout_s: float) -> Callable[[str], LinkConnection]:
+def websocket_dialer(
+    token: str, *, timeout_s: float
+) -> Callable[[str], LinkConnection]:
     """Dials a hub's link at the given base URL."""
 
     def dial(hub_url: str) -> LinkConnection:

@@ -72,7 +72,9 @@ class ControlRoomDependenciesTests(unittest.TestCase):
     def test_local_data_source_returns_copied_read_model(self) -> None:
         app = SimpleNamespace(
             _ship=ShipState(system="Sol", cargo_inventory=[{"Name": "gold"}]),
-            _market=MarketData(station="Galileo", market_id=3229359104, items=[{"name": "Gold"}]),
+            _market=MarketData(
+                station="Galileo", market_id=3229359104, items=[{"name": "Gold"}]
+            ),
             _haul_stats=HaulStats(station_1="Galileo", completed_runs=2),
             _saved_state=ControlRoomState(
                 history=[
@@ -90,10 +92,14 @@ class ControlRoomDependenciesTests(unittest.TestCase):
                 runtime=SimpleNamespace(platform="macos"),
             ),
             _protocol_activity_log=[build_activity_log_entry("Observer ready")],
-            _runtime_state=RuntimeUIState(routine_active=True, active_routine_name="haul"),
+            _runtime_state=RuntimeUIState(
+                routine_active=True, active_routine_name="haul"
+            ),
             _current_version="1.2.3",
             _current_commit="abc1234",
-            _tts=SimpleNamespace(speech_on=False, piper_voice=None, phrase_presets=dict),
+            _tts=SimpleNamespace(
+                speech_on=False, piper_voice=None, phrase_presets=dict
+            ),
             _ctx=SimpleNamespace(
                 journal=SimpleNamespace(cli_source_status=lambda: "configured"),
                 bindings=SimpleNamespace(cli_source_status=lambda: "configured"),
@@ -120,7 +126,9 @@ class ControlRoomDependenciesTests(unittest.TestCase):
         self.assertEqual(data.ship.cargo_inventory, [{"Name": "gold"}])
         self.assertEqual(data.market.items, [{"name": "Gold"}])
 
-    def test_local_data_source_exports_haul_elapsed_without_local_clock_start_times(self) -> None:
+    def test_local_data_source_exports_haul_elapsed_without_local_clock_start_times(
+        self,
+    ) -> None:
         app = SimpleNamespace(
             _ship=ShipState(system="Sol"),
             _market=MarketData(station="Galileo"),
@@ -143,7 +151,9 @@ class ControlRoomDependenciesTests(unittest.TestCase):
             _runtime_state=RuntimeUIState(),
             _current_version="1.2.3",
             _current_commit="abc1234",
-            _tts=SimpleNamespace(speech_on=False, piper_voice=None, phrase_presets=dict),
+            _tts=SimpleNamespace(
+                speech_on=False, piper_voice=None, phrase_presets=dict
+            ),
             _ctx=SimpleNamespace(
                 journal=SimpleNamespace(cli_source_status=lambda: "configured"),
                 bindings=SimpleNamespace(cli_source_status=lambda: "configured"),
@@ -174,7 +184,9 @@ class ControlRoomDependenciesTests(unittest.TestCase):
         execution.submit_command("dest sol", skip_delay=True)
         execution.dispatch_destination("Sol", 2.0, raw_command="dest sol")
         execution.dispatch_haul_loop(params={"commodity": "gold"}, raw_command="haul")
-        execution.dispatch_travel(system="Sol", station="Abraham Lincoln", raw_command="travel")
+        execution.dispatch_travel(
+            system="Sol", station="Abraham Lincoln", raw_command="travel"
+        )
         execution.handle_haul_prompt("gold")
         execution.handle_haul_confirm_prompt("yes")
         execution.cancel_active_routine()
@@ -204,7 +216,9 @@ class ControlRoomDependenciesTests(unittest.TestCase):
         backend.dispatch_command("dest sol", skip_delay=True)
         backend.dispatch_destination("Sol", 2.0, raw_command="dest sol")
         backend.dispatch_haul_loop(params={"commodity": "gold"}, raw_command="haul")
-        backend.dispatch_travel(system="Sol", station="Abraham Lincoln", raw_command="travel")
+        backend.dispatch_travel(
+            system="Sol", station="Abraham Lincoln", raw_command="travel"
+        )
         backend.load_trade_route(route)
         backend.handle_haul_prompt("gold")
         backend.handle_haul_confirm_prompt("yes")

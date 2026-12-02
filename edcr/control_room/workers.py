@@ -13,7 +13,10 @@ from edcr.control_room.haul_tracking import fail_haul_run
 from edcr.control_room.models import HaulStats
 from edcr.routines import RoutineResult
 from edcr.status import ShipStatus, read_status
-from edcr.control_room.failure_messages import describe_routine_exception, describe_routine_failure
+from edcr.control_room.failure_messages import (
+    describe_routine_exception,
+    describe_routine_failure,
+)
 from edcr.progress_controls import ProgressShipControls
 from edcr.state import JournalWatcher
 from edcr.timing import TimingSampler
@@ -93,10 +96,14 @@ def start_watcher_loop(app: WorkerHost) -> None:
 
 def check_routine_ready(app: WorkerHost) -> bool:
     if app._controls is None:
-        app._log(f"[red]{escape(error_text.render(app._config, 'controls_unavailable'))}[/]")
+        app._log(
+            f"[red]{escape(error_text.render(app._config, 'controls_unavailable'))}[/]"
+        )
         return False
     if app._routine_active:
-        app._refuse_busy("[yellow]A routine is already running — wait for it to finish[/]")
+        app._refuse_busy(
+            "[yellow]A routine is already running — wait for it to finish[/]"
+        )
         return False
     return True
 
@@ -115,8 +122,12 @@ def make_progress(app: WorkerHost) -> Callable[[str], None]:
     return progress
 
 
-def make_controls(app: WorkerHost, progress_fn: Callable[[str], None]) -> ProgressShipControls:
-    controls = ProgressShipControls(app._controls, progress_fn, verbose=app._verbose_controls)
+def make_controls(
+    app: WorkerHost, progress_fn: Callable[[str], None]
+) -> ProgressShipControls:
+    controls = ProgressShipControls(
+        app._controls, progress_fn, verbose=app._verbose_controls
+    )
     return CancellationProxy(controls, raise_if_worker_cancelled)
 
 
@@ -149,7 +160,11 @@ def start_delayed_routine(
     active_routine_name: str | None = None,
     on_start: Callable[[], None] | None = None,
 ) -> None:
-    delay_s = 0.0 if (skip_delay or app._instant_mode) else app._config.control_room.command_delay_seconds
+    delay_s = (
+        0.0
+        if (skip_delay or app._instant_mode)
+        else app._config.control_room.command_delay_seconds
+    )
 
     def run_with_optional_delay() -> Any:
         if delay_s > 0:
@@ -205,13 +220,22 @@ def run_routine_thread(
     except RoutineCancelled:
         app.call_from_thread(app._log, "[yellow]Routine cancelled.[/]")
     except Exception as exc:
-        capture_failed_haul(app, worker, RoutineResult(
-            action=app._active_routine_name or "routine",
-            dispatch=ActionDispatchResult(
-                action=app._active_routine_name or "routine", status="error", reason=str(exc),
+        capture_failed_haul(
+            app,
+            worker,
+            RoutineResult(
+                action=app._active_routine_name or "routine",
+                dispatch=ActionDispatchResult(
+                    action=app._active_routine_name or "routine",
+                    status="error",
+                    reason=str(exc),
+                ),
+                details={
+                    "phase": type(exc).__name__,
+                    "exception_type": type(exc).__name__,
+                },
             ),
-            details={"phase": type(exc).__name__, "exception_type": type(exc).__name__},
-        ))
+        )
         debug_log = getattr(app, "_debug_log", None)
         if callable(debug_log):
             debug_log(
@@ -241,7 +265,10 @@ def capture_failed_haul(app: WorkerHost, worker: Any, result: RoutineResult) -> 
 
 
 def record_failed_haul(
-    app: WorkerHost, worker: object, result: RoutineResult, status_snapshot: ShipStatus | None,
+    app: WorkerHost,
+    worker: object,
+    result: RoutineResult,
+    status_snapshot: ShipStatus | None,
 ) -> None:
     if app._routine_worker is not None and app._routine_worker is not worker:
         return
@@ -251,7 +278,11 @@ def record_failed_haul(
 def clear_routine(app: WorkerHost, worker: object | None) -> None:
     """End the routine `worker` ran (None: whichever is active). A worker that was replaced by a newer
     one leaves the newer routine's state alone."""
-    if worker is not None and app._routine_worker is not None and app._routine_worker is not worker:
+    if (
+        worker is not None
+        and app._routine_worker is not None
+        and app._routine_worker is not worker
+    ):
         return
     app._routine_active = False
     app._routine_worker = None

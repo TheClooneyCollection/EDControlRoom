@@ -14,7 +14,9 @@ from edcr.recent_markets import (
 )
 
 
-def market_json(market_id: int, station: str, timestamp: str, items: list[dict] | None = None) -> dict:
+def market_json(
+    market_id: int, station: str, timestamp: str, items: list[dict] | None = None
+) -> dict:
     return {
         "timestamp": timestamp,
         "event": "Market",
@@ -26,7 +28,15 @@ def market_json(market_id: int, station: str, timestamp: str, items: list[dict] 
     }
 
 
-def item(name: str, localised: str, *, buy: int = 0, sell: int = 0, stock: int = 0, demand: int = 0) -> dict:
+def item(
+    name: str,
+    localised: str,
+    *,
+    buy: int = 0,
+    sell: int = 0,
+    stock: int = 0,
+    demand: int = 0,
+) -> dict:
     return {
         "Name": f"${name}_name;",
         "Name_Localised": localised,
@@ -51,10 +61,24 @@ class RecentMarketsStoreTests(unittest.TestCase):
     def record(self, data: dict) -> bool:
         return record_market_json(self.path, data, self.logs.append, limit=10)
 
-    def test_visits_keep_newest_first_and_a_revisit_moves_the_station_to_the_top(self) -> None:
-        self.assertTrue(self.record(market_json(1, "Alpha", "2026-11-10T10:00:00Z", [item("gold", "Gold", buy=9000)])))
+    def test_visits_keep_newest_first_and_a_revisit_moves_the_station_to_the_top(
+        self,
+    ) -> None:
+        self.assertTrue(
+            self.record(
+                market_json(
+                    1, "Alpha", "2026-11-10T10:00:00Z", [item("gold", "Gold", buy=9000)]
+                )
+            )
+        )
         self.assertTrue(self.record(market_json(2, "Beta", "2026-11-10T11:00:00Z")))
-        self.assertTrue(self.record(market_json(1, "Alpha", "2026-11-10T12:00:00Z", [item("gold", "Gold", buy=9500)])))
+        self.assertTrue(
+            self.record(
+                market_json(
+                    1, "Alpha", "2026-11-10T12:00:00Z", [item("gold", "Gold", buy=9500)]
+                )
+            )
+        )
 
         markets = load_recent_markets(self.path)
 
@@ -74,7 +98,9 @@ class RecentMarketsStoreTests(unittest.TestCase):
 
     def test_only_the_limit_s_most_recent_stations_are_kept(self) -> None:
         for index in range(12):
-            self.record(market_json(index, f"Station {index}", f"2026-11-10T{index:02d}:00:00Z"))
+            self.record(
+                market_json(index, f"Station {index}", f"2026-11-10T{index:02d}:00:00Z")
+            )
 
         markets = load_recent_markets(self.path)
 
@@ -82,7 +108,9 @@ class RecentMarketsStoreTests(unittest.TestCase):
         self.assertEqual(markets[0].station, "Station 11")
         self.assertEqual(markets[-1].station, "Station 2")
 
-    def test_a_corrupt_store_reads_as_empty_and_is_replaced_by_the_next_visit(self) -> None:
+    def test_a_corrupt_store_reads_as_empty_and_is_replaced_by_the_next_visit(
+        self,
+    ) -> None:
         self.path.write_text("{not json", encoding="utf-8")
         self.assertEqual(load_recent_markets(self.path), ())
 
@@ -100,24 +128,45 @@ class RecentMarketsStoreTests(unittest.TestCase):
         blocker = Path(self.tmpdir.name) / "file"
         blocker.write_text("", encoding="utf-8")
 
-        changed = record_market_json(blocker / "store.json", market_json(1, "Alpha", "2026-11-10T12:00:00Z"),
-                                     self.logs.append, limit=10)
+        changed = record_market_json(
+            blocker / "store.json",
+            market_json(1, "Alpha", "2026-11-10T12:00:00Z"),
+            self.logs.append,
+            limit=10,
+        )
 
         self.assertFalse(changed)
         self.assertIn("failed to save recent markets", self.logs[0])
 
     def test_items_use_the_localised_name_and_the_normalised_internal_key(self) -> None:
-        self.record(market_json(1, "Alpha", "2026-11-10T12:00:00Z", [
-            item("hazardousenvironmentsuits", "H.E. Suits", buy=200, stock=50),
-            {"Name": "$lowtemperaturediamond_name;", "BuyPrice": 0, "SellPrice": 200000, "Demand": 30},
-        ]))
+        self.record(
+            market_json(
+                1,
+                "Alpha",
+                "2026-11-10T12:00:00Z",
+                [
+                    item("hazardousenvironmentsuits", "H.E. Suits", buy=200, stock=50),
+                    {
+                        "Name": "$lowtemperaturediamond_name;",
+                        "BuyPrice": 0,
+                        "SellPrice": 200000,
+                        "Demand": 30,
+                    },
+                ],
+            )
+        )
 
         rows = market_items(load_recent_markets(self.path)[0])
 
-        self.assertEqual([row.commodity for row in rows], ["hazardousenvironmentsuits", "lowtemperaturediamond"])
+        self.assertEqual(
+            [row.commodity for row in rows],
+            ["hazardousenvironmentsuits", "lowtemperaturediamond"],
+        )
         self.assertEqual(rows[0].name, "H.E. Suits")
         self.assertEqual(rows[0].category, "Metals")
-        self.assertEqual((rows[0].buy_price, rows[0].stock, rows[0].mean_price), (200, 50, 1000))
+        self.assertEqual(
+            (rows[0].buy_price, rows[0].stock, rows[0].mean_price), (200, 50, 1000)
+        )
         self.assertEqual(rows[1].name, "lowtemperaturediamond")
         self.assertEqual(rows[1].demand, 30)
         self.assertEqual(commodity_key(" $Gold_Name; "), "gold")
@@ -127,7 +176,12 @@ class MarketCompareTests(unittest.TestCase):
     def snapshot_items(self, *items: dict) -> tuple:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "store.json"
-            record_market_json(path, market_json(1, "Any", "2026-11-10T12:00:00Z", list(items)), lambda _: None, limit=10)
+            record_market_json(
+                path,
+                market_json(1, "Any", "2026-11-10T12:00:00Z", list(items)),
+                lambda _: None,
+                limit=10,
+            )
             return market_items(load_recent_markets(path)[0])
 
     def test_deals_rank_by_full_hold_profit_so_a_thin_market_does_not_win(self) -> None:
@@ -148,12 +202,23 @@ class MarketCompareTests(unittest.TestCase):
 
         comparison = compare_markets(market_x, market_y, 400)
 
-        self.assertEqual([deal.name for deal in comparison.outbound], ["Gold", "Silver"])
+        self.assertEqual(
+            [deal.name for deal in comparison.outbound], ["Gold", "Silver"]
+        )
         gold, silver = comparison.outbound
-        self.assertEqual((silver.profit_per_ton, silver.hold_tons, silver.hold_profit), (1500, 100, 150000))
-        self.assertEqual((gold.buy_price, gold.stock, gold.sell_price, gold.demand), (9000, 1000, 10000, 300))
+        self.assertEqual(
+            (silver.profit_per_ton, silver.hold_tons, silver.hold_profit),
+            (1500, 100, 150000),
+        )
+        self.assertEqual(
+            (gold.buy_price, gold.stock, gold.sell_price, gold.demand),
+            (9000, 1000, 10000, 300),
+        )
         self.assertEqual((gold.hold_tons, gold.hold_profit), (400, 400000))
-        self.assertEqual([(deal.name, deal.profit_per_ton) for deal in comparison.inbound], [("Robotics", 1000)])
+        self.assertEqual(
+            [(deal.name, deal.profit_per_ton) for deal in comparison.inbound],
+            [("Robotics", 1000)],
+        )
         self.assertEqual(comparison.round_trip.outbound, gold)
         self.assertEqual(comparison.round_trip.profit_per_ton, 1000 + 1000)
         self.assertEqual(comparison.round_trip.hold_profit, 400000 + 1000 * 400)

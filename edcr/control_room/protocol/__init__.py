@@ -1,4 +1,8 @@
-from .adapters import build_activity_log_entry, build_announcement_event, protocol_timestamp_now
+from .adapters import (
+    build_activity_log_entry,
+    build_announcement_event,
+    protocol_timestamp_now,
+)
 from .capabilities import (
     ACCESS_TOKEN_QUERY_PARAMETER,
     AUTHENTICATION_SCHEME_BEARER_TOKEN,
@@ -32,7 +36,12 @@ from .data_messages import (
     hydrate_message,
     is_control_room_data_message,
 )
-from .events import ActivityLogAppendedEvent, ActivityLogEntry, AnnouncementEvent, DataUpdatedEvent
+from .events import (
+    ActivityLogAppendedEvent,
+    ActivityLogEntry,
+    AnnouncementEvent,
+    DataUpdatedEvent,
+)
 from .from_message import event_from_message
 from .sink import ControlRoomEventSink
 

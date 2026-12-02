@@ -4,6 +4,7 @@ The state file maps each journal file to the lines and bytes already passed on, 
 is read from there and a new one from the start. Only lines ending in a newline count, so the
 line the game is still writing is read again on the next pass.
 """
+
 from __future__ import annotations
 
 import json
@@ -45,13 +46,20 @@ def load_positions(path: Path) -> dict[str, SyncPosition]:
         return {}
     positions = {}
     for name, value in raw.items():
-        if isinstance(value, dict) and isinstance(value.get("line"), int) and isinstance(value.get("offset"), int):
+        if (
+            isinstance(value, dict)
+            and isinstance(value.get("line"), int)
+            and isinstance(value.get("offset"), int)
+        ):
             positions[name] = SyncPosition(value["line"], value["offset"])
     return positions
 
 
 def save_positions(path: Path, positions: dict[str, SyncPosition]) -> None:
-    body = {name: {"line": p.line, "offset": p.offset} for name, p in sorted(positions.items())}
+    body = {
+        name: {"line": p.line, "offset": p.offset}
+        for name, p in sorted(positions.items())
+    }
     temp = path.with_name(path.name + ".tmp")
     temp.write_text(json.dumps(body, indent=1), encoding="utf-8")
     temp.replace(path)
@@ -68,12 +76,17 @@ def _is_skipped(text: str) -> bool:
 
 
 def read_batches(
-    journal_dir: Path, positions: dict[str, SyncPosition], *, batch_lines: int = BATCH_LINES,
+    journal_dir: Path,
+    positions: dict[str, SyncPosition],
+    *,
+    batch_lines: int = BATCH_LINES,
     batch_bytes: int = BATCH_BYTES,
 ):
     """Yield new lines per file, oldest file first, in batches of up to `batch_lines` kept lines or `batch_bytes`."""
     try:
-        files = sorted(path for path in journal_dir.iterdir() if JOURNAL_FILE.fullmatch(path.name))
+        files = sorted(
+            path for path in journal_dir.iterdir() if JOURNAL_FILE.fullmatch(path.name)
+        )
     except OSError:
         return
     for path in files:
@@ -108,25 +121,39 @@ def read_batches(
 
 def batch_body(batch: JournalBatch) -> dict[str, Any]:
     """A batch as a link item body."""
-    return {"file": batch.file, "lines": [[item.line, item.text] for item in batch.lines]}
+    return {
+        "file": batch.file,
+        "lines": [[item.line, item.text] for item in batch.lines],
+    }
 
 
 def lines_from_body(body: Any) -> tuple[str, list[JournalLine]] | None:
     """The file and lines of a link item body, or None when it is not one."""
-    if not isinstance(body, dict) or not isinstance(body.get("file"), str) or not JOURNAL_FILE.fullmatch(body["file"]):
+    if (
+        not isinstance(body, dict)
+        or not isinstance(body.get("file"), str)
+        or not JOURNAL_FILE.fullmatch(body["file"])
+    ):
         return None
     raw = body.get("lines")
     if not isinstance(raw, list):
         return None
     lines = []
     for item in raw:
-        if not (isinstance(item, list) and len(item) == 2 and isinstance(item[0], int) and isinstance(item[1], str)):
+        if not (
+            isinstance(item, list)
+            and len(item) == 2
+            and isinstance(item[0], int)
+            and isinstance(item[1], str)
+        ):
             return None
         lines.append(JournalLine(item[0], item[1]))
     return body["file"], lines
 
 
-def sync_journal(journal_dir: Path, state_file: Path, deliver: Callable[[JournalBatch], None]) -> int:
+def sync_journal(
+    journal_dir: Path, state_file: Path, deliver: Callable[[JournalBatch], None]
+) -> int:
     """Pass every new line on; returns how many lines were passed on. The state advances per batch."""
     positions = load_positions(state_file)
     passed = 0

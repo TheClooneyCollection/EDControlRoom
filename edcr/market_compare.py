@@ -68,10 +68,17 @@ def pick_prices(snapshot: MarketSnapshot, stored: StoredPrices | None) -> Priced
     A store row at the same instant as the visit is that visit, imported into the store, so the visit wins.
     """
     if stored is None or stored.updated_at <= snapshot_epoch(snapshot.timestamp):
-        return PricedMarket(snapshot.market_id, market_items(snapshot), SOURCE_VISIT, snapshot.timestamp)
+        return PricedMarket(
+            snapshot.market_id, market_items(snapshot), SOURCE_VISIT, snapshot.timestamp
+        )
     names = {item.commodity: item.name for item in market_items(snapshot)}
-    items = tuple(replace(item, name=names.get(item.commodity, item.name)) for item in stored.items)
-    prices_at = datetime.fromtimestamp(stored.updated_at, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    items = tuple(
+        replace(item, name=names.get(item.commodity, item.name))
+        for item in stored.items
+    )
+    prices_at = datetime.fromtimestamp(stored.updated_at, timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
     return PricedMarket(snapshot.market_id, items, SOURCE_EDDN, prices_at)
 
 
@@ -85,7 +92,9 @@ def trade_deals(
     A full hold is capped by the source stock, so a thin market ranks below a deeper one
     that earns less per ton but fills the hold.
     """
-    sell_by_commodity = {item.commodity: item for item in destination if item.sell_price > 0}
+    sell_by_commodity = {
+        item.commodity: item for item in destination if item.sell_price > 0
+    }
     deals = []
     for bought in source:
         sold = sell_by_commodity.get(bought.commodity)
