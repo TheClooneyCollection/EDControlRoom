@@ -1,3 +1,5 @@
+import { escapeHtml } from "./lib/dom.js";
+
 // Carrier management is read-only. The selected node supplies targets; the hub supplies the facts.
 (() => {
   const config = window.EDCR_WEB_CONFIG || {};
@@ -13,9 +15,6 @@
   const labels = { current: "Current system", haul_from: "Haul from", haul_to: "Haul to" };
   const content = document.getElementById("fleet-carrier-content");
   const setText = (id, text) => { document.getElementById(id).textContent = text; };
-  const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  }[char]));
   const age = (stamp) => stamp == null ? "time unknown" : `${Math.max(0, Math.floor((Date.now() / 1000 - stamp) / 60))} min ago`;
   const amount = (value, unit, reason) => value == null ? escapeHtml(reason) : `${escapeHtml(typeof value === "number" ? Math.round(value * 10) / 10 : value)} ${unit}`;
   const copyButton = (system) => system ? `<button class="btn" type="button" data-copy-system="${escapeHtml(system)}">Copy system</button>` : "";

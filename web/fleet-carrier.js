@@ -1,3 +1,5 @@
+import { escapeHtml } from "./lib/dom.js";
+
 // Fleet carrier card on the travel page: where our carriers are, from the hub's journal events
 // (`GET /api/fleet-carriers`). The hub answers whichever node is picked, so friends get one answer.
 (() => {
@@ -13,11 +15,6 @@
     none: "nobody"
   };
 
-  function escapeHtml(value) {
-    return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
-    }[char]));
-  }
 
   function accessToken() {
     const params = new URLSearchParams(window.location.search);

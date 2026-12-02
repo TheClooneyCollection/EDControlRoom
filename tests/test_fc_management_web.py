@@ -14,8 +14,6 @@ class CarrierManagementPageTests(unittest.TestCase):
 
 BROWSER_FLOW = r"""
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const vm = require("node:vm");
 const elements = new Map();
 const get = id => {
   if (!elements.has(id)) elements.set(id, {textContent: "", innerHTML: "", value: "", addEventListener(k, fn) {this[k] = fn;}, querySelectorAll() {return [];}});
@@ -36,7 +34,8 @@ class Socket {
   addEventListener(k, fn) {this[k] = fn;}
   close() {this.closeEvent?.();}
 }
-const context = vm.createContext({URL, URLSearchParams, Date: {now: () => clock}, WebSocket: Socket,
+Object.defineProperty(globalThis, "navigator", {value: {}, configurable: true, writable: true});
+Object.assign(globalThis, {URL, URLSearchParams, Date: {now: () => clock}, WebSocket: Socket,
   navigator: {clipboard: {writeText: async text => {copied = text;}}},
   document: {getElementById: get},
   window: {EDCR_WEB_CONFIG: {defaultAccessToken: 'token'}, location: {search: '', host: 'fixture', origin: 'http://fixture', protocol: 'http:'},
@@ -50,7 +49,7 @@ const context = vm.createContext({URL, URLSearchParams, Date: {now: () => clock}
     return {ok: !failed, status: 503, json: async () => failed ? {detail: 'Hub offline'} : {carriers: empty ? [] : positions ? [carrier] : [{carrier_id: 1, targets: rows}]}};
   }
 });
-vm.runInContext(fs.readFileSync('web/fc-management.js', 'utf8'), context);
+await import(pathToFileURL('web/fc-management.js'));
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const hydrate = payload => sockets.at(-1).message({data: JSON.stringify({message_type: 'control_room.hydrate', payload})});
 (async () => {
@@ -103,4 +102,4 @@ const hydrate = payload => sockets.at(-1).message({data: JSON.stringify({message
   assert.match(html(), /CarrierBuy is needed/);
 })().catch(error => {console.error(error); process.exitCode = 1;});
 """
-BROWSER_RUN = NodeFlow(BROWSER_FLOW)
+BROWSER_RUN = NodeFlow(BROWSER_FLOW, module=True)

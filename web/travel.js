@@ -1,3 +1,5 @@
+import { escapeHtml } from "./lib/dom.js";
+
 // Travel page shell: owns the websocket and exposes the same window.EDCR_HAUL bridge and edcr:* events the
 // haul page used to provide, so active-route.js and route-compare.js work unchanged.
 const WEB_CONFIG = window.EDCR_WEB_CONFIG || {};
@@ -16,15 +18,6 @@ let webDefaults = { galaxyMapSettle: "2.0", ...(WEB_CONFIG.webDefaults || {}) };
 const pendingCommands = new Map();
 const activityEntries = new Map();
 
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    "\"": "&quot;",
-    "'": "&#39;"
-  }[char]));
-}
 
 function stripMarkup(value) {
   return String(value || "").replace(/\[\/?[a-zA-Z0-9_#= .-]*\]/g, "");

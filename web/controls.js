@@ -1,3 +1,5 @@
+import { escapeHtml } from "./lib/dom.js";
+
 const WEB_CONFIG = window.EDCR_WEB_CONFIG || {};
 const TOKEN_STORAGE_KEY = "edcr.haul.accessToken";
 const AUTH_QUERY_PARAMETER_NAME = WEB_CONFIG.authQueryParameterName || "access_token";
@@ -20,15 +22,6 @@ let currentShip = {};
 const pendingCommands = new Map();
 const activityEntries = new Map();
 
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    "\"": "&quot;",
-    "'": "&#39;"
-  }[char]));
-}
 
 function stripMarkup(value) {
   return String(value || "").replace(/\[\/?[a-zA-Z0-9_#= .-]*\]/g, "");

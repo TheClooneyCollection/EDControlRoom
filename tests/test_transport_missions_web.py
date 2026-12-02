@@ -1,7 +1,8 @@
 import shutil
-import subprocess
 import unittest
 from pathlib import Path
+
+from tests.node_flow import NodeFlow
 
 
 class TransportMissionsWebTests(unittest.TestCase):
@@ -46,10 +47,11 @@ class TransportMissionsWebTests(unittest.TestCase):
         shutil.which("node"), "Node.js is needed for the browser fixture"
     )
     def test_page_escapes_renders_incrementally_and_keeps_rows_on_http_error(self):
-        script = r"""
+        FLOW.assert_passes(self)
+
+
+FLOW_SCRIPT = r"""
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const vm = require("node:vm");
 const elements = new Map();
 const get = id => {
   if (!elements.has(id)) {
@@ -76,7 +78,7 @@ let mode = "missions";
 let lastUrl = "";
 const mission = {status: "Active", name: "<b>Courier</b>", destination_system: "Sol", destination_station: "Galileo",
   target_faction: "<img src=x onerror=alert(1)>", expiry: "2026-12-02T12:00:00Z", reward: 12345};
-const context = vm.createContext({URLSearchParams, Date, WebSocket, document: {getElementById: get},
+Object.assign(globalThis, {URLSearchParams, Date, WebSocket, document: {getElementById: get},
   window: {EDCR_WEB_CONFIG: {defaultAccessToken: "default-token"}, location: {search: "?node=url-node", protocol: "https:", host: "fixture", origin: "http://fixture"},
     localStorage: {getItem() {return "saved-token";}, setItem() {}}, EDCRNode: {addTo(params) {params.set("node", "picked-node");}},
     setInterval() {}, setTimeout(fn, delay) {timers.set(1, {fn, delay}); return 1;},
@@ -90,7 +92,7 @@ const context = vm.createContext({URLSearchParams, Date, WebSocket, document: {g
     return {ok: true, status: 200, json: async () => ({missions})};
   }
 });
-vm.runInContext(fs.readFileSync("web/missions.js", "utf8"), context);
+await import(pathToFileURL("web/missions.js"));
 const settle = () => new Promise(resolve => setImmediate(resolve));
 (async () => {
   await settle(); await settle();
@@ -154,13 +156,7 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
   assert.equal(timers.size, 0);
 })().catch(error => {console.error(error); process.exitCode = 1;});
 """
-        result = subprocess.run(
-            [shutil.which("node"), "-e", script],
-            cwd=Path(__file__).resolve().parents[1],
-            capture_output=True,
-            text=True,
-        )
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+FLOW = NodeFlow(FLOW_SCRIPT, module=True)
 
 
 if __name__ == "__main__":

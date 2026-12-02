@@ -1,3 +1,5 @@
+import { escapeHtml } from "./lib/dom.js";
+
 const WEB_CONFIG = window.EDCR_WEB_CONFIG || {};
 const TOKEN_KEY = "edcr.haul.accessToken";
 const AUTH_PARAM = WEB_CONFIG.authQueryParameterName || "access_token";
@@ -14,9 +16,6 @@ let shownCompleted = 0;
 const INITIAL_COMPLETED = 5;
 const MORE_COMPLETED = 10;
 
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
-}
 
 function credit(value) {
   return value == null ? "—" : `${Number(value).toLocaleString()} Cr`;
