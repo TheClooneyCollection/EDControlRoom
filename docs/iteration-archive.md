@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `438`
-- Latest generated iteration number: `571`
+- Generated iteration count: `439`
+- Latest generated iteration number: `572`
 
 ## Iteration 134
 
@@ -12367,6 +12367,36 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 
 ## Iteration 567
 
+- When: `2026-12-02 15:34`
+- Area: `ci-release`
+- Title: `codebase-health-part-2`
+- Source: [2026-12-02-15-34__ci-release__codebase-health-part-2.md](iteration-logs/2026-12-02-15-34__ci-release__codebase-health-part-2.md)
+
+# Iteration Log
+
+- Area: `ci-release`
+- Title: `codebase-health-part-2`
+- Started: `2026-12-02 15:34`
+
+## Summary
+
+- M31 (plan 0031) landed in three parts with no behavior change: logger names and CSS links, pyright on leaf modules in CI, and a split of the control room tests.
+- Test count stayed at 1535. The local suite runs about 1.3-1.5 s against a 1.0745 s budget; main was already over it before M31 (see Follow-ups).
+
+## Changes
+
+- Server modules log under `__name__`; the `assertLogs` calls point at the emitting module. `tests/test_route_compare_endpoint.py` needed the same change, and the database test stays on `server.app` because `app.py` emits that line.
+- Eleven pages link `tokens.css` and `components.css`; `web/haul-ui.css` is deleted.
+- `typecheck` dependency group with `pyright[nodejs]==1.1.414`, `[tool.pyright]` with an explicit 23-file include, a step in the existing `lint` job, and a Lint line in AGENTS.md. The suspected `fleet_carrier.py` bug was a false alarm: a guard above it already returns None.
+- `tests/builders.py`, `tests/control_room_harness.py`, and eight `tests/test_control_room_*.py` files replace `tests/test_control_room.py`. The ruff B023 per-file ignore moved to `test_control_room_dispatch.py`.
+
+## Follow-ups
+
+- The unittest runtime budget was already exceeded on main (SQLite migration and snapshot tests lead the timing report); M31 did not change it.
+- Widening pyright needs typed JSON boundaries first (research 0012 step 6).
+
+## Iteration 568
+
 - When: `2026-12-02 15:40`
 - Area: `control-room`
 - Title: `transport-mission-tracker-fixes`
@@ -12394,7 +12424,7 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 
 - Restart the Control Room server before checking the updated `/missions` behavior live.
 
-## Iteration 568
+## Iteration 569
 
 - When: `2026-12-02 15:51`
 - Area: `control-room`
@@ -12422,7 +12452,7 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 
 - Complete remaining implementation work, then run the requested validation before updating the PR.
 
-## Iteration 569
+## Iteration 570
 
 - When: `2026-12-02 16:07`
 - Area: `control-room`
@@ -12453,7 +12483,7 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 
 - Live-check `/missions` after server restart, including completed-list pagination and snapshot `Failed` rows.
 
-## Iteration 570
+## Iteration 571
 
 - When: `2026-12-02 22:13`
 - Area: `control-room`
@@ -12482,7 +12512,7 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 
 - Live-check `/missions` after server restart; screenshots are fixture previews and do not replace a live operator check.
 
-## Iteration 571
+## Iteration 572
 
 - When: `2026-12-02 22:44`
 - Area: `control-room`
