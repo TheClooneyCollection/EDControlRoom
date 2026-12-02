@@ -99,7 +99,7 @@ If needed later, split “supported developer tools” and “exploratory probes
 
 Add the provided screenshot as a tracked asset, likely:
 
-- `docs/assets/control-room.png`
+- Historical TUI screenshot `docs/assets/control-room.png` (removed by plan 0020)
 
 Use it in the README and frame Control Room as the main operator experience:
 

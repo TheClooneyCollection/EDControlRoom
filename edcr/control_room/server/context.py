@@ -44,9 +44,9 @@ if TYPE_CHECKING:
 class NodeLoop:
     """One long-lived event loop for the work a hub page runs on this peer (session commands, actions, reads).
 
-    A local page's handlers run on the server's loop, and a routine they start (a Textual thread worker)
-    lives on that loop. A fresh `asyncio.run` per relayed command would instead wait, as it closes its
-    loop, for that routine thread to end, holding the hub page's channel (and its stop) for the whole run.
+    Local page handlers run on the server loop; routines run on a RoutineRunner thread.
+    This preserves a long-lived loop for peer command dispatch. It originally kept per-command
+    asyncio.run shutdown from waiting for Textual workers; simplify only after a live check.
     Started on first use, so a server no hub page drives never starts it.
     """
 

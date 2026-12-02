@@ -2,6 +2,7 @@
 
 This directory holds repo-tracked documentation assets.
 
-Current assets:
+Selected assets:
 
-- `control-room.png`: live Textual Control Room screenshot used in the root README
+- `screenshots/`: web Control Room screenshots
+- `control-room-*-mockup.png`: historical web design mockups

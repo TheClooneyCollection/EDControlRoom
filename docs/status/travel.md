@@ -10,7 +10,7 @@
 - The route-compare endpoint publishes an `AnnouncementEvent(spansh_route_ready)` through the broker so all connected observers speak the phrase via the existing TTS pipeline. Panel now has an optional Final station field for trade-route hand-off.
 - Ship state exposes `fsd_type` (`standard`/`sco`/`overcharge_mkii`) and `supercharge_multiplier` (4 or 6) from Loadout, detected by FSD module Item marker `overchargebooster_mkii`.
 - `travel <system> [/ <station>]` starts server-first assistive travel; station optional. Supports docked, normal-space, and supercruise start states, plus other-system targets via galaxy-map route.
-- TUI haul search results support `t` to save the highlighted route and start `travel`; the `/haul` web Travel Assist fields autofill from the selected route.
+- The `/haul` web Travel Assist fields autofill from the selected route.
 - Shared station transit, route retry/unconfirmed-route handling, manual surface handoff, and interdiction abort behavior live in `edcr.routines.transit` for travel, two-way haul, multi-leg haul, and now spansh route.
 ## Caveats
 - Live validation still needed for all start states under CrossOver/macOS, especially docked launch into same-system station travel and multi-jump resume. Neutron routine end-to-end has not been exercised against a live journal yet.

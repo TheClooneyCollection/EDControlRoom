@@ -2,7 +2,9 @@
 
 ## Status
 
-Planned
+Superseded by [0020](0020-sunset-tui-textual-free-server.md).
+
+The no-snapshot protocol, data-source hydrate messages and explicit execution intents carry over to the server and web pages. The shared local/connect `ControlRoomApp` premise has been retired with the TUI and `connect`; the Target Shape below remains as history.
 
 ## Why
 

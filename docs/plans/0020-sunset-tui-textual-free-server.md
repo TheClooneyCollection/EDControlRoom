@@ -2,7 +2,9 @@
 
 ## Status
 
-Decisions confirmed 2026-11-19; nothing built. Revision 3 (2026-12-02): every file:line re-grepped against `main` after M30 (server areas `register(ctx)` with `ServerContext`, `NodeLoop` in `server/context.py:44`) and M31 (TUI test setup in `tests/control_room_harness.py` + `tests/builders.py`, `test_control_room.py` split into `test_control_room_*.py`); test counts and timing redone. Mission M32. The TUI is deleted, not ported; the `/controls` `home set` fix is folded in (step 7).
+Built on `feat/sunset-tui` (M32, 2026-12-02): steps 1-9 complete. TUI and `connect` are deleted, no-arg startup serves `local`, and the server uses `ControlRoomCore`, `RoutineRunner` and one journal watcher without Textual. Decision A shifted the step 6/7 boundary: step 6 stripped widget access from prompts/replay/backend/interfaces before removing host stubs; step 7 deleted the remaining state and verbs. `PromptState` retains only `haul_params` (rename later). The update check is removed.
+
+Live hub validation is **PENDING after step 9, before merging**: Stop now, Stop after run, pause/resume on `/haul` and a hub page viewing a peer. Keep `NodeLoop` until that check; retain command history for old state files. The suite remains over the 0.0007 s/test budget; EDDN store and market snapshot tests need a performance follow-up. Build-step detail and timings are recorded in the [iteration log](../iteration-logs/2026-12-02-18-47_control-room_sunset-tui-textual-free-server.md); the pre-build design and line references below remain historical context.
 
 ## How this runs (user decisions, 2026-12-02)
 
@@ -84,7 +86,7 @@ serve | lan | local | hub | peer ->  server/serve.py
                                       web pages + /api + peer link
 ```
 
-Plan 0008 is the architecture target today, and its premise ("one `ControlRoomApp` for local and connect UI") no longer holds. What still holds: no snapshot protocol, data-source hydrate messages, explicit execution intents. Those now describe the server and the web pages. Mark 0008 "Superseded by 0020" in its Status, with one paragraph naming what carries over. Its Target Shape stays as history. `docs/status/control-room.md` stops calling 0008 the active target.
+Plan 0008 is superseded by this plan: its premise ("one `ControlRoomApp` for local and connect UI") no longer holds. What still holds: no snapshot protocol, data-source hydrate messages, explicit execution intents. Those now describe the server and the web pages. 0008 is marked "Superseded by 0020" in its Status, with the carry-over documented. Its Target Shape stays as history. `docs/status/control-room.md` records this server/web architecture.
 
 ### 3. Routines without Textual workers
 
