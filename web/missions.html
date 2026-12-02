@@ -22,7 +22,7 @@
 <body>
   <div class="shell">
     <aside class="sidebar" aria-label="Navigation">
-      <div class="brand"><div class="brand-mark">ED</div><div><div class="brand-name">Control Room</div><div class="brand-sub">mission log</div></div></div>
+      <div class="brand"><div class="brand-mark">ED</div><div><div class="brand-name">Control Room</div><div class="brand-sub">haul control</div></div></div>
       <nav class="site-nav" id="site-nav" aria-label="Pages"></nav>
       <script src="/assets/nav.js"></script>
       <div class="chip hub-chip" id="hub-chip" hidden>Hub <strong>-</strong></div>
@@ -35,10 +35,18 @@
     </aside>
     <div>
       <header class="topbar">
-        <div><div class="topbar-title">Transport Mission Log</div><div class="topbar-sub">Active and completed Mission logs.</div></div>
+        <div>
+          <div class="topbar-title">Transport Mission Log</div>
+          <div class="topbar-sub">Active and completed Mission logs.</div>
+        </div>
         <div class="chips" aria-label="Session status">
           <div class="chip">Host <strong id="host-label">-</strong></div>
-          <div class="token-control"><input class="token-input" id="access-token" type="password" placeholder="Access token" autocomplete="off" aria-label="Access token"><button class="token-button" id="save-token" type="button">Save</button></div>
+          <div class="chip">Target <strong id="target-label">-</strong></div>
+          <div class="chip">Role <strong id="role-label">-</strong></div>
+          <div class="token-control">
+            <input class="token-input" id="access-token" type="password" placeholder="Access token" autocomplete="off" aria-label="Access token">
+            <button class="token-button" id="save-token" type="button">Save</button>
+          </div>
         </div>
       </header>
       <main>

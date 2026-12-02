@@ -7,6 +7,8 @@ try { token = query.get(AUTH_PARAM) || query.get("access_token") || window.local
 const field = (id) => document.getElementById(id);
 const text = (id, value) => { field(id).textContent = value; };
 let refreshing = false;
+let socket = null;
+let reconnectTimer = null;
 let completedMissions = [];
 let shownCompleted = 0;
 const INITIAL_COMPLETED = 5;
@@ -49,7 +51,7 @@ function renderCompleted() {
 }
 
 function renderMissions(missions) {
-  const previouslyShown = shownCompleted || INITIAL_COMPLETED;
+  const previouslyShown = Math.max(shownCompleted, INITIAL_COMPLETED);
   const active = missions.filter((mission) => String(mission.status || "").startsWith("Active"));
   completedMissions = missions.filter((mission) => !String(mission.status || "").startsWith("Active"));
   shownCompleted = Math.min(previouslyShown, completedMissions.length);
@@ -69,7 +71,6 @@ async function refresh() {
   refreshing = true;
   const params = new URLSearchParams();
   window.EDCRNode.addTo(params);
-  if (query.has("node")) params.set("node", query.get("node"));
   if (token) params.set(AUTH_PARAM, token);
   text("mission-status", "Reading mission history…");
   try {
@@ -91,19 +92,48 @@ async function refresh() {
   }
 }
 
+function connect() {
+  if (reconnectTimer) window.clearTimeout(reconnectTimer);
+  if (socket) { const previous = socket; socket = null; previous.close(); }
+  if (!token) return;
+  const params = new URLSearchParams({ client_name: "web-missions" });
+  params.set(AUTH_PARAM, token);
+  window.EDCRNode.addTo(params);
+  const ws = new WebSocket(`${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/session?${params}`);
+  socket = ws;
+  ws.addEventListener("message", (event) => {
+    if (socket !== ws) return;
+    const message = JSON.parse(event.data);
+    const payload = message.payload || {};
+    if (message.message_type === "control_room.hydrate") {
+      const status = payload.server_status || {};
+      text("target-label", status.input_target_summary || WEB_CONFIG.inputTargetSummary || "-");
+    }
+    if (message.message_type === "event.connection_ready") text("role-label", String(payload.client_role || "observer").replace(/_/g, " "));
+  });
+  ws.addEventListener("close", () => {
+    if (socket !== ws) return;
+    text("role-label", "disconnected");
+    reconnectTimer = window.setTimeout(connect, 3000);
+  });
+}
+
 field("access-token").value = token;
 field("save-token").addEventListener("click", () => {
   token = field("access-token").value.trim();
   try { window.localStorage.setItem(TOKEN_KEY, token); } catch (error) { /* This tab still works. */ }
+  connect();
   refresh();
 });
 field("refresh").addEventListener("click", refresh);
 field("completed-more").addEventListener("click", renderCompleted);
 text("host-label", WEB_CONFIG.hostLabel || window.location.host || "-");
+text("target-label", WEB_CONFIG.inputTargetSummary || "-");
+text("role-label", WEB_CONFIG.sessionRole || "observer");
 text("status-runtime", WEB_CONFIG.runtimePlatform || "-");
 text("status-journal", WEB_CONFIG.journalStatus || "-");
 text("status-input-target", WEB_CONFIG.inputTargetSummary || "-");
 text("status-version", WEB_CONFIG.serverVersion ? `${WEB_CONFIG.serverVersion}${WEB_CONFIG.serverCommit ? ` (${WEB_CONFIG.serverCommit})` : ""}` : "-");
-if (query.get("node")) window.EDCRNode.choose(query.get("node"));
+connect();
 refresh();
 window.setInterval(refresh, 30000);

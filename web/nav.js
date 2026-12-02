@@ -39,7 +39,6 @@ window.EDCRNode = (() => {
         { href: "/haul", label: "Two-way haul", mobile: true, icon: '<path d="M3 12h5l2 5 4-14 2 9h5"/>' },
         { href: "/multi-haul", label: "Multi-leg haul", icon: '<path d="M4 18h5l3-12 3 12h5"/><path d="M4 6h4m8 0h4"/>' },
         { href: "/markets", label: "Markets", mobile: true, icon: '<path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/>' },
-        { href: "/missions", label: "Missions", icon: '<path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/>' },
         { href: "/cheapest", label: "Cheapest", icon: '<path d="M12 3v18m5-14H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H6"/>' },
         {
           href: "/routes",
@@ -61,7 +60,8 @@ window.EDCRNode = (() => {
         },
         { href: "/services", label: "Services", icon: '<path d="M5 21V5h14v16M3 21h18M9 9h6m-6 4h6m-6 4h6"/>' },
         { href: "/travel", label: "Travel", icon: '<path d="M3 11l18-8-8 18-2-8-8-2z"/>' },
-        { href: "/fleet-carrier", label: "Carrier", icon: '<path d="M3 16h18l-3 4H6l-3-4zm3 0V8h12v8M9 8V4h6v4"/>' }
+        { href: "/fleet-carrier", label: "Carrier", icon: '<path d="M3 16h18l-3 4H6l-3-4zm3 0V8h12v8M9 8V4h6v4"/>' },
+        { href: "/missions", label: "Missions", icon: '<path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/>' }
       ]
     },
     {
