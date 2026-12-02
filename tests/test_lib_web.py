@@ -50,10 +50,24 @@ assert.equal(connection.retryPending, true);
 connection.cancelRetry();
 assert.equal(pending.size, 0);
 assert.equal(connection.retryPending, false);
-connection.retry(() => {connection.cancelRetry(); connection.connect(url);}, 1000);
+connection.retry(() => {
+  assert.equal(connection.retryPending, false);
+  connection.connect(url);
+}, 1000);
 assert.equal(pending.get(1).delay, 1000);
 pending.get(1).fn();
 assert.equal(opened.length, 2);
+assert.equal(connection.retryPending, false);
+// A failed reconnect may schedule another retry; that new retry stays pending.
+connection.retry(() => {
+  connection.connect(url);
+  connection.retry(() => connection.connect(url), 3000);
+}, 1000);
+pending.get(2).fn();
+assert.equal(opened.length, 3);
+assert.equal(connection.retryPending, true);
+connection.cancelRetry();
+assert.equal(pending.has(3), false);
 assert.equal(connection.retryPending, false);
 """,
     module=True,

@@ -10,7 +10,10 @@ export function createSessionConnection({openSocket, schedule, cancel}) {
     connect(url) { return openSocket(url); },
     get retryPending() { return retryTimer !== null; },
     retry(connect, delay) {
-      retryTimer = schedule(connect, delay);
+      retryTimer = schedule(() => {
+        retryTimer = null;
+        connect();
+      }, delay);
     },
     cancelRetry() {
       if (retryTimer !== null) cancel(retryTimer);
