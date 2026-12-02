@@ -152,9 +152,6 @@ class LocalBackendHost(Protocol):
         label: str,
     ) -> float | None: ...
 
-    def set_focus(self, widget: object) -> None: ...
-    def query_one(self, selector: str, widget_type: object | None = None) -> object: ...
-
 
 class LocalControlRoomBackend(ControlRoomEventSink):
     def __init__(self, host: LocalBackendHost) -> None:
@@ -196,8 +193,7 @@ class LocalControlRoomBackend(ControlRoomEventSink):
             )
             if dispatch is None:
                 return
-            command_input = self._host.query_one("#cmd")
-            command_input.placeholder = self._host._default_command_placeholder
+            _prompts.clear_command_input_prefill(self._host._prompt_state)
             self.dispatch_destination(
                 dispatch.destination,
                 dispatch.galaxy_map_settle,

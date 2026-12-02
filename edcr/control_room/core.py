@@ -1,7 +1,4 @@
-"""Legacy Textual Control Room implementation, retained during the core migration.
-
-The supported launcher is edcr.control_room.cli; it serves the web frontend.
-"""
+"""Control Room state, commands and routine lifecycle for the web server."""
 
 from __future__ import annotations
 
@@ -9,28 +6,12 @@ import json
 import time
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import datetime
 from pathlib import Path
 from threading import Event, RLock, Thread
 from typing import IO, TYPE_CHECKING, Any, Protocol
 
 from rich.markup import escape
 from rich.text import Text
-from textual import work
-from textual.app import App, ComposeResult, ScreenStackError
-from textual.binding import Binding
-from textual.containers import Horizontal, Vertical, VerticalScroll
-from textual.events import MouseScrollDown, MouseScrollUp
-from textual.widgets import (
-    Footer,
-    Header,
-    Input,
-    OptionList,
-    RichLog,
-    Static,
-    Tab,
-    Tabs,
-)
 
 from edcr import version as _version
 from edcr.binding_conflicts import read_galaxy_map_binding_conflicts
@@ -64,11 +45,9 @@ from edcr.control_room import (
 from edcr.control_room import (
     replay as _replay,
 )
-from edcr.control_room import view_models as _view_models
 from edcr.control_room import (
     workers as _workers,
 )
-from edcr.control_room.app_view_actions import build_control_room_app_view_actions
 from edcr.control_room.backend import ControlRoomBackend, LocalControlRoomBackend
 from edcr.control_room.dependencies import (
     ControlRoomDependencies,
@@ -101,7 +80,6 @@ from edcr.control_room.routine_runner import (
     start_daemon_thread,
 )
 from edcr.control_room.routine_stop import RoutineStopMode
-from edcr.control_room.view_actions import ControlRoomViewActions
 from edcr.control_room.watcher import run_watcher_loop
 from edcr.control_room_state import (
     CommandHistoryEntry,
@@ -113,7 +91,6 @@ from edcr.haul_phase_times import session_seconds
 from edcr.haul_search_config import HaulSearchConfigError, load_haul_search_config
 from edcr.haul_stats_cache import TodayHaulCache
 from edcr.inara.trade_routes import TradeRoute
-from edcr.platform.local_time import SystemLocalTimezone
 from edcr.runtime import (
     RuntimeContext,
 )
@@ -140,7 +117,6 @@ _STARTUP_BINDING_WARNING_IGNORED_ACTIONS = frozenset(
 )
 
 _DEFAULT_COMMAND_PLACEHOLDER = "commands | help dock | replay | dock | undock | boost | escape | jump | buy <item> [N] | sell [item] | haul [commodity] | haul start | haul load | haul search [system] | haul search url <url> | haul route <n> | travel <system> [/ <station>] | pause | resume | multi_leg_haul <route> | dest <system> | home | set_input | set_pid | set_hwnd | market ... | instant | stats [window] | new_session | stop | say <text> | voice | reload_config | reload_keymap | q"
-_ACTIVITY_AUTO_FOLLOW_DEBOUNCE_SECONDS = 10.0
 _JOURNAL_ARTIFACT_LOG_PATH = Path("artifacts/control-room.log")
 _DEBUG_ARTIFACT_LOG_PATH = Path("artifacts/control-room-debug.log")
 _JOURNAL_ARTIFACT_LOG_BUFFER_SIZE = 8192
@@ -215,196 +191,10 @@ class DefaultVersionSource:
         return _version.fetch_latest_github_release()
 
 
-class ActivityLog(RichLog):
-    def __init__(
-        self,
-        *,
-        max_lines: int | None = None,
-        pause_seconds: float = _ACTIVITY_AUTO_FOLLOW_DEBOUNCE_SECONDS,
-        time_fn: Callable[[], float] | None = None,
-        on_pause_changed: Callable[[bool], None] | None = None,
-        **kwargs: Any,
-    ) -> None:
-        super().__init__(max_lines=max_lines, **kwargs)
-        self._pause_seconds = pause_seconds
-        self._time_fn = time_fn or time.monotonic
-        self._on_pause_changed = on_pause_changed
-        self._resume_timer: Any | None = None
-
-    @property
-    def auto_follow_paused(self) -> bool:
-        return not self.auto_scroll
-
-    def configure_auto_follow(
-        self,
-        *,
-        time_fn: Callable[[], float] | None = None,
-        on_pause_changed: Callable[[bool], None] | None = None,
-    ) -> None:
-        if time_fn is not None:
-            self._time_fn = time_fn
-        if on_pause_changed is not None:
-            self._on_pause_changed = on_pause_changed
-
-    def _set_auto_follow_paused(self, paused: bool) -> None:
-        if paused == self.auto_follow_paused:
-            if paused:
-                self._schedule_resume_timer()
-            return
-        self.auto_scroll = not paused
-        if paused:
-            self._schedule_resume_timer()
-        else:
-            self._cancel_resume_timer()
-        if self._on_pause_changed is not None:
-            self._on_pause_changed(paused)
-
-    def _schedule_resume_timer(self) -> None:
-        self._cancel_resume_timer()
-        self._resume_timer = self.set_timer(
-            self._pause_seconds,
-            self.resume_auto_follow,
-        )
-
-    def _cancel_resume_timer(self) -> None:
-        if self._resume_timer is None:
-            return
-        self._resume_timer.stop()
-        self._resume_timer = None
-
-    def resume_auto_follow(self) -> None:
-        self._set_auto_follow_paused(False)
-
-    def sync_auto_follow_to_scroll_position(self) -> None:
-        if self.scroll_y >= self.max_scroll_y:
-            self.resume_auto_follow()
-            return
-        self._set_auto_follow_paused(True)
-
-    def on_mouse_scroll_up(self, event: MouseScrollUp) -> None:
-        super()._on_mouse_scroll_up(event)
-        self.sync_auto_follow_to_scroll_position()
-
-    def on_mouse_scroll_down(self, event: MouseScrollDown) -> None:
-        super()._on_mouse_scroll_down(event)
-        self.sync_auto_follow_to_scroll_position()
-
-    def action_scroll_up(self) -> None:
-        super().action_scroll_up()
-        self.sync_auto_follow_to_scroll_position()
-
-    def action_scroll_down(self) -> None:
-        super().action_scroll_down()
-        self.sync_auto_follow_to_scroll_position()
-
-    def action_page_up(self) -> None:
-        super().action_page_up()
-        self.sync_auto_follow_to_scroll_position()
-
-    def action_page_down(self) -> None:
-        super().action_page_down()
-        self.sync_auto_follow_to_scroll_position()
-
-    def action_scroll_home(self) -> None:
-        super().action_scroll_home()
-        self.sync_auto_follow_to_scroll_position()
-
-    def action_scroll_end(self) -> None:
-        super().action_scroll_end()
-        self.sync_auto_follow_to_scroll_position()
-
-
 # ── App ────────────────────────────────────────────────────────────────────────
 
 
-class ControlRoomCore(App[None]):
-    BINDINGS = [
-        Binding("ctrl+c", "request_interrupt", "Interrupt", priority=True),
-        Binding("ctrl+d", "request_exit", "Exit", priority=True),
-        Binding("ctrl+r", "open_history", "History"),
-    ]
-
-    CSS = """
-    Screen  { layout: vertical; }
-    #main   { height: 1fr; }
-    #left   { width: 58%; }
-    #right  { width: 42%; }
-    #status {
-        height: auto;
-        max-height: 14;
-        border: solid $primary;
-        padding: 0 1;
-    }
-    #activity-pane {
-        height: 1fr;
-    }
-    #activity {
-        height: 1fr;
-        border: solid $primary;
-        padding: 0 1;
-    }
-    #haul {
-        height: 1fr;
-        border: solid $primary;
-        padding: 0 1;
-    }
-    #market-pane {
-        height: 1fr;
-        border: solid $primary;
-    }
-    #market-tabs {
-        dock: top;
-    }
-    #market {
-        height: 1fr;
-        padding: 0 1;
-    }
-    #market-content {
-        height: auto;
-    }
-    #trade-route-picker {
-        display: none;
-        height: 1fr;
-        border: heavy $primary;
-        padding: 1;
-    }
-    #trade-route-help {
-        height: auto;
-        padding: 0 0 1 0;
-    }
-    #trade-route-list {
-        height: 1fr;
-        border: solid $accent;
-    }
-    #trade-route-detail {
-        height: 8;
-        border: solid $primary;
-        padding: 0 1;
-        margin: 1 0 0 0;
-    }
-    #cmd { height: 3; }
-    #resume-browser {
-        display: none;
-        height: 1fr;
-        border: heavy $primary;
-        padding: 1;
-    }
-    #resume-help {
-        height: auto;
-        padding: 0 0 1 0;
-    }
-    #resume-list {
-        height: 1fr;
-        border: solid $accent;
-    }
-    #resume-detail {
-        height: 6;
-        border: solid $primary;
-        padding: 0 1;
-        margin: 1 0 0 0;
-    }
-    """
-
+class ControlRoomCore:
     def __init__(
         self,
         ctx: RuntimeContext,
@@ -414,12 +204,9 @@ class ControlRoomCore(App[None]):
         version_source: VersionSource | None = None,
         backend: ControlRoomBackend | None = None,
         dependencies: ControlRoomDependencies | None = None,
-        view_actions: ControlRoomViewActions | None = None,
-        title_override: str | None = None,
         record_station_facts: Callable[[list[EddnUpdate]], None],
         write_state_file: Callable[[Path, str], None],
     ) -> None:
-        super().__init__()
         self._ctx = ctx
         # System and station facts from the journal: the market store on a hub or standalone.
         self._record_station_facts = record_station_facts
@@ -433,7 +220,6 @@ class ControlRoomCore(App[None]):
         )
         self._ship = ShipState()
         self._market = MarketData()
-        self._presented_market = MarketData()
         self._haul_stats = HaulStats()
         self._haul_history_cache = TodayHaulCache()
         self._trade_routes = TradeRoutesData()
@@ -456,8 +242,6 @@ class ControlRoomCore(App[None]):
         self._journal_artifact_log_pending_writes = 0
         self._debug_artifact_log_path = _DEBUG_ARTIFACT_LOG_PATH
         self._protocol_activity_log: list[ActivityLogEntry] = []
-        self._activity_display_order: dict[tuple[str, str, str], int] = {}
-        self._next_activity_display_order = 0
         self._protocol_announcements: list[AnnouncementEvent] = []
         self._protocol_external_event_sink: ControlRoomEventSink | None = None
         self._saved_state = ControlRoomState()
@@ -481,11 +265,7 @@ class ControlRoomCore(App[None]):
             default_placeholder=_DEFAULT_COMMAND_PLACEHOLDER,
         )
         self._dependencies = dependencies or build_local_control_room_dependencies(self)
-        self._view_actions = view_actions or build_control_room_app_view_actions(self)
         self._backend: ControlRoomBackend = backend or LocalControlRoomBackend(self)
-        self._title_override = title_override
-        self._exit_requested_once = False
-        self._suppress_replay_enter_until = 0.0
 
     def __getattr__(self, name: str) -> Any:
         target = _facade.FACADE_METHOD_MAP.get(name)
@@ -500,10 +280,6 @@ class ControlRoomCore(App[None]):
     @property
     def dependencies(self) -> ControlRoomDependencies:
         return self._dependencies
-
-    @property
-    def view_actions(self) -> ControlRoomViewActions:
-        return self._view_actions
 
     @property
     def _protocol_event_sink(self) -> ControlRoomEventSink | None:
@@ -753,14 +529,6 @@ class ControlRoomCore(App[None]):
         self._runtime_state.instant_mode = value
 
     @property
-    def _sigint_pending(self) -> bool:
-        return self._runtime_state.sigint_pending
-
-    @_sigint_pending.setter
-    def _sigint_pending(self, value: bool) -> None:
-        self._runtime_state.sigint_pending = value
-
-    @property
     def _shutdown_requested(self) -> bool:
         return self._runtime_state.shutdown_requested
 
@@ -775,89 +543,6 @@ class ControlRoomCore(App[None]):
     @_shutdown_finalized.setter
     def _shutdown_finalized(self, value: bool) -> None:
         self._runtime_state.shutdown_finalized = value
-
-    def compose(self) -> ComposeResult:
-        yield Header(show_clock=True)
-        with Horizontal(id="main"):
-            with Vertical(id="left"):
-                yield Static(id="status")
-                with Vertical(id="activity-pane"):
-                    yield ActivityLog(
-                        id="activity",
-                        markup=True,
-                        highlight=True,
-                        wrap=True,
-                        max_lines=self._activity_log_max_lines,
-                    )
-                    with Vertical(id="resume-browser"):
-                        yield Static(
-                            "Replay history  |  Enter execute  |  ! execute now  |  e edit  |  * set default haul  |  Esc/q close",
-                            id="resume-help",
-                        )
-                        yield OptionList(id="resume-list")
-                        yield Static(id="resume-detail")
-            with Vertical(id="right"):
-                with Vertical(id="market-pane"):
-                    yield Tabs(
-                        Tab("Buy", id="market-tab-buy"),
-                        Tab("Sell", id="market-tab-sell"),
-                        id="market-tabs",
-                        active="market-tab-buy",
-                    )
-                    with VerticalScroll(id="market"):
-                        yield Static(id="market-content")
-                yield Static(id="haul")
-        with Vertical(id="trade-route-picker"):
-            yield Static(
-                "Haul routes  |  Up/Down move  |  Enter load  |  d dest  |  t travel  |  haul start runs selected  |  Esc/q close",
-                id="trade-route-help",
-            )
-            yield OptionList(id="trade-route-list")
-            yield Static(id="trade-route-detail")
-        yield Input(placeholder=_DEFAULT_COMMAND_PLACEHOLDER, id="cmd")
-        yield Footer()
-
-    def on_mount(self) -> None:
-        self._configure_screen_widgets()
-        self._mount_local_runtime()
-
-    def _configure_screen_widgets(self) -> None:
-        self.title = self._title_override or "ED Control Room"
-        self.query_one("#status", Static).border_title = "SHIP STATUS"
-        self.query_one("#activity", ActivityLog).configure_auto_follow(
-            time_fn=lambda: self._time_fn(),
-            on_pause_changed=lambda paused: self._refresh_activity_title(),
-        )
-        self._refresh_activity_title()
-        self.query_one("#resume-browser", Vertical).border_title = "REPLAY HISTORY"
-        self.query_one("#haul", Static).border_title = "HAUL"
-        self.query_one("#market-pane", Vertical).border_title = "MARKET"
-        self.query_one("#market-tabs", Tabs).active = self._market_tab_id(
-            self._runtime_state.market_panel_tab
-        )
-        self.query_one("#trade-route-picker", Vertical).border_title = "HAUL ROUTES"
-
-    def _mount_local_runtime(self) -> None:
-        if self._journal_dir is None or self._market_path is None:
-            raise RuntimeError(
-                "Local control-room runtime requires a resolved journal directory."
-            )
-        self._build_controls()
-        self._log_bindings_status()
-        self._load_saved_state()
-        self._log_startup_modes()
-        self._bootstrap_ship_state()
-        self._announce_startup_greeting()
-        self._start_update_check()
-        self._load_market_json()
-        self._refresh_status()
-        self._refresh_haul_stats()
-        self._refresh_market()
-        self._refresh_trade_routes()
-        self._start_watcher_loop()
-        self.set_interval(0.1, self._drain_pending_sigint)
-        self.set_focus(self.query_one("#cmd", Input))
-        self._update_resume_detail()
 
     # ── Setup ──────────────────────────────────────────────────────────────────
 
@@ -976,12 +661,10 @@ class ControlRoomCore(App[None]):
 
     def _clear_session_stats(self) -> None:
         _persistence.clear_session_stats(self)
-        self._refresh_haul_stats()
         self._publish_protocol_data_refresh()
 
     def _stop_session_stats(self) -> None:
         _persistence.stop_session_stats(self)
-        self._refresh_haul_stats()
         self._publish_protocol_data_refresh()
 
     def _log_startup_modes(self) -> None:
@@ -1039,12 +722,6 @@ class ControlRoomCore(App[None]):
     def _announce_startup_greeting(self) -> None:
         self._announce_tts(AnnouncementId.STARTUP_GREETING)
 
-    def _start_update_check(self) -> None:
-        if not self._config.control_room.check_for_updates:
-            self._log_current_version(is_latest=None)
-            return
-        self._check_for_updates()
-
     def _log_current_version(self, *, is_latest: bool | None) -> None:
         current = _version.display_version(self._current_version)
         if is_latest is True:
@@ -1073,14 +750,7 @@ class ControlRoomCore(App[None]):
         _bootstrap.sync_status_state(self)
         _bootstrap.sync_cargo_manifest(self, update_count=False)
 
-    # ── Rendering ──────────────────────────────────────────────────────────────
-
-    def _refresh_status(self) -> None:
-        self.query_one("#status", Static).update(
-            Text.from_markup(
-                _rendering.status_panel_markup(self._status_panel_view_model())
-            )
-        )
+    # ── Market and ship state ──────────────────────────────────────────────────
 
     def _laden_jump_range_ly(self) -> float:
         """The current ship's laden range from its Loadout; haul_search.toml, else the default, before one is known."""
@@ -1093,114 +763,21 @@ class ControlRoomCore(App[None]):
         except (OSError, HaulSearchConfigError, ValueError):
             return DEFAULT_LADEN_JUMP_RANGE_LY
 
-    def _refresh_haul_stats(self) -> None:
-        widget = self.query_one("#haul", Static)
-        widget.update(
-            Text.from_markup(
-                _rendering.haul_panel_markup(
-                    self._haul_panel_view_model(),
-                    now_fn=self._time_fn,
-                )
-            )
-        )
-
-    def _refresh_market(self) -> None:
-        self._sync_presented_market_from_current_data()
-        view_model = self._market_panel_view_model()
-        self.query_one("#market-content", Static).update(
-            Text.from_markup(_rendering.market_panel_markup(view_model))
-        )
-
-    @staticmethod
-    def _market_tab_id(side: str) -> str:
-        return "market-tab-sell" if side == "sell" else "market-tab-buy"
-
-    def _set_market_panel_tab(self, side: str) -> None:
-        self._view_actions.market.set_tab(side)
-
     def _lock_market_display(self) -> None:
-        self._view_actions.market.lock_display()
+        self._market.locked = True
+        self._log("[dim]Market panel pinned.[/]")
 
     def _unlock_market_display(self) -> None:
-        self._view_actions.market.unlock_display()
+        self._market.locked = False
+        self._log("[dim]Market panel following latest market.[/]")
 
     def _set_market_filter(self, value: str) -> None:
-        self._view_actions.market.set_filter(value)
+        self._market_filter = value.title()
+        self._log(f"[dim]Market filter: {escape(self._market_filter)}[/]")
 
     def _clear_market_filter(self) -> None:
-        self._view_actions.market.clear_filter()
-
-    def on_tabs_tab_activated(self, event: Tabs.TabActivated) -> None:
-        if event.tabs.id != "market-tabs":
-            return
-        if event.tab.id == "market-tab-sell":
-            self._set_market_panel_tab("sell")
-        else:
-            self._set_market_panel_tab("buy")
-
-    def _refresh_trade_routes(self) -> None:
-        self._refresh_trade_route_picker()
-
-    def _refresh_trade_route_picker(self) -> None:
-        try:
-            picker = self.query_one("#trade-route-picker", Vertical)
-            option_list = self.query_one("#trade-route-list", OptionList)
-            detail = self.query_one("#trade-route-detail", Static)
-            main = self.query_one("#main", Horizontal)
-        except Exception:
-            return
-
-        view_model = self._trade_route_picker_view_model()
-        labels = [
-            _rendering.trade_route_option_label(route) for route in view_model.routes
-        ]
-        option_list.clear_options()
-        option_list.add_options(labels)
-        if view_model.routes:
-            first_route = view_model.routes[0]
-            self._debug_log(
-                "trade_route_picker_refresh",
-                route_count=len(view_model.routes),
-                selected_trade_route_index=self._selected_trade_route_index,
-                first_route_index=first_route.index,
-                first_route_profit_per_trip=first_route.profit_per_trip,
-                first_route_profit_per_hour=first_route.profit_per_hour,
-                first_label=labels[0] if labels else "",
-            )
-        if view_model.routes:
-            if (
-                self._selected_trade_route_index is None
-                and view_model.selected_route is not None
-            ):
-                self._selected_trade_route_index = view_model.selected_route.index
-            option_list.highlighted = view_model.highlighted_index
-            self._update_trade_route_detail(view_model.selected_route)
-        else:
-            option_list.highlighted = None
-            detail.update(Text.from_markup("[dim]No trade routes loaded.[/]"))
-
-        if view_model.visible:
-            main.styles.display = "none"
-            picker.styles.display = "block"
-            try:
-                self.set_focus(option_list)
-            except ScreenStackError:
-                return
-            return
-        picker.styles.display = "none"
-        main.styles.display = "block"
-
-    def _trade_route_picker_view_model(self) -> _view_models.TradeRoutePickerViewModel:
-        return _view_models.trade_route_picker_view_model(
-            self._trade_routes,
-            self._trade_route_picker_state,
-        )
-
-    def _activity_auto_follow_paused(self) -> bool:
-        try:
-            return self.query_one("#activity", ActivityLog).auto_follow_paused
-        except ScreenStackError:
-            return False
+        self._market_filter = None
+        self._log("[dim]Market filter cleared.[/]")
 
     def _selected_trade_route(self) -> TradeRoute | None:
         selected_index = self._selected_trade_route_index
@@ -1215,99 +792,6 @@ class ControlRoomCore(App[None]):
             None,
         )
 
-    def _update_trade_route_detail(self, route: TradeRoute | None) -> None:
-        try:
-            detail = self.query_one("#trade-route-detail", Static)
-        except Exception:
-            return
-        if route is None:
-            detail.update(Text.from_markup("[dim]No trade route selected.[/]"))
-            return
-        view_model = self._trade_route_picker_view_model()
-        markup = _rendering.trade_route_detail_markup(
-            route,
-            system_name=view_model.system_name,
-            searched_at=view_model.searched_at,
-            route_count=len(view_model.routes),
-        )
-        self._debug_log(
-            "trade_route_detail_update",
-            route_index=route.index,
-            profit_per_trip=route.profit_per_trip,
-            profit_per_hour=route.profit_per_hour,
-            markup=markup,
-        )
-        detail.update(Text.from_markup(markup))
-
-    def _apply_replay_browser_visibility(self) -> None:
-        try:
-            activity = self.query_one("#activity", ActivityLog)
-            replay_browser = self.query_one("#resume-browser", Vertical)
-        except Exception:
-            return
-        if self._resume_open:
-            activity.styles.display = "none"
-            replay_browser.styles.display = "block"
-            try:
-                _replay.refresh_resume_help(self)
-                _replay.update_resume_detail(self)
-            except Exception:
-                return
-            return
-        activity.styles.display = "block"
-        replay_browser.styles.display = "none"
-
-    def _replace_activity_log(self, entries: list[ActivityLogEntry]) -> None:
-        entries = list(entries)
-        entries = self._activity_entries_in_display_order(entries)
-        if len(entries) > self._activity_log_max_lines:
-            entries = entries[-self._activity_log_max_lines :]
-        self._trim_activity_display_order(entries)
-        activity = self.query_one("#activity", ActivityLog)
-        clear = getattr(activity, "clear", None)
-        if callable(clear):
-            clear()
-        elif hasattr(activity, "writes"):
-            activity.writes = []
-        for entry in entries:
-            activity.write(
-                _build_log_text(entry.message_text, timestamp=entry.timestamp)
-            )
-        self._protocol_activity_log = list(entries)
-        self._refresh_activity_title()
-
-    @staticmethod
-    def _activity_entry_key(entry: ActivityLogEntry) -> tuple[str, str, str]:
-        return (entry.entry_id, entry.timestamp, entry.message_text)
-
-    def _remember_activity_display_order(self, entry: ActivityLogEntry) -> None:
-        key = self._activity_entry_key(entry)
-        if key in self._activity_display_order:
-            return
-        self._activity_display_order[key] = self._next_activity_display_order
-        self._next_activity_display_order += 1
-
-    def _activity_entries_in_display_order(
-        self,
-        entries: list[ActivityLogEntry],
-    ) -> list[ActivityLogEntry]:
-        for entry in entries:
-            self._remember_activity_display_order(entry)
-        return sorted(
-            entries,
-            key=lambda entry: self._activity_display_order[
-                self._activity_entry_key(entry)
-            ],
-        )
-
-    def _trim_activity_display_order(self, entries: list[ActivityLogEntry]) -> None:
-        retained = {self._activity_entry_key(entry) for entry in entries}
-        self._activity_display_order = {
-            key: order
-            for key, order in self._activity_display_order.items()
-            if key in retained
-        }
-
     def _is_active_operator(self) -> bool:
         return (
             self._dependencies.data_source.current().session.client_role
@@ -1317,106 +801,14 @@ class ControlRoomCore(App[None]):
     def _check_routine_ready(self) -> bool:
         return _workers.check_routine_ready(self)
 
-    def _refresh_command_input(self) -> None:
-        try:
-            command_input = self.query_one("#cmd", Input)
-        except Exception:
-            return
-        if not self._is_active_operator():
-            command_input.disabled = True
-            command_input.placeholder = "observer mode - read only"
-            return
-        command_input.disabled = False
-        if self._prompt_state.command_input_prefill_active:
-            command_input.placeholder = self._prompt_state.command_input_placeholder
-            if not command_input.value and self._prompt_state.command_input_value:
-                command_input.value = self._prompt_state.command_input_value
-                command_input.cursor_position = len(command_input.value)
-            return
-        command_input.placeholder = self._default_command_placeholder
-
-    def _view_market_data(self) -> MarketData:
-        return MarketData(
-            station=self._presented_market.station,
-            system=self._presented_market.system,
-            timestamp=self._presented_market.timestamp,
-            market_id=self._presented_market.market_id,
-            items=list(self._presented_market.items),
-            locked=self._presented_market.locked,
-        )
-
-    def _sync_presented_market_from_current_data(self, *, force: bool = False) -> None:
-        market = self._dependencies.data_source.current().market
-        if (
-            not self._market.locked
-            or force
-            or self._market_identity(market)
-            == self._market_identity(self._presented_market)
-        ):
-            self._presented_market = MarketData(
-                station=market.station,
-                system=market.system,
-                timestamp=market.timestamp,
-                market_id=market.market_id,
-                items=list(market.items),
-                locked=self._market.locked,
-            )
-            return
-        self._presented_market.locked = True
-
-    @staticmethod
-    def _market_identity(market: MarketData) -> tuple[object, ...] | None:
-        if market.market_id is not None:
-            return ("market_id", market.market_id)
-        station = market.station.strip().lower()
-        system = market.system.strip().lower()
-        if station and station != "?" and system and system != "?":
-            return ("station_system", station, system)
-        return None
-
-    def _status_panel_view_model(self) -> _view_models.StatusPanelViewModel:
-        return _view_models.status_panel_view_model(
-            self._dependencies.data_source.current().ship
-        )
-
-    def _haul_panel_view_model(self) -> _view_models.HaulPanelViewModel:
-        data = self._dependencies.data_source.current()
-        return _view_models.haul_panel_view_model(
-            data.haul_session,
-            current_balance=data.ship.credits,
-            today_totals=(
-                self._haul_history_cache.current(
-                    self._config.control_room.haul_runs_file,
-                    now=datetime.now(SystemLocalTimezone()),
-                )
-            ),
-        )
-
-    def _market_panel_view_model(self) -> _view_models.MarketPanelViewModel:
-        return _view_models.market_panel_view_model(
-            self._view_market_data(),
-            market_filter=self._market_filter,
-            side=self._runtime_state.market_panel_tab,
-        )
-
-    def _refresh_activity_title(self) -> None:
-        title = "ACTIVITY"
-        if self._activity_auto_follow_paused():
-            title += " • AUTO-FOLLOW PAUSED"
-        self.query_one("#activity", ActivityLog).border_title = title
-
     def _log(self, msg: str) -> None:
-        activity = self.query_one("#activity", ActivityLog)
         entry = build_activity_log_entry(msg)
-        self._remember_activity_display_order(entry)
-        activity.write(_build_log_text(entry.message_text, timestamp=entry.timestamp))
         self._protocol_activity_log.append(entry)
         if len(self._protocol_activity_log) > self._activity_log_max_lines:
             self._protocol_activity_log = self._protocol_activity_log[
                 -self._activity_log_max_lines :
             ]
         self._backend.publish_activity_log(entry)
-        self._refresh_activity_title()
 
     def _start_haul_stats(
         self,
@@ -1548,9 +940,6 @@ class ControlRoomCore(App[None]):
     def _filtered_resume_entries(self) -> list[ReplaySelection]:
         return _replay.filtered_resume_entries(self)
 
-    def _refresh_resume_help(self) -> None:
-        _replay.refresh_resume_help(self)
-
     def _selected_resume_entry(self) -> CommandHistoryEntry | None:
         return _replay.selected_resume_entry(self)
 
@@ -1605,24 +994,6 @@ class ControlRoomCore(App[None]):
         self._save_saved_state()
         self._refresh_resume_picker()
 
-    def _close_trade_route_picker(self) -> None:
-        self._view_actions.trade_routes.close()
-
-    def _move_trade_route_selection(self, offset: int) -> None:
-        self._view_actions.trade_routes.move_selection(offset)
-
-    def _load_selected_trade_route(self) -> None:
-        self._view_actions.trade_routes.load_selected()
-
-    def _set_destination_for_selected_trade_route(self) -> None:
-        self._view_actions.trade_routes.set_destination_for_selected()
-
-    def _travel_to_selected_trade_route(self) -> None:
-        self._view_actions.trade_routes.travel_to_selected()
-
-    def _update_resume_detail(self) -> None:
-        _replay.update_resume_detail(self)
-
     def _replay_history_entry(
         self,
         entry: CommandHistoryEntry,
@@ -1656,7 +1027,6 @@ class ControlRoomCore(App[None]):
         if msg:
             self._log(msg)
 
-        self._refresh_status()
         self._handle_haul_event(ev, station_before=station_before)
         self._announce_tts_for_event(ev, station_before=station_before)
         self._publish_protocol_data_refresh()
@@ -1678,7 +1048,7 @@ class ControlRoomCore(App[None]):
                 "handle_event": self._handle_event,
                 "sync_status": self._sync_status_state,
                 "load_market": self._load_market_json,
-                "refresh_haul": self._refresh_haul_stats,
+                "refresh_haul": self._publish_protocol_data_refresh,
                 "refresh_s": self._config.control_room.status_refresh_seconds,
                 "clock": time.monotonic,
                 "sleep": time.sleep,
@@ -1692,17 +1062,6 @@ class ControlRoomCore(App[None]):
         self._watcher_stop.set()
         if self._watcher_thread is not None:
             self._watcher_thread.join(timeout=1.0)
-
-    @work(thread=True, group="watchers", exclusive=False)
-    def _check_for_updates(self) -> None:
-        release = self._version_source.fetch_latest_github_release()
-        if release is None:
-            self.call_from_thread(self._log_current_version, is_latest=None)
-            return
-        if not _version.is_newer_version(release.version, self._current_version):
-            self.call_from_thread(self._log_current_version, is_latest=True)
-            return
-        self.call_from_thread(self._log_update_available, release)
 
     # ── Routine dispatch ───────────────────────────────────────────────────────
 
@@ -1726,29 +1085,6 @@ class ControlRoomCore(App[None]):
         _workers.clear_routine(self, None)
 
     # ── Quit ───────────────────────────────────────────────────────────────────
-
-    def action_request_interrupt(self) -> None:
-        self._exit_requested_once = False
-        self._handle_interrupt("Ctrl-C")
-
-    def action_request_exit(self) -> None:
-        if not self._exit_requested_once:
-            self._exit_requested_once = True
-            self._log(
-                "[yellow]Ctrl-D received — press Ctrl-D again to exit control room.[/]"
-            )
-            return
-        self._exit_requested_once = False
-        self._request_shutdown("Ctrl-D")
-
-    def request_sigint(self) -> None:
-        self._sigint_pending = True
-
-    def _drain_pending_sigint(self) -> None:
-        if not self._sigint_pending:
-            return
-        self._sigint_pending = False
-        self.action_request_interrupt()
 
     def _cancel_prompt_flow(self, source: str) -> bool:
         return _prompts.cancel_prompt_flow(
@@ -1982,7 +1318,6 @@ class ControlRoomCore(App[None]):
     def _request_shutdown(self, source: str) -> None:
         if self._shutdown_requested:
             return
-        self._exit_requested_once = False
         self._shutdown_requested = True
         self._log(f"[yellow]{escape(source)} received — exiting control room.[/]")
         self._finalize_shutdown()
@@ -2062,159 +1397,8 @@ class ControlRoomCore(App[None]):
                 self._ctx.input_controller.close()
             except (RuntimeError, OSError) as exc:
                 self._log(f"[red]Input shutdown failed: {escape(str(exc))}[/]")
-        self.workers.cancel_group(self, "watchers")
-        self.exit()
-
-    def action_open_history(self) -> None:
-        if (
-            self._haul_prompt_step
-            or self._haul_confirm_buy_station
-            or self._dest_prompt_destination
-        ):
-            return
-        if self._resume_open:
-            self._close_resume_picker()
-            return
-        self._show_resume_picker()
 
     # ── Command input ──────────────────────────────────────────────────────────
-
-    def on_key(self, event) -> None:
-        """Handle up/down arrow keys for readline-style command history."""
-        if event.key == "ctrl+r":
-            event.prevent_default()
-            self.action_open_history()
-            return
-        if event.key == "ctrl+d" or event.character == "\x04":
-            event.prevent_default()
-            self.action_request_exit()
-            return
-        if event.key == "ctrl+c" or event.character == "\x03":
-            event.prevent_default()
-            self.action_request_interrupt()
-            return
-        if self._trade_route_picker_open:
-            if event.key == "escape" or event.key == "q":
-                event.prevent_default()
-                self._close_trade_route_picker()
-            elif event.key == "up":
-                event.prevent_default()
-                self._move_trade_route_selection(-1)
-            elif event.key == "down":
-                event.prevent_default()
-                self._move_trade_route_selection(1)
-            elif event.key == "d":
-                event.prevent_default()
-                self._set_destination_for_selected_trade_route()
-            elif event.key == "t":
-                event.prevent_default()
-                self._travel_to_selected_trade_route()
-            elif event.key == "enter":
-                event.prevent_default()
-                self._load_selected_trade_route()
-            return
-        if self._resume_open:
-            if event.key != "enter":
-                self._suppress_replay_enter_until = 0.0
-            if event.key == "escape" or (event.key == "q" and not self._resume_filter):
-                event.prevent_default()
-                self._close_resume_picker()
-            elif event.key == "up":
-                event.prevent_default()
-                _replay.move_resume_selection(self, -1)
-            elif event.key == "down":
-                event.prevent_default()
-                _replay.move_resume_selection(self, 1)
-            elif event.key == "e" and not self._resume_filter:
-                event.prevent_default()
-                self._resume_edit_selected()
-            elif event.character == "!":
-                event.prevent_default()
-                self._resume_execute_selected_immediate()
-            elif event.character == "*":
-                event.prevent_default()
-                self._resume_toggle_default_selected()
-            elif event.key == "enter":
-                event.prevent_default()
-                if self._time_fn() <= self._suppress_replay_enter_until:
-                    self._suppress_replay_enter_until = 0.0
-                    return
-                self._resume_execute_selected()
-            elif event.key == "backspace":
-                event.prevent_default()
-                if self._resume_filter:
-                    self._resume_filter = self._resume_filter[:-1]
-                    self._refresh_resume_picker()
-            elif (
-                event.character
-                and event.character.isprintable()
-                and len(event.character) == 1
-            ):
-                event.prevent_default()
-                self._resume_filter = self._resume_filter + event.character
-                self._refresh_resume_picker()
-            return
-        if (
-            self._haul_prompt_step
-            or self._haul_confirm_buy_station
-            or self._dest_prompt_destination
-        ):
-            if event.key == "enter":
-                event.prevent_default()
-                cmd_input = self.query_one("#cmd", Input)
-                raw = cmd_input.value
-                cmd_input.value = ""
-                self._submit_prompt_input(raw)
-            return  # don't interfere with multi-step haul prompts
-        if event.key not in ("up", "down"):
-            return
-        event.prevent_default()
-        cmd_input = self.query_one("#cmd", Input)
-        if not self._history:
-            return
-        if event.key == "up":
-            if self._history_pos == len(self._history):
-                # entering history: save current draft
-                self._history_draft = cmd_input.value
-            if self._history_pos > 0:
-                self._history_pos -= 1
-                cmd_input.value = self._history[self._history_pos]
-                cmd_input.cursor_position = len(cmd_input.value)
-        else:  # down
-            if self._history_pos < len(self._history):
-                self._history_pos += 1
-                if self._history_pos == len(self._history):
-                    cmd_input.value = self._history_draft
-                else:
-                    cmd_input.value = self._history[self._history_pos]
-                cmd_input.cursor_position = len(cmd_input.value)
-
-    def on_input_changed(self, event: Input.Changed) -> None:
-        if getattr(event.input, "id", None) not in {None, "cmd"}:
-            return
-        if self._prompt_state.command_input_prefill_active:
-            self._prompt_state.command_input_value = event.input.value
-
-    def on_input_submitted(self, event: Input.Submitted) -> None:
-        raw = event.value
-        event.input.value = ""
-
-        if (
-            self._haul_prompt_step
-            or self._haul_confirm_buy_station
-            or self._dest_prompt_destination
-        ):
-            self._submit_prompt_input(raw)
-            return
-
-        raw = raw.strip()
-        if not raw:
-            return
-
-        if raw.lower() in {"replay", "history"}:
-            # Ignore the same Enter key if it also arrives after the replay browser opens.
-            self._suppress_replay_enter_until = self._time_fn() + 0.1
-        self._dispatch_command(raw)
 
     def _dispatch_command(self, raw: str, *, skip_delay: bool | None = None) -> None:
         self._dependencies.execution.submit_command(raw, skip_delay=skip_delay)
@@ -2240,13 +1424,7 @@ class ControlRoomCore(App[None]):
             )
             if dispatch is None:
                 return
-            try:
-                command_input = self.query_one("#cmd", Input)
-                command_input.placeholder = self._default_command_placeholder
-                command_input.value = ""
-                command_input.cursor_position = 0
-            except Exception:
-                pass
+            _prompts.clear_command_input_prefill(self._prompt_state)
             self._dispatch_dest(
                 dispatch.destination,
                 dispatch.galaxy_map_settle,
@@ -2313,29 +1491,3 @@ class ControlRoomCore(App[None]):
             default=default,
             label=label,
         )
-
-    def on_option_list_option_highlighted(
-        self, message: OptionList.OptionHighlighted
-    ) -> None:
-        if message.option_list.id == "resume-list":
-            _replay.sync_selected_resume_entry_from_widget(self)
-            self._update_resume_detail()
-        elif message.option_list.id == "trade-route-list":
-            highlighted = message.option_list.highlighted
-            if (
-                highlighted is None
-                or highlighted < 0
-                or highlighted >= len(self._trade_routes.routes)
-            ):
-                return
-            route = self._trade_routes.routes[highlighted]
-            self._selected_trade_route_index = route.index
-            self._update_trade_route_detail(route)
-
-    def on_option_list_option_selected(
-        self, message: OptionList.OptionSelected
-    ) -> None:
-        if message.option_list.id == "resume-list":
-            self._resume_execute_selected()
-        elif message.option_list.id == "trade-route-list":
-            self._load_selected_trade_route()

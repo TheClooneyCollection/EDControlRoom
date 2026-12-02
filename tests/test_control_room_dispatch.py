@@ -11,7 +11,6 @@ from unittest.mock import patch
 
 from edcr.binding_lookup import build_binding_lookup
 from edcr.config import (
-    AppConfig,
     ControlRoomConfig,
     PiperVoiceConfig,
     TTSConfig,
@@ -41,19 +40,7 @@ from tests.control_room_harness import (
 from tests.control_room_harness import (
     InputControllerStub as _InputControllerStub,
 )
-from tests.control_room_harness import (
-    InputStub as _InputStub,
-)
-from tests.control_room_harness import (
-    KeyEventStub as _KeyEventStub,
-)
 from tests.fakes import write_text_plain
-
-
-def setUpModule() -> None:
-    from tests.fixtures.timezone import use_utc_timezone
-
-    use_utc_timezone("edcr.control_room.core")
 
 
 class ControlRoomDispatchTests(unittest.TestCase):
@@ -395,48 +382,6 @@ class ControlRoomDispatchTests(unittest.TestCase):
         entry = self._last_history()
         self.assertEqual(entry.command, "replay")
 
-    def test_ctrl_r_opens_replay_picker_when_command_input_has_focus(self) -> None:
-        self.app._saved_state.history = [
-            CommandHistoryEntry(raw="dock", command="dock", timestamp="1"),
-        ]
-        event = _KeyEventStub("ctrl+r")
-
-        self.app.on_key(event)
-
-        self.assertTrue(event.prevented)
-        self.assertTrue(self.app._resume_open)
-
-    def test_replay_command_does_not_execute_selected_entry_from_same_enter(
-        self,
-    ) -> None:
-        self.app._saved_state.history = [
-            CommandHistoryEntry(raw="jump", command="jump", timestamp="1"),
-        ]
-        self.app._time_fn = lambda: 100.0
-
-        class _SubmittedEvent:
-            def __init__(self, input_widget) -> None:
-                self.value = "replay"
-                self.input = input_widget
-
-        self.app.on_input_submitted(_SubmittedEvent(self.app._command_input))
-        executions: list[str] = []
-        self.app._resume_execute_selected = lambda: executions.append("executed")  # type: ignore[method-assign]
-
-        first_enter = _KeyEventStub("enter")
-        self.app.on_key(first_enter)
-
-        self.assertTrue(first_enter.prevented)
-        self.assertTrue(self.app._resume_open)
-        self.assertEqual(executions, [])
-
-        self.app._time_fn = lambda: 101.0
-        second_enter = _KeyEventStub("enter")
-        self.app.on_key(second_enter)
-
-        self.assertTrue(second_enter.prevented)
-        self.assertEqual(executions, ["executed"])
-
     def test_exit_alias_requests_shutdown(self) -> None:
         self.app._dispatch_command("exit")
 
@@ -718,42 +663,32 @@ class ControlRoomDispatchTests(unittest.TestCase):
             station_2="Beta",
         )
 
-    def _assert_timer_views(self, session: float, elapsed: float | None) -> None:
+    def _assert_session_timers(self, session: float, elapsed: float | None) -> None:
         from edcr.control_room.dependencies import LocalControlRoomDataSource
-        from edcr.control_room.rendering import fmt_duration, haul_stats_markup
 
         remote = LocalControlRoomDataSource(self.app).current().haul_session
         self.assertEqual(remote.session_elapsed_s, session)
         self.assertEqual(remote.current_run_elapsed_s, elapsed)
-        for stats in (self.app._haul_stats, remote):
-            markup = haul_stats_markup(
-                stats, current_balance=None, today_totals=None, now_fn=self.app._time_fn
-            )
-            self.assertIn(
-                f"[dim]{'Session':<12}[/]  {fmt_duration(session) if session else '—'}",
-                markup,
-            )
-            self.assertIn(f"[dim]{'Elapsed':<12}[/]  {fmt_duration(elapsed)}", markup)
 
-    def test_routine_cleanup_freezes_local_and_remote_timers_until_next_start(
+    def test_routine_cleanup_freezes_published_timers_until_next_start(
         self,
     ) -> None:
         self._start_timer_test_haul(100.0)
         self.app._active_routine_name = "haul"
         self.app._time_fn = lambda: 160.0
         self.app._clear_routine()
-        self._assert_timer_views(60.0, 60.0)
+        self._assert_session_timers(60.0, 60.0)
         self.app._time_fn = lambda: 400.0
-        self._assert_timer_views(60.0, 60.0)
+        self._assert_session_timers(60.0, 60.0)
         self.assertEqual(self.app._saved_state.session_elapsed_seconds, 60.0)
 
         self._start_timer_test_haul(500.0)
         self.app._time_fn = lambda: 520.0
-        self._assert_timer_views(20.0, 20.0)
+        self._assert_session_timers(20.0, 20.0)
         self.app._stop_haul_stats()
         self.app._time_fn = lambda: 900.0
         self.app._stop_haul_stats()
-        self._assert_timer_views(20.0, 20.0)
+        self._assert_session_timers(20.0, 20.0)
 
     def test_stopping_paused_haul_excludes_pause_and_idle_time(self) -> None:
         self._start_timer_test_haul(100.0)
@@ -762,10 +697,10 @@ class ControlRoomDispatchTests(unittest.TestCase):
         self.app._time_fn = lambda: 300.0
         self.app._stop_haul_stats()
         self.app._time_fn = lambda: 400.0
-        self._assert_timer_views(60.0, 60.0)
+        self._assert_session_timers(60.0, 60.0)
         self._start_timer_test_haul(500.0)
         self.app._time_fn = lambda: 530.0
-        self._assert_timer_views(30.0, 30.0)
+        self._assert_session_timers(30.0, 30.0)
 
     def test_stop_preserves_docked_cycle_duration_and_final_completed_elapsed(
         self,
@@ -786,7 +721,7 @@ class ControlRoomDispatchTests(unittest.TestCase):
                 self.app._time_fn = lambda: 180.0
                 self.app._stop_haul_stats()
                 self.app._time_fn = lambda: 400.0
-                self._assert_timer_views(80.0, 60.0)
+                self._assert_session_timers(80.0, 60.0)
 
     def test_relaunch_keeps_session_frozen_then_resumes_accumulated_duration(
         self,
@@ -807,7 +742,7 @@ class ControlRoomDispatchTests(unittest.TestCase):
         # A reboot can give the next process a smaller monotonic clock origin.
         self._start_timer_test_haul(10.0)
         self.app._time_fn = lambda: 30.0
-        self._assert_timer_views(80.0, 20.0)
+        self._assert_session_timers(80.0, 20.0)
 
     def test_haul_stage_times_follow_real_phase_pause_resume_and_session_reset(
         self,
@@ -1001,10 +936,10 @@ class ControlRoomDispatchTests(unittest.TestCase):
         self.app._stop_haul_stats()
         self.app._dispatch_command("new_session")
         self.app._time_fn = lambda: 400.0
-        self._assert_timer_views(0.0, None)
+        self._assert_session_timers(0.0, None)
         self._start_timer_test_haul(500.0)
         self.app._time_fn = lambda: 520.0
-        self._assert_timer_views(20.0, 20.0)
+        self._assert_session_timers(20.0, 20.0)
 
     def test_new_session_while_paused_waits_for_resume_to_tick(self) -> None:
         self._start_timer_test_haul(100.0)
@@ -1012,15 +947,15 @@ class ControlRoomDispatchTests(unittest.TestCase):
         self.app._pause_haul_stats()
         self.app._dispatch_command("new_session")
         self.app._time_fn = lambda: 400.0
-        self._assert_timer_views(0.0, 0.0)
+        self._assert_session_timers(0.0, 0.0)
         self.app._resume_haul_stats()
         self.app._time_fn = lambda: 420.0
-        self._assert_timer_views(20.0, 20.0)
+        self._assert_session_timers(20.0, 20.0)
 
     def test_zero_clock_start_is_preserved_when_replacing_active_haul(self) -> None:
         self._start_timer_test_haul(0.0)
         self._start_timer_test_haul(60.0)
-        self._assert_timer_views(60.0, 0.0)
+        self._assert_session_timers(60.0, 0.0)
 
     def test_pause_and_resume_haul_stats_freezes_elapsed_timers(self) -> None:
         self.app._haul_stats.station_1_buying = "Aluminium"
@@ -1083,62 +1018,6 @@ class ControlRoomDispatchTests(unittest.TestCase):
 
         self.assertIn((AnnouncementId.STARTUP_GREETING, {}), self.app._tts.calls)
 
-    def test_mount_local_runtime_bootstraps_commander_before_startup_greeting(
-        self,
-    ) -> None:
-        journal_dir = Path(self.tmpdir.name)
-        (journal_dir / "Journal.240101000000.01.log").write_text(
-            json.dumps({"event": "LoadGame", "Commander": "VRYAE"}) + "\n",
-            encoding="utf-8",
-        )
-        ctx = _make_context(journal_dir)
-        self.app = _HarnessApp(
-            RuntimeContext(
-                config=replace(
-                    ctx.config,
-                    tts=replace(
-                        ctx.config.tts,
-                        enabled=True,
-                        title_mode="commander_name",
-                        phrases={"startup_greeting": "Hello {title}"},
-                    ),
-                ),
-                game_paths=ctx.game_paths,
-                journal=ctx.journal,
-                bindings=ctx.bindings,
-                input_controller=ctx.input_controller,
-                timing_sampler=ctx.timing_sampler,
-                binding_lookup=ctx.binding_lookup,
-                config_path=ctx.config_path,
-                used_example_config_fallback=ctx.used_example_config_fallback,
-            )
-        )
-        self.app._tts = TTSAnnouncer(
-            self.app._config.tts,
-            platform_name=self.app._config.runtime.platform,
-            backend=NullSpeechBackend(),
-        )
-        self.app._build_controls = lambda: None
-        self.app._log_bindings_status = lambda: None
-        self.app._load_saved_state = lambda: None
-        self.app._log_startup_modes = lambda: None
-        self.app._start_update_check = lambda: None
-        self.app._load_market_json = lambda: None
-        self.app._refresh_status = lambda: None
-        self.app._refresh_haul_stats = lambda: None
-        self.app._refresh_market = lambda: None
-        self.app._refresh_trade_routes = lambda: None
-        self.app._start_watcher_loop = lambda: None
-        self.app.set_interval = lambda *args, **kwargs: None
-        self.app.set_focus = lambda *args, **kwargs: None
-        self.app._update_resume_detail = lambda: None
-
-        self.app._mount_local_runtime()
-
-        self.assertEqual(
-            self.app._protocol_announcements[0].message_text, "Hello VRYAE"
-        )
-
     def test_log_current_version_reports_current_version(self) -> None:
         self.app._current_version = "1.7.1"
 
@@ -1156,34 +1035,6 @@ class ControlRoomDispatchTests(unittest.TestCase):
 
         self.assertIn(
             "Currently running latest version (*v1.7.1*) of EDControlRoom",
-            "\n".join(self.app.logged),
-        )
-
-    def test_start_update_check_skips_when_disabled(self) -> None:
-        self.app._config = AppConfig(
-            paths=self.app._config.paths,
-            controls=self.app._config.controls,
-            runtime=self.app._config.runtime,
-            timing=self.app._config.timing,
-            control_room=ControlRoomConfig(
-                state_file=self.app._config.control_room.state_file,
-                haul_runs_file=self.app._config.control_room.haul_runs_file,
-                recent_markets_file=self.app._config.control_room.recent_markets_file,
-                history_limit=self.app._config.control_room.history_limit,
-                activity_log_max_lines=self.app._config.control_room.activity_log_max_lines,
-                command_delay_seconds=self.app._config.control_room.command_delay_seconds,
-                status_refresh_seconds=self.app._config.control_room.status_refresh_seconds,
-                check_for_updates=False,
-            ),
-            tts=self.app._config.tts,
-        )
-
-        with patch.object(self.app, "_check_for_updates") as mock_check:
-            self.app._start_update_check()
-
-        mock_check.assert_not_called()
-        self.assertIn(
-            "Currently running version *v9.9.9* of EDControlRoom",
             "\n".join(self.app.logged),
         )
 
@@ -1494,82 +1345,6 @@ class ControlRoomDispatchTests(unittest.TestCase):
         self.assertEqual(entry.command, "market")
         self.assertEqual(entry.params, {"value": "filter Aluminium"})
 
-    def test_market_lock_pins_display_to_current_market_and_keeps_matching_updates(
-        self,
-    ) -> None:
-        market_path = Path(self.tmpdir.name) / "Market.json"
-        market_path.write_text(
-            json.dumps(
-                {
-                    "StationName": "Jameson Memorial",
-                    "StarSystem": "Sol",
-                    "MarketID": 128666762,
-                    "timestamp": "2026-06-30T12:00:00Z",
-                    "Items": [{"Name": "gold", "Stock": 42}],
-                }
-            ),
-            encoding="utf-8",
-        )
-        self.app._load_market_json()
-        self.app._sync_presented_market_from_current_data(force=True)
-
-        self.assertEqual(self.app._market.station, "Jameson Memorial")
-        self.assertEqual(self.app._presented_market.station, "Jameson Memorial")
-
-        self.app._dispatch_command("market lock")
-
-        market_path.write_text(
-            json.dumps(
-                {
-                    "StationName": "Jameson Memorial",
-                    "StarSystem": "Sol",
-                    "MarketID": 128666762,
-                    "timestamp": "2026-06-30T12:01:00Z",
-                    "Items": [{"Name": "gold", "Stock": 84}],
-                }
-            ),
-            encoding="utf-8",
-        )
-        self.app._market_mtime = None
-        self.app._load_market_json()
-        self.app._sync_presented_market_from_current_data()
-
-        self.assertTrue(self.app._market.locked)
-        self.assertEqual(self.app._market.station, "Jameson Memorial")
-        self.assertEqual(self.app._market.items[0]["Stock"], 84)
-        self.assertEqual(self.app._presented_market.station, "Jameson Memorial")
-        self.assertEqual(self.app._presented_market.items[0]["Stock"], 84)
-
-        market_path.write_text(
-            json.dumps(
-                {
-                    "StationName": "Galileo",
-                    "StarSystem": "Sol",
-                    "MarketID": 3229359104,
-                    "timestamp": "2026-06-30T12:02:00Z",
-                    "Items": [{"Name": "silver", "Stock": 99}],
-                }
-            ),
-            encoding="utf-8",
-        )
-        self.app._market_mtime = None
-        self.app._load_market_json()
-        self.app._sync_presented_market_from_current_data()
-
-        self.assertTrue(self.app._market.locked)
-        self.assertEqual(self.app._market.station, "Galileo")
-        self.assertEqual(self.app._market.items[0]["Name"], "silver")
-        self.assertEqual(self.app._presented_market.station, "Jameson Memorial")
-        self.assertEqual(self.app._presented_market.items[0]["Name"], "gold")
-        self.assertEqual(self.app._presented_market.items[0]["Stock"], 84)
-
-        self.app._dispatch_command("market unlock")
-        self.app._sync_presented_market_from_current_data()
-
-        self.assertFalse(self.app._market.locked)
-        self.assertEqual(self.app._presented_market.station, "Galileo")
-        self.assertEqual(self.app._presented_market.items[0]["Name"], "silver")
-
     def test_typed_executable_command_waits_before_launch(self) -> None:
         delays: list[float] = []
         called: list[str] = []
@@ -1761,8 +1536,6 @@ class ControlRoomDispatchTests(unittest.TestCase):
 
     def test_replay_edit_stays_immediate(self) -> None:
         delays: list[float] = []
-        input_stub = _InputStub()
-        focused: list[object] = []
 
         self.app._config = self.app._config.__class__(
             paths=self.app._config.paths,
@@ -1779,8 +1552,6 @@ class ControlRoomDispatchTests(unittest.TestCase):
             ),
         )
         self.app._make_sleeper = lambda: lambda delay: delays.append(delay)
-        self.app.query_one = lambda *args, **kwargs: input_stub  # type: ignore[method-assign]
-        self.app.set_focus = lambda widget: focused.append(widget)  # type: ignore[method-assign]
 
         self.app._replay_history_entry(
             CommandHistoryEntry(raw="jump", command="jump", timestamp="1"),
@@ -1788,38 +1559,9 @@ class ControlRoomDispatchTests(unittest.TestCase):
         )
 
         self.assertEqual(delays, [])
-        self.assertEqual(input_stub.value, "jump")
-        self.assertEqual(input_stub.cursor_position, 4)
-        self.assertEqual(focused, [input_stub])
+        self.assertEqual(self.app._prompt_state.command_input_value, "jump")
         self.assertTrue(self.app._prompt_state.command_input_prefill_active)
         self.assertEqual(self.app._prompt_state.command_input_value, "jump")
-
-    def test_prompt_draft_survives_local_data_refresh_after_input_change(self) -> None:
-        self.app._prompt_state.command_input_prefill_active = True
-        self.app._prompt_state.command_input_placeholder = (
-            "edit Inara search params then press Enter..."
-        )
-        self.app._prompt_state.command_input_value = "near_system='Sol'"
-        self.app._prompt_state.haul_prompt_step = "search_edit"
-        self.app._prompt_state.haul_prompt_mode = "search"
-        self.app._command_input.placeholder = (
-            self.app._prompt_state.command_input_placeholder
-        )
-        self.app._command_input.value = "near_system='Achenar'"
-        self.app._command_input.cursor_position = 5
-
-        changed_event = type(
-            "_ChangedEvent",
-            (),
-            {"input": self.app._command_input, "value": self.app._command_input.value},
-        )()
-        self.app.on_input_changed(changed_event)
-
-        self.assertEqual(
-            self.app._prompt_state.command_input_value, "near_system='Achenar'"
-        )
-        self.assertEqual(self.app._command_input.value, "near_system='Achenar'")
-        self.assertEqual(self.app._command_input.cursor_position, 5)
 
     def test_non_executable_command_stays_immediate_even_with_delay_configured(
         self,

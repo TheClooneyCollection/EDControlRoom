@@ -381,14 +381,12 @@ def open_trade_route_picker(app: HaulHost) -> None:
         route.index for route in app._trade_routes.routes
     }:
         app._selected_trade_route_index = app._trade_routes.routes[0].index
-    app._refresh_trade_routes()
 
 
 def close_trade_route_picker(app: HaulHost) -> None:
     if not app._trade_route_picker_open:
         return
     app._trade_route_picker_open = False
-    app._refresh_trade_routes()
 
 
 def _set_trade_routes_loading(
@@ -406,7 +404,6 @@ def _set_trade_routes_loading(
     app._selected_trade_route_index = None
     app._presented_trade_route_query_url = query_url
     app._presented_trade_route_searched_at = app._trade_routes.searched_at
-    app._refresh_trade_routes()
     app._publish_protocol_data_refresh()
 
 
@@ -443,7 +440,6 @@ def _set_trade_routes_loaded(app: HaulHost, result) -> None:
     app._trade_route_picker_open = bool(app._trade_routes.routes)
     app._presented_trade_route_query_url = result.query_url
     app._presented_trade_route_searched_at = result.searched_at
-    app._refresh_trade_routes()
     app._publish_protocol_data_refresh()
 
 
@@ -462,7 +458,6 @@ def _set_trade_routes_error(
     app._selected_trade_route_index = None
     app._presented_trade_route_query_url = query_url
     app._presented_trade_route_searched_at = app._trade_routes.searched_at
-    app._refresh_trade_routes()
     app._publish_protocol_data_refresh()
 
 

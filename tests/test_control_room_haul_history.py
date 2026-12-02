@@ -26,12 +26,6 @@ from tests.fakes import write_text_plain
 from tests.fixtures.routine_thread import QueuedThread
 
 
-def setUpModule() -> None:
-    from tests.fixtures.timezone import use_utc_timezone
-
-    use_utc_timezone("edcr.control_room.core")
-
-
 class HaulRunHistoryTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmpdir = tempfile.TemporaryDirectory()

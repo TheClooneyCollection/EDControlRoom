@@ -31,9 +31,6 @@ from tests.builders import (
     make_runtime_context as _make_context,
 )
 from tests.control_room_harness import (
-    ActivityLogStub as _ActivityLogStub,
-)
-from tests.control_room_harness import (
     ArtifactLogHandleStub as _ArtifactLogHandleStub,
 )
 from tests.control_room_harness import (
@@ -43,17 +40,8 @@ from tests.control_room_harness import (
     HarnessApp as _HarnessApp,
 )
 from tests.control_room_harness import (
-    InputStub as _InputStub,
-)
-from tests.control_room_harness import (
     ShutdownHarnessApp as _ShutdownHarnessApp,
 )
-
-
-def setUpModule() -> None:
-    from tests.fixtures.timezone import use_utc_timezone
-
-    use_utc_timezone("edcr.control_room.core")
 
 
 class ControlRoomBindingsTests(unittest.TestCase):
@@ -311,7 +299,6 @@ class ControlRoomBindingsTests(unittest.TestCase):
         self.app._make_watcher = lambda: object()
         self.app._run_in_thread = lambda fn: fn()
         self.app._raise_if_worker_cancelled = lambda: None
-        self.app.call_from_thread = lambda fn, *args, **kwargs: fn(*args, **kwargs)
 
         def fake_market_sell(controls, watcher, **kwargs):
             captured_targets.append(kwargs["target"])
@@ -348,7 +335,6 @@ class ControlRoomBindingsTests(unittest.TestCase):
         self.app._make_watcher = lambda: object()
         self.app._run_in_thread = lambda fn: fn()
         self.app._raise_if_worker_cancelled = lambda: None
-        self.app.call_from_thread = lambda fn, *args, **kwargs: fn(*args, **kwargs)
 
         self.app._handle_event(
             {
@@ -706,10 +692,13 @@ manual_landing = true
             self.assertEqual(self.app._prompt_state.haul_prompt_mode, "search")
             self.assertEqual(self.app._haul_prompt_step, "search_edit")
             self.assertIn(
-                "near_system='Praea Euq AK-A d25'", self.app._command_input.value
+                "near_system='Praea Euq AK-A d25'",
+                self.app._prompt_state.command_input_value,
             )
-            self.assertIn("cargo_capacity=460", self.app._command_input.value)
-            self.app._handle_haul_prompt(self.app._command_input.value)
+            self.assertIn(
+                "cargo_capacity=460", self.app._prompt_state.command_input_value
+            )
+            self.app._handle_haul_prompt(self.app._prompt_state.command_input_value)
 
         self.assertEqual(self.app._trade_routes.system_name, "Praea Euq AK-A d25")
         self.assertEqual(len(self.app._trade_routes.routes), 1)
@@ -827,7 +816,7 @@ manual_landing = true
 
         self.assertEqual(self.app._prompt_state.haul_prompt_mode, "search")
         self.assertEqual(self.app._haul_prompt_step, "search_edit")
-        self.assertIn("near_system=Achenar", self.app._command_input.value)
+        self.assertIn("near_system=Achenar", self.app._prompt_state.command_input_value)
         self.assertEqual(
             self.app._prompt_state.haul_prompt_raw_command, "haul search home"
         )
@@ -908,7 +897,7 @@ manual_landing = true
         self.app._cmd_haul("route 2", raw_command="haul route 2")
 
         self.assertEqual(self.app._haul_prompt_step, "station_1_buying")
-        self.assertEqual(self.app._command_input.value, "Beryllium")
+        self.assertEqual(self.app._prompt_state.command_input_value, "Beryllium")
         self.assertEqual(
             self.app._prompt_state.haul_prompt_defaults["station_2_buying"], "Bauxite"
         )
@@ -1243,7 +1232,6 @@ manual_landing = true
         self.assertIn("Usage: multi_leg_haul", "\n".join(self.app.logged))
 
     def test_haul_confirm_no_cancels_launch(self) -> None:
-        self.app.query_one = lambda *args, **kwargs: _InputStub()  # type: ignore[method-assign]
         self.app._haul_confirm_buy_station = "Mystery Base"
 
         self.app._handle_haul_confirm_prompt("no")
@@ -1311,8 +1299,6 @@ manual_landing = true
         self.assertEqual(defaults["station_2_buying"], "")
 
     def test_start_haul_prompt_prefills_existing_answers_into_input(self) -> None:
-        input_stub = _InputStub()
-        self.app.query_one = lambda *args, **kwargs: input_stub  # type: ignore[method-assign]
         self.app._saved_state.default_haul = {
             "station_1_buying": "Aluminium",
             "station_1": "Pawelczyk Dock",
@@ -1325,12 +1311,9 @@ manual_landing = true
         )
 
         self.assertEqual(self.app._haul_prompt_step, "station_1_buying")
-        self.assertEqual(input_stub.value, "Aluminium")
-        self.assertEqual(input_stub.cursor_position, len("Aluminium"))
+        self.assertEqual(self.app._prompt_state.command_input_value, "Aluminium")
 
     def test_haul_prompt_blank_input_clears_prefilled_station_2_buying(self) -> None:
-        input_stub = _InputStub()
-        self.app.query_one = lambda *args, **kwargs: input_stub  # type: ignore[method-assign]
 
         self.app._start_haul_prompt(
             commodity="",
@@ -1347,21 +1330,21 @@ manual_landing = true
             raw_command="haul",
         )
 
-        self.assertEqual(input_stub.value, "Aluminium")
+        self.assertEqual(self.app._prompt_state.command_input_value, "Aluminium")
         self.app._handle_haul_prompt("Aluminium")
-        self.assertEqual(input_stub.value, "Pawelczyk Dock")
+        self.assertEqual(self.app._prompt_state.command_input_value, "Pawelczyk Dock")
         self.app._handle_haul_prompt("Pawelczyk Dock")
-        self.assertEqual(input_stub.value, "Sol")
+        self.assertEqual(self.app._prompt_state.command_input_value, "Sol")
         self.app._handle_haul_prompt("Sol")
         self.assertEqual(self.app._haul_prompt_step, "station_1_manual_landing")
         self.app._handle_haul_prompt("no")
-        self.assertEqual(input_stub.value, "Bertrandite")
+        self.assertEqual(self.app._prompt_state.command_input_value, "Bertrandite")
 
         self.app._handle_haul_prompt("")
 
         self.assertEqual(self.app._haul_params["station_2_buying"], "")
         self.assertEqual(self.app._haul_prompt_step, "station_2")
-        self.assertEqual(input_stub.value, "Trevithick Dock")
+        self.assertEqual(self.app._prompt_state.command_input_value, "Trevithick Dock")
 
     def test_filtered_resume_entries_uses_prefix_match(self) -> None:
         self.app._saved_state.history = [
@@ -1399,24 +1382,6 @@ manual_landing = true
     def test_log_lines_require_valid_timestamp(self) -> None:
         with self.assertRaisesRegex(ValueError, "must include a timestamp"):
             _build_log_text("hello", timestamp="")
-
-    def test_activity_log_auto_follows_when_not_paused(self) -> None:
-        activity = _ActivityLogStub()
-        self.app.query_one = lambda selector, widget_type=None: activity  # type: ignore[method-assign]
-
-        ControlRoomCore._log(self.app, "hello")
-
-        self.assertNotIn("scroll_end", activity.writes[-1])
-        self.assertEqual(activity.border_title, "ACTIVITY")
-
-    def test_activity_log_title_reflects_paused_auto_follow(self) -> None:
-        activity = _ActivityLogStub()
-        self.app.query_one = lambda selector, widget_type=None: activity  # type: ignore[method-assign]
-        activity.auto_scroll = False
-
-        self.app._refresh_activity_title()
-
-        self.assertEqual(activity.border_title, "ACTIVITY • AUTO-FOLLOW PAUSED")
 
     def test_cargo_summary_lines_limits_to_top_three(self) -> None:
         lines = _cargo_summary_lines(
@@ -1958,7 +1923,7 @@ manual_landing = true
         self.assertEqual(handle.flush_calls, 1)
         self.assertEqual(handle.close_calls, 1)
         self.assertTrue(handle.closed)
-        self.assertEqual(app.exit_calls, 1)
+        self.assertTrue(app._shutdown_finalized)
         self.assertEqual(app._journal_artifact_log_pending_writes, 0)
 
     def test_finalize_shutdown_closes_control_room_artifact_log(self) -> None:
@@ -1978,7 +1943,7 @@ manual_landing = true
 
         self.assertIsNone(app._journal_artifact_log_handle)
         self.assertTrue(handle.closed)
-        self.assertEqual(app.exit_calls, 1)
+        self.assertTrue(app._shutdown_finalized)
 
 
 if __name__ == "__main__":

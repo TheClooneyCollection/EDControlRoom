@@ -29,61 +29,6 @@ _CLIENT_LOCAL_REMOTE_VERBS = {
 }
 
 
-class _ActivityWidgetStub:
-    def __init__(self) -> None:
-        self.auto_scroll = True
-        self.border_title = "ACTIVITY"
-        self.writes: list[object] = []
-        self.styles = _StylesStub()
-
-    @property
-    def auto_follow_paused(self) -> bool:
-        return not self.auto_scroll
-
-    def write(self, content: object, **kwargs: object) -> None:
-        self.writes.append((content, kwargs))
-
-
-class _CommandInputWidgetStub:
-    def __init__(self) -> None:
-        self.placeholder = ""
-        self.value = ""
-        self.cursor_position = 0
-        self.disabled = False
-
-
-class _StylesStub:
-    def __init__(self) -> None:
-        self.display = "block"
-
-
-class _StaticWidgetStub:
-    def __init__(self) -> None:
-        self.updated: object | None = None
-        self.styles = _StylesStub()
-
-    def update(self, content: object) -> None:
-        self.updated = content
-
-
-class _OptionListWidgetStub:
-    def __init__(self) -> None:
-        self.highlighted: int | None = 0
-        self.options: list[object] = []
-
-    def clear_options(self) -> None:
-        self.options = []
-
-    def add_options(self, options: list[object]) -> None:
-        self.options.extend(options)
-
-
-class _ContainerWidgetStub:
-    def __init__(self) -> None:
-        self.border_title = ""
-        self.styles = _StylesStub()
-
-
 class HeadlessControlRoomHost(ControlRoomCore):
     def __init__(
         self,
@@ -95,17 +40,6 @@ class HeadlessControlRoomHost(ControlRoomCore):
         write_state_file: Callable[[Path, str], None],
         market_filter: str | None = None,
     ) -> None:
-        self._activity_widget = _ActivityWidgetStub()
-        self._command_input_widget = _CommandInputWidgetStub()
-        self._resume_help_widget = _StaticWidgetStub()
-        self._resume_detail_widget = _StaticWidgetStub()
-        self._resume_list_widget = _OptionListWidgetStub()
-        self._resume_browser_widget = _ContainerWidgetStub()
-        self._trade_route_help_widget = _StaticWidgetStub()
-        self._trade_route_detail_widget = _StaticWidgetStub()
-        self._trade_route_list_widget = _OptionListWidgetStub()
-        self._trade_route_picker_widget = _ContainerWidgetStub()
-        self._main_widget = _ContainerWidgetStub()
         super().__init__(
             ctx,
             market_filter=market_filter,
@@ -119,52 +53,6 @@ class HeadlessControlRoomHost(ControlRoomCore):
             backend=speech_backend,
         )
 
-    def query_one(self, selector: str, widget_type=None):  # type: ignore[override]
-        if selector == "#activity":
-            return self._activity_widget
-        if selector == "#cmd":
-            return self._command_input_widget
-        if selector == "#resume-help":
-            return self._resume_help_widget
-        if selector == "#resume-detail":
-            return self._resume_detail_widget
-        if selector == "#resume-list":
-            return self._resume_list_widget
-        if selector == "#resume-browser":
-            return self._resume_browser_widget
-        if selector == "#trade-route-help":
-            return self._trade_route_help_widget
-        if selector == "#trade-route-detail":
-            return self._trade_route_detail_widget
-        if selector == "#trade-route-list":
-            return self._trade_route_list_widget
-        if selector == "#trade-route-picker":
-            return self._trade_route_picker_widget
-        if selector == "#main":
-            return self._main_widget
-        raise LookupError(selector)
-
-    def set_focus(self, widget: object) -> None:  # type: ignore[override]
-        return None
-
-    def _refresh_status(self) -> None:  # type: ignore[override]
-        return None
-
-    def _refresh_market(self) -> None:  # type: ignore[override]
-        return None
-
-    def _refresh_haul_stats(self) -> None:  # type: ignore[override]
-        self._publish_data_refresh()
-
-    def _refresh_trade_routes(self) -> None:  # type: ignore[override]
-        return None
-
-    def _refresh_activity_title(self) -> None:  # type: ignore[override]
-        return None
-
-    def call_from_thread(self, callback, *args, **kwargs):  # type: ignore[override]
-        return callback(*args, **kwargs)
-
     def start(self) -> None:
         self._build_controls()
         self._load_saved_state()
@@ -174,20 +62,8 @@ class HeadlessControlRoomHost(ControlRoomCore):
         self._load_market_json()
         self._start_watcher_loop()
 
-    def _finalize_shutdown(self) -> None:
-        self.close()
-
     def close(self) -> None:
-        with self._routine_lock:
-            if self._shutdown_finalized:
-                return
-            self._shutdown_finalized = True
-            self._routines_closed = True
-        self._close_routines()
-        self._close_watcher()
-        self._tts.close()
-        if self._ctx.input_controller is not None:
-            self._ctx.input_controller.close()
+        self._finalize_shutdown()
 
     def say(self, text: str) -> bool:
         """Speak a line on this host's speaker queue, after the callouts already queued; False when speech is off."""

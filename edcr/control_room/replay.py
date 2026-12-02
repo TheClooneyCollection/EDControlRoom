@@ -3,20 +3,17 @@ from __future__ import annotations
 from typing import Protocol
 
 from rich.markup import escape
-from rich.text import Text
-from textual.containers import Vertical
-from textual.widgets import Input, OptionList, RichLog, Static
 
 from edcr.config import AppConfig
 from edcr.control_room import history as _history
 from edcr.control_room import prompts as _prompts
-from edcr.control_room.models import ReplaySelection
+from edcr.control_room.models import PromptState, ReplaySelection
 from edcr.control_room_state import CommandHistoryEntry, ControlRoomState
 
 
 class ReplayHost(Protocol):
     _config: AppConfig
-    _prompt_state: object
+    _prompt_state: PromptState
     _saved_state: ControlRoomState
     _resume_entries: list[ReplaySelection]
     _resume_open: bool
@@ -76,8 +73,6 @@ class ReplayHost(Protocol):
         skip_delay: bool = False,
         raw_command: str | None = None,
     ) -> None: ...
-    def set_focus(self, widget: object) -> None: ...
-    def query_one(self, selector: str, widget_type: object | None = None) -> object: ...
 
 
 def default_haul_matches(app: ReplayHost, entry: CommandHistoryEntry) -> bool:
@@ -92,16 +87,6 @@ def filtered_resume_entries(app: ReplayHost) -> list[ReplaySelection]:
     )
 
 
-def refresh_resume_help(app: ReplayHost) -> None:
-    filter_label = app._resume_filter or "none"
-    help_text = (
-        "Replay history  |  Enter execute  |  ! execute now  |  e edit  |  * set default haul  |  "
-        "type prefix filter  |  Backspace delete  |  Esc/q close\n"
-        f"Filter: {filter_label}"
-    )
-    app.query_one("#resume-help", Static).update(help_text)
-
-
 def show_resume_picker(app: ReplayHost) -> None:
     if not app._saved_state.history:
         app._log("[dim]No saved command history yet.[/]")
@@ -109,73 +94,28 @@ def show_resume_picker(app: ReplayHost) -> None:
 
     app._resume_filter = ""
     app._resume_entries = filtered_resume_entries(app)
-    option_list = app.query_one("#resume-list", OptionList)
-    option_list.clear_options()
-    option_list.add_options([item.label for item in app._resume_entries])
     app._selected_resume_history_entry = (
         app._resume_entries[0].entry if app._resume_entries else None
     )
-    sync_resume_widget_selection(app)
     app._resume_open = True
-    app.query_one("#activity", RichLog).styles.display = "none"
-    app.query_one("#resume-browser", Vertical).styles.display = "block"
-    refresh_resume_help(app)
-    update_resume_detail(app)
-    app.set_focus(option_list)
 
 
 def refresh_resume_picker(app: ReplayHost) -> None:
     if not app._resume_open:
         return
-    option_list = app.query_one("#resume-list", OptionList)
     selected_entry = selected_resume_entry(app)
     app._resume_entries = filtered_resume_entries(app)
-    option_list.clear_options()
-    option_list.add_options([item.label for item in app._resume_entries])
     app._selected_resume_history_entry = _resolve_selected_entry(app, selected_entry)
-    sync_resume_widget_selection(app)
-    refresh_resume_help(app)
-    update_resume_detail(app)
 
 
 def close_resume_picker(app: ReplayHost) -> None:
     app._resume_open = False
     app._resume_filter = ""
     app._selected_resume_history_entry = None
-    app.query_one("#resume-browser", Vertical).styles.display = "none"
-    app.query_one("#activity", RichLog).styles.display = "block"
-    app.set_focus(app.query_one("#cmd", Input))
 
 
 def selected_resume_entry(app: ReplayHost) -> CommandHistoryEntry | None:
     return _resolve_selected_entry(app, app._selected_resume_history_entry)
-
-
-def sync_selected_resume_entry_from_widget(app: ReplayHost) -> None:
-    if not app._resume_entries:
-        app._selected_resume_history_entry = None
-        return
-    option_list = app.query_one("#resume-list", OptionList)
-    index = option_list.highlighted
-    if index is None or index < 0 or index >= len(app._resume_entries):
-        app._selected_resume_history_entry = app._resume_entries[0].entry
-        return
-    app._selected_resume_history_entry = app._resume_entries[index].entry
-
-
-def sync_resume_widget_selection(app: ReplayHost) -> None:
-    option_list = app.query_one("#resume-list", OptionList)
-    if not app._resume_entries:
-        option_list.highlighted = None
-        return
-    selected_entry = _resolve_selected_entry(app, app._selected_resume_history_entry)
-    app._selected_resume_history_entry = selected_entry
-    selected_index = 0
-    for index, replay_entry in enumerate(app._resume_entries):
-        if replay_entry.entry == selected_entry:
-            selected_index = index
-            break
-    option_list.highlighted = selected_index
 
 
 def move_resume_selection(app: ReplayHost, offset: int) -> None:
@@ -189,16 +129,6 @@ def move_resume_selection(app: ReplayHost, offset: int) -> None:
             break
     next_index = max(0, min(len(app._resume_entries) - 1, current_index + offset))
     app._selected_resume_history_entry = app._resume_entries[next_index].entry
-    sync_resume_widget_selection(app)
-    update_resume_detail(app)
-
-
-def update_resume_detail(app: ReplayHost) -> None:
-    detail = "[dim]No selection[/]"
-    entry = selected_resume_entry(app)
-    if entry is not None:
-        detail = escape(_history.resume_detail(entry))
-    app.query_one("#resume-detail", Static).update(Text.from_markup(detail))
 
 
 def resume_execute_selected(app: ReplayHost) -> None:
@@ -293,15 +223,11 @@ def replay_history_entry(
                     raw_command=entry.raw,
                 )
                 return
-        cmd_input = app.query_one("#cmd", Input)
-        cmd_input.value = entry.raw
-        cmd_input.cursor_position = len(cmd_input.value)
         _prompts.set_command_input_prefill(
             app._prompt_state,
-            placeholder=getattr(cmd_input, "placeholder", ""),
+            placeholder=app._prompt_state.command_input_placeholder,
             value=entry.raw,
         )
-        app.set_focus(cmd_input)
         return
 
     if entry.command == "haul":

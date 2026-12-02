@@ -164,7 +164,5 @@ class RuntimeUIState:
     haul_phase_station_index: int | None = None
     verbose_controls: bool = False
     instant_mode: bool = False
-    market_panel_tab: str = "buy"
-    sigint_pending: bool = False
     shutdown_requested: bool = False
     shutdown_finalized: bool = False

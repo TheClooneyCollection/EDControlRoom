@@ -6,7 +6,6 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from rich.markup import escape
-from textual.widgets import Input
 
 from edcr.config import AppConfig
 from edcr.control_room import error_text
@@ -98,7 +97,6 @@ class PromptHost(Protocol):
         skip_delay: bool = False,
         raw_command: str | None = None,
     ) -> None: ...
-    def query_one(self, selector: str, widget_type: type[Input]) -> Input: ...
 
 
 def start_dest_prompt(
@@ -119,9 +117,11 @@ def start_dest_prompt(
     )
     app._log(f"Destination: [bold]{escape(destination)}[/]")
     app._log(f"[dim]Galaxy-map settle seconds? (Enter = {default_settle:.1f})[/]")
-    app.query_one(
-        "#cmd", Input
-    ).placeholder = f"galaxy map settle seconds (Enter = {default_settle:.1f})..."
+    set_command_input_prefill(
+        app._prompt_state,
+        placeholder=f"galaxy map settle seconds (Enter = {default_settle:.1f})...",
+        value="",
+    )
 
 
 def begin_destination_prompt(
@@ -261,10 +261,6 @@ def _set_prompt_input(
     value: str = "",
     prefill_active: bool = True,
 ) -> None:
-    cmd_input = app.query_one("#cmd", Input)
-    cmd_input.placeholder = placeholder
-    cmd_input.value = value
-    cmd_input.cursor_position = len(value)
     if prefill_active:
         set_command_input_prefill(
             app._prompt_state,

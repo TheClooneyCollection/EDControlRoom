@@ -8,12 +8,6 @@ from edcr.control_room.models import (
 )
 
 
-def setUpModule() -> None:
-    from tests.fixtures.timezone import use_utc_timezone
-
-    use_utc_timezone("edcr.control_room.core")
-
-
 class ControlRoomPromptStateTests(unittest.TestCase):
     def test_advance_haul_prompt_progresses_from_station_1_buying_to_station_1(
         self,

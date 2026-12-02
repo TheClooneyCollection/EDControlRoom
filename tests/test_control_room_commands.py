@@ -6,16 +6,8 @@ import unittest
 from datetime import UTC
 from pathlib import Path
 
-from rich.text import Text
-
 from edcr.control_room import rendering as control_room_rendering
 from edcr.control_room.haul_tracking import parse_credit_amount
-from edcr.control_room.models import (
-    HaulStats,
-    MarketData,
-    ShipState,
-)
-from edcr.inara.trade_routes import TradeRoute
 from edcr.tts import AnnouncementId
 from tests.builders import (
     make_runtime_context as _make_context,
@@ -32,15 +24,6 @@ from tests.control_room_harness import (
 from tests.control_room_harness import (
     HarnessApp as _HarnessApp,
 )
-from tests.control_room_harness import (
-    KeyEventStub as _KeyEventStub,
-)
-
-
-def setUpModule() -> None:
-    from tests.fixtures.timezone import use_utc_timezone
-
-    use_utc_timezone("edcr.control_room.core")
 
 
 class ControlRoomCommandTests(unittest.TestCase):
@@ -98,18 +81,18 @@ class ControlRoomCommandTests(unittest.TestCase):
         self.app._dispatch_command("quit")
 
         self.assertTrue(self.app._shutdown_requested)
-        self.assertEqual(self.app.exit_calls, 1)
+        self.assertTrue(self.app._shutdown_finalized)
 
     def test_request_interrupt_cancels_active_routine_without_exiting(self) -> None:
         worker = _FakeWorker()
         self.app._routine_active = True
         self.app._routine_worker = worker
 
-        self.app.action_request_interrupt()
+        self.app._handle_interrupt("Stop")
 
         self.assertFalse(self.app._shutdown_requested)
         self.assertTrue(worker.cancelled)
-        self.assertEqual(self.app.exit_calls, 0)
+        self.assertFalse(self.app._shutdown_finalized)
 
     def test_request_interrupt_on_haul_schedules_stop_after_run(self) -> None:
         worker = _FakeWorker()
@@ -118,7 +101,7 @@ class ControlRoomCommandTests(unittest.TestCase):
         self.app._active_routine_name = "haul"
         self.app._tts = _FakeTTS()
 
-        self.app.action_request_interrupt()
+        self.app._handle_interrupt("Stop")
 
         self.assertFalse(self.app._shutdown_requested)
         self.assertFalse(worker.cancelled)
@@ -210,7 +193,7 @@ class ControlRoomCommandTests(unittest.TestCase):
         self.app._haul_stop_requested = True
         self.app._tts = _FakeTTS()
 
-        self.app.action_request_interrupt()
+        self.app._handle_interrupt("Stop")
 
         self.assertFalse(self.app._shutdown_requested)
         self.assertTrue(worker.cancelled)
@@ -222,7 +205,7 @@ class ControlRoomCommandTests(unittest.TestCase):
         self.app._routine_active = True
         self.app._active_routine_name = "dock"
 
-        self.app.action_request_interrupt()
+        self.app._handle_interrupt("Stop")
 
         self.assertFalse(self.app._routine_active)
         self.assertIsNone(self.app._active_routine_name)
@@ -234,10 +217,10 @@ class ControlRoomCommandTests(unittest.TestCase):
         self.app._haul_prompt_step = "station_1_system"
         self.app._haul_prompt_raw_command = "haul gold"
         self.app._haul_prompt_skip_delay = True
-        self.app._command_input.placeholder = "station 1 system..."
-        self.app._command_input.value = "Sol"
+        self.app._prompt_state.command_input_placeholder = "station 1 system..."
+        self.app._prompt_state.command_input_value = "Sol"
 
-        self.app.action_request_interrupt()
+        self.app._handle_interrupt("Stop")
 
         self.assertEqual(self.app._haul_params, {})
         self.assertEqual(self.app._haul_prompt_defaults, {})
@@ -245,33 +228,11 @@ class ControlRoomCommandTests(unittest.TestCase):
         self.assertEqual(self.app._haul_prompt_raw_command, "")
         self.assertFalse(self.app._haul_prompt_skip_delay)
         self.assertEqual(
-            self.app._command_input.placeholder, self.app._default_command_placeholder
+            self.app._prompt_state.command_input_placeholder,
+            "",
         )
-        self.assertEqual(self.app._command_input.value, "")
+        self.assertEqual(self.app._prompt_state.command_input_value, "")
         self.assertIn("cancelling haul prompt", "\n".join(self.app.logged))
-
-    def test_pending_sigint_cancels_active_routine_without_exiting(self) -> None:
-        worker = _FakeWorker()
-        self.app._routine_active = True
-        self.app._routine_worker = worker
-
-        self.app.request_sigint()
-        self.app._drain_pending_sigint()
-
-        self.assertFalse(self.app._sigint_pending)
-        self.assertFalse(self.app._shutdown_requested)
-        self.assertTrue(worker.cancelled)
-        self.assertEqual(self.app.exit_calls, 0)
-
-    def test_pending_sigint_does_not_exit_when_idle(self) -> None:
-        self.app.request_sigint()
-
-        self.app._drain_pending_sigint()
-
-        self.assertFalse(self.app._sigint_pending)
-        self.assertFalse(self.app._shutdown_requested)
-        self.assertEqual(self.app.exit_calls, 0)
-        self.assertIn("no active routine to cancel", "\n".join(self.app.logged))
 
     def test_clear_routine_publishes_protocol_data_refresh(self) -> None:
         sink = _EventSinkStub()
@@ -283,36 +244,6 @@ class ControlRoomCommandTests(unittest.TestCase):
 
         self.assertFalse(self.app._routine_active)
         self.assertEqual(sink.data_refresh_count, 1)
-
-    def test_request_exit_requires_second_press_before_shutdown(self) -> None:
-        self.app.action_request_exit()
-
-        self.assertFalse(self.app._shutdown_requested)
-        self.assertEqual(self.app.exit_calls, 0)
-        self.assertTrue(self.app._exit_requested_once)
-
-        self.app.action_request_exit()
-
-        self.assertTrue(self.app._shutdown_requested)
-        self.assertEqual(self.app.exit_calls, 1)
-
-    def test_interrupt_and_exit_bindings_take_priority_over_command_input(self) -> None:
-        bindings = {binding.key: binding for binding in self.app.BINDINGS}
-
-        self.assertTrue(bindings["ctrl+c"].priority)
-        self.assertTrue(bindings["ctrl+d"].priority)
-
-    def test_ctrl_d_raw_character_requests_exit(self) -> None:
-        first_event = _KeyEventStub("eof", character="\x04")
-        second_event = _KeyEventStub("eof", character="\x04")
-
-        self.app.on_key(first_event)
-        self.app.on_key(second_event)
-
-        self.assertTrue(first_event.prevented)
-        self.assertTrue(second_event.prevented)
-        self.assertTrue(self.app._shutdown_requested)
-        self.assertEqual(self.app.exit_calls, 1)
 
     def test_bootstrap_ship_state_reads_balance_and_cargo_from_status_json(
         self,
@@ -470,117 +401,6 @@ class ControlRoomCommandTests(unittest.TestCase):
             [{"Name": "bertrandite", "Name_Localised": "Bertrandite", "Count": 461}],
         )
 
-    def test_status_markup_shows_destination_summary(self) -> None:
-        ship = ShipState(
-            system="Sol",
-            status="in_supercruise",
-            destination_system="Achenar",
-            destination_body="Dawes Hub",
-            destination_name="Dawes Hub",
-        )
-
-        markup = control_room_rendering.status_markup(ship)
-
-        self.assertIn("Destination", markup)
-        self.assertIn("Achenar / Dawes Hub / Dawes Hub", markup)
-        self.assertIn(
-            "\n[dim]Destination[/]  [yellow]Achenar / Dawes Hub / Dawes Hub[/]", markup
-        )
-
-    def test_market_markup_shows_zero_demand_sell_rows_with_sell_price(self) -> None:
-        market = MarketData(
-            station="Pawelczyk Dock",
-            system="HIP 58412",
-            timestamp="2026-06-08T20:09:46Z",
-            items=[
-                {
-                    "Category": "Foods",
-                    "Name": "foodcartridges",
-                    "Name_Localised": "Food Cartridges",
-                    "Demand": 0,
-                    "DemandBracket": 0,
-                    "SellPrice": 1929,
-                }
-            ],
-        )
-
-        markup = control_room_rendering.market_markup(market, None, side="sell")
-
-        self.assertIn("SELL TO MARKET", markup)
-        self.assertIn("Food Cartridges", markup)
-        self.assertIn("0", markup)
-        self.assertIn("1,929", markup)
-
-    def test_market_markup_keeps_sell_rows_plain_name_sorted(self) -> None:
-        market = MarketData(
-            station="Pawelczyk Dock",
-            system="HIP 58412",
-            timestamp="2026-06-08T20:09:46Z",
-            items=[
-                {
-                    "Category": "Foods",
-                    "Name": "foodcartridges",
-                    "Name_Localised": "Food Cartridges",
-                    "Demand": 0,
-                    "DemandBracket": 0,
-                    "SellPrice": 1929,
-                },
-                {
-                    "Category": "Metals",
-                    "Name": "gold",
-                    "Name_Localised": "Gold",
-                    "Demand": 12,
-                    "DemandBracket": 1,
-                    "SellPrice": 10000,
-                },
-            ],
-        )
-
-        markup = control_room_rendering.market_markup(market, None, side="sell")
-
-        self.assertLess(markup.index("Food Cartridges"), markup.index("Gold"))
-
-    def test_market_markup_renders_only_selected_side(self) -> None:
-        market = MarketData(
-            station="Pawelczyk Dock",
-            system="HIP 58412",
-            timestamp="2026-06-08T20:09:46Z",
-            items=[
-                {
-                    "Category": "Foods",
-                    "Name": "foodcartridges",
-                    "Name_Localised": "Food Cartridges",
-                    "Stock": 15,
-                    "BuyPrice": 1500,
-                    "Demand": 0,
-                    "DemandBracket": 0,
-                    "SellPrice": 1929,
-                }
-            ],
-        )
-
-        buy_markup = control_room_rendering.market_markup(market, None, side="buy")
-        sell_markup = control_room_rendering.market_markup(market, None, side="sell")
-
-        self.assertIn("BUY FROM MARKET", buy_markup)
-        self.assertNotIn("SELL TO MARKET", buy_markup)
-        self.assertIn("SELL TO MARKET", sell_markup)
-        self.assertNotIn("BUY FROM MARKET", sell_markup)
-
-    def test_market_markup_labels_locked_market_as_pinned(self) -> None:
-        market = MarketData(
-            station="Pawelczyk Dock",
-            system="HIP 58412",
-            timestamp="2026-06-08T20:09:46Z",
-            items=[{"Name": "gold", "Stock": 15, "BuyPrice": 10_000}],
-            locked=True,
-        )
-
-        markup = control_room_rendering.market_markup(market, None, side="buy")
-
-        self.assertIn("\\[PINNED]", markup)
-        self.assertNotIn("\\[LOCKED]", markup)
-
     def test_fmt_cr_uses_billions_and_remaining_millions(self) -> None:
         self.assertEqual(
             control_room_rendering.fmt_cr(1_234_567_890),
@@ -592,111 +412,6 @@ class ControlRoomCommandTests(unittest.TestCase):
         self.assertEqual(parse_credit_amount("43.1m"), 43_100_000)
         self.assertEqual(parse_credit_amount("1.2 billion credits"), 1_200_000_000)
         self.assertIsNone(parse_credit_amount(""))
-
-    def test_haul_stats_markup_shows_session_and_live_profit(self) -> None:
-        stats = HaulStats(
-            station_1_buying="Aluminium",
-            station_2_buying="Bertrandite",
-            station_1="Pawelczyk Dock",
-            station_2="Hutton Orbital",
-            session_started_at=100.0,
-            active=True,
-            clean_run_active=True,
-            current_run_started_at=160.0,
-            current_run_profit=12_500_000,
-            expected_profit_per_trip=17_435_380,
-            completed_runs=2,
-            accumulated_profit=987_654_321,
-            last_run_profit=300_000,
-            last_run_profit_delta=-17_135_380,
-            last_run_elapsed_s=240.0,
-            total_run_elapsed_s=600.0,
-        )
-
-        markup = control_room_rendering.haul_stats_markup(
-            stats,
-            today_totals=None,
-            current_balance=1_234_567_890,
-            now_fn=lambda: 400.0,
-        )
-
-        rendered = Text.from_markup(markup).plain
-
-        self.assertIn("Session", rendered)
-        self.assertIn("05:00", rendered)
-        self.assertIn("Profit", rendered)
-        self.assertIn("1b 000.15M CR", rendered)
-        self.assertIn("Route trip", rendered)
-        self.assertIn("17.44M CR", rendered)
-        self.assertIn("Vs route", rendered)
-        self.assertIn("-17.14M CR", rendered)
-        self.assertIn("Balance", rendered)
-        self.assertIn("1b 234.57M CR", rendered)
-
-    def test_trade_route_detail_markup_surfaces_trip_and_hour_profit(self) -> None:
-        markup = control_room_rendering.trade_route_detail_markup(
-            TradeRoute(
-                index=1,
-                from_station="Fontana City",
-                from_system="HIP 17597",
-                to_station="Stronghold Carrier",
-                to_system="HIP 17597",
-                source_buy_commodity="Silver",
-                target_buy_commodity="Robotics",
-                from_station_distance="148 Ls",
-                to_station_distance="215 Ls",
-                distance_from_system="~167 Ly",
-                route_distance="12.4 Ly",
-                profit_per_unit="37,903 Cr",
-                profit_per_trip="17,435,380 Cr",
-                profit_per_hour="88,323,553 Cr",
-                updated="4 minutes ago",
-            ),
-            system_name="HIP 17597",
-            searched_at="2026-06-27T13:35:53Z",
-            route_count=50,
-        )
-
-        rendered = Text.from_markup(markup)
-
-        self.assertIn("Per trip", rendered.plain)
-        self.assertIn("17,435,380 Cr", rendered.plain)
-        self.assertIn("Per hour", rendered.plain)
-        self.assertIn("88,323,553 Cr", rendered.plain)
-        self.assertIn(
-            "From Fontana City (148 Ls) (HIP 17597)    To Stronghold Carrier (215 Ls) (HIP 17597)",
-            rendered.plain,
-        )
-        self.assertIn("Buy Silver    Return Robotics", rendered.plain)
-        self.assertIn("Distance ~167 Ly    Route 12.4 Ly", rendered.plain)
-        self.assertIn("Per unit 37,903 Cr", rendered.plain)
-        self.assertIn(
-            "Per trip 17,435,380 Cr    Per hour 88,323,553 Cr", rendered.plain
-        )
-
-    def test_trade_route_option_label_prefixes_compact_per_hour_profit(self) -> None:
-        label = control_room_rendering.trade_route_option_label(
-            TradeRoute(
-                index=1,
-                from_station="Fontana City",
-                from_system="HIP 17597",
-                to_station="Stronghold Carrier",
-                to_system="HIP 17597",
-                source_buy_commodity="Silver",
-                target_buy_commodity="Robotics",
-                from_station_distance="148 Ls",
-                to_station_distance="215 Ls",
-                distance_from_system="~167 Ly",
-                profit_per_unit="37,903 Cr",
-                profit_per_trip="17,435,380 Cr",
-                profit_per_hour="88,323,553 Cr",
-            )
-        )
-
-        self.assertEqual(
-            label,
-            "[88.3m/h] 1. Fontana City -> Stronghold Carrier [stn 148 Ls/215 Ls | dist ~167 Ly | buy Silver | return Robotics | ppu 37,903 Cr | trip 17,435,380 Cr]",
-        )
 
     def test_load_market_json_seeds_ship_station_when_in_station(self) -> None:
         journal_dir = Path(self.tmpdir.name)

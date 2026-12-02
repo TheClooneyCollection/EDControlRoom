@@ -293,7 +293,7 @@ class ControlRoomServerTests(unittest.TestCase):
         self.assertIsNone(host._market_filter)
         self.assertIn(
             "Unknown command: market filter gold",
-            "\n".join(content.plain for content, _ in host._activity_widget.writes),
+            "\n".join(entry.message_text for entry in host._protocol_activity_log),
         )
         self.assertEqual(host._saved_state.history[-1].command, "market")
 
@@ -312,7 +312,7 @@ class ControlRoomServerTests(unittest.TestCase):
         self.assertIsNone(host._market_filter)
         self.assertIn(
             "Unknown command: market filter gold",
-            "\n".join(content.plain for content, _ in host._activity_widget.writes),
+            "\n".join(entry.message_text for entry in host._protocol_activity_log),
         )
 
     def test_headless_host_accepts_stats_via_submit_input(self) -> None:
@@ -326,7 +326,7 @@ class ControlRoomServerTests(unittest.TestCase):
             )
             host.submit_input("stats all")
             output = "\n".join(
-                content.plain for content, _ in host._activity_widget.writes
+                entry.message_text for entry in host._protocol_activity_log
             )
             self.assertIn("no haul runs recorded yet", output)
             self.assertNotIn("Unknown command", output)
@@ -349,7 +349,7 @@ class ControlRoomServerTests(unittest.TestCase):
             host.submit_input("reload_config")
 
             output = "\n".join(
-                content.plain for content, _ in host._activity_widget.writes
+                entry.message_text for entry in host._protocol_activity_log
             )
         self.assertEqual(host._config.controls.market_nav_delay_seconds, 0.25)
         self.assertIn("Config reloaded from", output)
@@ -2771,7 +2771,7 @@ class ControlRoomServerTests(unittest.TestCase):
                     self.assertIn(
                         "Unknown command: market filter gold",
                         "\n".join(
-                            content.plain for content, _ in host._activity_widget.writes
+                            entry.message_text for entry in host._protocol_activity_log
                         ),
                     )
 

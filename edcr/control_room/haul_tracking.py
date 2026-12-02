@@ -39,7 +39,7 @@ class HaulTrackingHost(Protocol):
 
     def _log(self, msg: str) -> None: ...
     def _laden_jump_range_ly(self) -> float: ...
-    def _refresh_haul_stats(self) -> None: ...
+    def _publish_protocol_data_refresh(self) -> None: ...
     def _save_saved_state(self) -> None: ...
     def _announce_tts(
         self, message_id: AnnouncementId, /, **values: object
@@ -163,7 +163,7 @@ def start_haul_stats(
         total_run_elapsed_s=previous.total_run_elapsed_s,
         tracking=tracking,
     )
-    app._refresh_haul_stats()
+    app._publish_protocol_data_refresh()
     app._save_saved_state()
 
 
@@ -314,7 +314,7 @@ def suspend_haul_stats(app: HaulTrackingHost) -> None:
     stats.active = False
     stats.suspended = True
     app._log("[yellow]Haul run kept open; start the same haul again to continue it.[/]")
-    app._refresh_haul_stats()
+    app._publish_protocol_data_refresh()
     app._save_saved_state()
 
 
@@ -345,7 +345,7 @@ def stop_haul_stats(app: HaulTrackingHost) -> None:
     # The numbers stay on screen until the next haul, which starts them from zero.
     app._haul_stats.session_active = False
     app._log(f"[dim]{session_summary(app._haul_stats)}.[/]")
-    app._refresh_haul_stats()
+    app._publish_protocol_data_refresh()
     app._save_saved_state()
 
 
@@ -370,7 +370,7 @@ def pause_haul_stats(app: HaulTrackingHost) -> None:
         stats.current_run_elapsed_s = max(0.0, now - stats.current_run_started_at)
         stats.current_run_started_at = None
     stats.paused = True
-    app._refresh_haul_stats()
+    app._publish_protocol_data_refresh()
     app._save_saved_state()
 
 
@@ -384,7 +384,7 @@ def resume_haul_stats(app: HaulTrackingHost) -> None:
     if stats.current_run_elapsed_s is not None and not stats.docked_back_at_station_1:
         stats.current_run_started_at = max(0.0, now - stats.current_run_elapsed_s)
     stats.paused = False
-    app._refresh_haul_stats()
+    app._publish_protocol_data_refresh()
     app._save_saved_state()
 
 
@@ -578,7 +578,7 @@ def handle_haul_event(
                 "not as a completed run.[/]"
             )
 
-    app._refresh_haul_stats()
+    app._publish_protocol_data_refresh()
     app._save_saved_state()
 
 

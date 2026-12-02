@@ -7,7 +7,6 @@ from pathlib import Path
 
 from edcr.control_room.backend import ControlRoomBackend, LocalControlRoomBackend
 from edcr.control_room.core import ControlRoomCore
-from edcr.control_room.dependencies import LocalControlRoomDataSource
 from edcr.control_room.models import ReplaySelection
 from edcr.control_room.protocol import (
     ActivityLogEntry,
@@ -22,9 +21,6 @@ from edcr.control_room_state import CommandHistoryEntry
 from edcr.inara.trade_routes import TradeRoute
 from edcr.runtime import RuntimeContext
 from edcr.tts import AnnouncementId
-from tests.builders import (
-    CachedThemeVariables as _CachedThemeVariables,
-)
 from tests.builders import (
     FakeVersionSource as _FakeVersionSource,
 )
@@ -47,143 +43,18 @@ def _make_context(journal_dir: Path) -> RuntimeContext:
     )
 
 
-class _ProtocolHarnessApp(_CachedThemeVariables, ControlRoomCore):
-    def __init__(self, ctx: RuntimeContext) -> None:
+class _ProtocolHarnessApp(ControlRoomCore):
+    def __init__(
+        self, ctx: RuntimeContext, *, backend: ControlRoomBackend | None = None
+    ) -> None:
         super().__init__(
             ctx,
+            backend=backend,
             version_source=_FakeVersionSource(),
             record_station_facts=lambda updates: None,
             write_state_file=write_text_plain,
         )
         self._current_version = "1.2.3"
-        self._activity_widget = _ActivityLogStub()
-
-    def _activity_auto_follow_paused(self) -> bool:  # type: ignore[override]
-        return True
-
-    def _refresh_activity_title(self) -> None:  # type: ignore[override]
-        return None
-
-    def query_one(self, selector: str, widget_type=None):  # type: ignore[override]
-        if selector == "#activity":
-            return self._activity_widget
-        raise AssertionError(f"Unexpected selector: {selector}")
-
-
-class _ActivityLogStub:
-    def __init__(self) -> None:
-        self.writes: list[object] = []
-        self.styles = type("Styles", (), {"display": "block"})()
-
-    def write(self, content, **kwargs) -> None:
-        self.writes.append((content, kwargs))
-
-
-class _StaticWidgetStub:
-    def __init__(self) -> None:
-        self.updated = None
-        self.border_title = ""
-        self.styles = type("Styles", (), {"display": "block"})()
-
-    def update(self, content) -> None:
-        self.updated = content
-
-
-class _InputStub:
-    def __init__(self) -> None:
-        self.placeholder = ""
-        self.value = ""
-        self.cursor_position = 0
-
-
-class _OptionListStub:
-    def __init__(self) -> None:
-        self.highlighted = 0
-        self.options: list[object] = []
-
-    def clear_options(self) -> None:
-        self.options = []
-
-    def add_options(self, options: list[object]) -> None:
-        self.options.extend(options)
-
-
-class _ContainerStub:
-    def __init__(self) -> None:
-        self.border_title = ""
-        self.styles = type("Styles", (), {"display": "none"})()
-
-
-class _KeyEventStub:
-    def __init__(self, key: str, *, character: str | None = None) -> None:
-        self.key = key
-        self.character = character
-        self.prevented = False
-
-    def prevent_default(self) -> None:
-        self.prevented = True
-
-
-class _RenderHarnessApp(_ProtocolHarnessApp):
-    def __init__(
-        self, ctx: RuntimeContext, *, backend: ControlRoomBackend | None = None
-    ) -> None:
-        self._status_widget = _StaticWidgetStub()
-        self._haul_widget = _StaticWidgetStub()
-        self._market_widget = _StaticWidgetStub()
-        self._resume_help_widget = _StaticWidgetStub()
-        self._resume_detail_widget = _StaticWidgetStub()
-        self._resume_list_widget = _OptionListStub()
-        self._resume_browser_widget = _ContainerStub()
-        self._trade_route_help_widget = _StaticWidgetStub()
-        self._trade_route_detail_widget = _StaticWidgetStub()
-        self._trade_route_list_widget = _OptionListStub()
-        self._trade_route_picker_widget = _ContainerStub()
-        self._main_widget = _ContainerStub()
-        self._command_input_widget = _InputStub()
-        if backend is None:
-            super().__init__(ctx)
-        else:
-            ControlRoomCore.__init__(
-                self,
-                ctx,
-                backend=backend,
-                version_source=_FakeVersionSource(),
-                record_station_facts=lambda updates: None,
-                write_state_file=write_text_plain,
-            )
-        self._activity_widget = _ActivityLogStub()
-
-    def query_one(self, selector: str, widget_type=None):  # type: ignore[override]
-        if selector == "#activity":
-            return self._activity_widget
-        if selector == "#cmd":
-            return self._command_input_widget
-        if selector == "#status":
-            return self._status_widget
-        if selector == "#haul":
-            return self._haul_widget
-        if selector == "#market":
-            return self._market_widget
-        if selector == "#resume-help":
-            return self._resume_help_widget
-        if selector == "#resume-detail":
-            return self._resume_detail_widget
-        if selector == "#resume-list":
-            return self._resume_list_widget
-        if selector == "#resume-browser":
-            return self._resume_browser_widget
-        if selector == "#trade-route-help":
-            return self._trade_route_help_widget
-        if selector == "#trade-route-detail":
-            return self._trade_route_detail_widget
-        if selector == "#trade-route-list":
-            return self._trade_route_list_widget
-        if selector == "#trade-route-picker":
-            return self._trade_route_picker_widget
-        if selector == "#main":
-            return self._main_widget
-        raise AssertionError(f"Unexpected selector: {selector}")
 
 
 class _BackendStub(ControlRoomBackend):
@@ -416,7 +287,7 @@ class ControlRoomProtocolSnapshotTests(unittest.TestCase):
         self.assertEqual(recorder.announcement_ids, ["arrival"])
 
     def test_handle_event_publishes_data_refresh_to_external_sink(self) -> None:
-        app = _RenderHarnessApp(_make_context(Path(self.tmpdir.name)))
+        app = _ProtocolHarnessApp(_make_context(Path(self.tmpdir.name)))
         recorder = _SinkRecorder()
         app._protocol_event_sink = recorder
 
@@ -425,30 +296,10 @@ class ControlRoomProtocolSnapshotTests(unittest.TestCase):
 
         self.assertEqual(recorder.data_refresh_count, 1)
 
-    def test_status_panel_renders_from_data_source(self) -> None:
-        remote_app = _ProtocolHarnessApp(_make_context(Path(self.tmpdir.name)))
-        remote_app._ship.commander = "CMDR DATA"
-        remote_app._ship.system = "Achenar"
-        remote_app._ship.status = "in_station"
-        app = _RenderHarnessApp(
-            _make_context(Path(self.tmpdir.name)),
-            backend=_BackendStub(),
-        )
-        app._ship.commander = "CMDR LOCAL"
-        app._dependencies = replace(
-            app._dependencies,
-            data_source=LocalControlRoomDataSource(remote_app),
-        )
-        app._refresh_status()
-
-        rendered = app._status_widget.updated.plain
-        self.assertIn("CMDR DATA", rendered)
-        self.assertNotIn("CMDR LOCAL", rendered)
-
     def test_dispatch_command_routes_through_execution_dependency(self) -> None:
         backend = _IntentRecorderBackend()
         execution = _ExecutionRecorder()
-        app = _RenderHarnessApp(
+        app = _ProtocolHarnessApp(
             _make_context(Path(self.tmpdir.name)),
             backend=backend,
         )
@@ -458,30 +309,14 @@ class ControlRoomProtocolSnapshotTests(unittest.TestCase):
 
         self.assertEqual(execution.dispatched_commands, [("commands", True)])
 
-    def test_action_open_history_opens_local_replay_browser(self) -> None:
-        backend = _IntentRecorderBackend()
-        app = _RenderHarnessApp(
-            _make_context(Path(self.tmpdir.name)),
-            backend=backend,
-        )
-        app.set_focus = lambda _widget: None  # type: ignore[method-assign]
-        app._saved_state.history = [
-            CommandHistoryEntry(raw="jump", command="jump", timestamp="1")
-        ]
-
-        app.action_open_history()
-
-        self.assertTrue(app._resume_open)
-
     def test_resume_execute_selected_dispatches_through_execution(self) -> None:
         backend = _IntentRecorderBackend()
         execution = _ExecutionRecorder()
-        app = _RenderHarnessApp(
+        app = _ProtocolHarnessApp(
             _make_context(Path(self.tmpdir.name)),
             backend=backend,
         )
         app._dependencies = replace(app._dependencies, execution=execution)
-        app.set_focus = lambda _widget: None  # type: ignore[method-assign]
         app._resume_entries = [
             ReplaySelection(
                 entry=CommandHistoryEntry(raw="jump", command="jump", timestamp="1"),
@@ -494,213 +329,6 @@ class ControlRoomProtocolSnapshotTests(unittest.TestCase):
 
         self.assertFalse(app._resume_open)
         self.assertEqual(execution.dispatched_commands, [("jump", None)])
-
-    def test_trade_route_picker_enter_dispatches_haul_route_command(self) -> None:
-        backend = _IntentRecorderBackend()
-        execution = _ExecutionRecorder()
-        app = _RenderHarnessApp(
-            _make_context(Path(self.tmpdir.name)),
-            backend=backend,
-        )
-        app._dependencies = replace(app._dependencies, execution=execution)
-        app._trade_routes.routes = [
-            TradeRoute(
-                index=2,
-                from_station="Savitskaya Orbital",
-                from_system="TSONGORIS",
-                to_station="Nyberg Vision",
-                to_system="NJOKUJINUN",
-                source_buy_commodity="Beryllium",
-            )
-        ]
-        app._selected_trade_route_index = 2
-        app._trade_route_picker_open = True
-
-        event = _KeyEventStub("enter")
-        app.on_key(event)
-
-        self.assertTrue(event.prevented)
-        self.assertFalse(app._trade_route_picker_open)
-        self.assertEqual(execution.dispatched_commands, [("haul route 2", None)])
-        self.assertEqual(
-            app._saved_state.selected_trade_route.from_station, "Savitskaya Orbital"
-        )
-
-    def test_trade_route_picker_escape_closes_without_dispatch(self) -> None:
-        backend = _IntentRecorderBackend()
-        execution = _ExecutionRecorder()
-        app = _RenderHarnessApp(
-            _make_context(Path(self.tmpdir.name)),
-            backend=backend,
-        )
-        app._dependencies = replace(app._dependencies, execution=execution)
-        app._trade_routes.routes = [
-            TradeRoute(
-                index=1,
-                from_station="A",
-                from_system="B",
-                to_station="C",
-                to_system="D",
-            )
-        ]
-        app._selected_trade_route_index = 1
-        app._trade_route_picker_open = True
-
-        event = _KeyEventStub("escape")
-        app.on_key(event)
-
-        self.assertTrue(event.prevented)
-        self.assertFalse(app._trade_route_picker_open)
-        self.assertEqual(backend.dispatched_commands, [])
-
-    def test_trade_route_picker_d_sets_destination_to_first_station_system(
-        self,
-    ) -> None:
-        backend = _IntentRecorderBackend()
-        execution = _ExecutionRecorder()
-        app = _RenderHarnessApp(
-            _make_context(Path(self.tmpdir.name)),
-            backend=backend,
-        )
-        app._dependencies = replace(app._dependencies, execution=execution)
-        app._trade_routes.routes = [
-            TradeRoute(
-                index=2,
-                from_station="Savitskaya Orbital",
-                from_system="TSONGORIS",
-                to_station="Nyberg Vision",
-                to_system="NJOKUJINUN",
-                source_buy_commodity="Beryllium",
-            )
-        ]
-        app._selected_trade_route_index = 2
-        app._trade_route_picker_open = True
-
-        event = _KeyEventStub("d")
-        app.on_key(event)
-
-        self.assertTrue(event.prevented)
-        self.assertFalse(app._trade_route_picker_open)
-        self.assertEqual(execution.dispatched_commands, [("dest TSONGORIS", None)])
-        self.assertEqual(
-            app._saved_state.selected_trade_route.from_station, "Savitskaya Orbital"
-        )
-
-    def test_trade_route_picker_t_starts_travel_to_first_station(self) -> None:
-        backend = _IntentRecorderBackend()
-        execution = _ExecutionRecorder()
-        app = _RenderHarnessApp(
-            _make_context(Path(self.tmpdir.name)),
-            backend=backend,
-        )
-        app._dependencies = replace(app._dependencies, execution=execution)
-        app._trade_routes.routes = [
-            TradeRoute(
-                index=2,
-                from_station="Savitskaya Orbital",
-                from_system="TSONGORIS",
-                to_station="Nyberg Vision",
-                to_system="NJOKUJINUN",
-                source_buy_commodity="Beryllium",
-            )
-        ]
-        app._selected_trade_route_index = 2
-        app._trade_route_picker_open = True
-
-        event = _KeyEventStub("t")
-        app.on_key(event)
-
-        self.assertTrue(event.prevented)
-        self.assertFalse(app._trade_route_picker_open)
-        self.assertEqual(
-            execution.dispatched_travels,
-            [
-                (
-                    "TSONGORIS",
-                    "Savitskaya Orbital",
-                    False,
-                    False,
-                    "travel TSONGORIS / Savitskaya Orbital",
-                )
-            ],
-        )
-        self.assertEqual(
-            app._saved_state.selected_trade_route.from_station, "Savitskaya Orbital"
-        )
-
-    def test_replay_open_arrow_keys_move_local_selection(self) -> None:
-        backend = _IntentRecorderBackend()
-        app = _RenderHarnessApp(
-            _make_context(Path(self.tmpdir.name)),
-            backend=backend,
-        )
-        app._resume_open = True
-        first = CommandHistoryEntry(raw="jump", command="jump", timestamp="1")
-        second = CommandHistoryEntry(raw="dock", command="dock", timestamp="2")
-        app._resume_entries = [
-            ReplaySelection(entry=first, label="jump", detail="jump"),
-            ReplaySelection(entry=second, label="dock", detail="dock"),
-        ]
-        app._selected_resume_history_entry = second
-
-        up_event = _KeyEventStub("up")
-        down_event = _KeyEventStub("down")
-
-        app.on_key(up_event)
-        app.on_key(down_event)
-
-        self.assertTrue(up_event.prevented)
-        self.assertTrue(down_event.prevented)
-        self.assertEqual(app._selected_resume_history_entry, second)
-
-    def test_blank_input_submission_dispatches_destination_prompt_default(self) -> None:
-        backend = _IntentRecorderBackend()
-        execution = _ExecutionRecorder()
-        app = _RenderHarnessApp(
-            _make_context(Path(self.tmpdir.name)),
-            backend=backend,
-        )
-        app._dependencies = replace(app._dependencies, execution=execution)
-        input_stub = _InputStub()
-        app.query_one = lambda selector, widget_type=None: (
-            input_stub
-            if selector == "#cmd"
-            else _RenderHarnessApp.query_one(app, selector, widget_type)
-        )  # type: ignore[method-assign]
-        app._dest_prompt_destination = "Sol"
-
-        class _SubmittedEvent:
-            def __init__(self, input_widget) -> None:
-                self.value = ""
-                self.input = input_widget
-
-        app.on_input_submitted(_SubmittedEvent(input_stub))
-
-        self.assertEqual(execution.dispatched_destinations, [("Sol", 0.0, False, "")])
-        self.assertEqual(input_stub.value, "")
-
-    def test_blank_enter_key_dispatches_destination_prompt_default(self) -> None:
-        backend = _IntentRecorderBackend()
-        execution = _ExecutionRecorder()
-        app = _RenderHarnessApp(
-            _make_context(Path(self.tmpdir.name)),
-            backend=backend,
-        )
-        app._dependencies = replace(app._dependencies, execution=execution)
-        input_stub = _InputStub()
-        app.query_one = lambda selector, widget_type=None: (
-            input_stub
-            if selector == "#cmd"
-            else _RenderHarnessApp.query_one(app, selector, widget_type)
-        )  # type: ignore[method-assign]
-        app._dest_prompt_destination = "Sol"
-        event = _KeyEventStub("enter")
-
-        app.on_key(event)
-
-        self.assertTrue(event.prevented)
-        self.assertEqual(execution.dispatched_destinations, [("Sol", 0.0, False, "")])
-        self.assertEqual(input_stub.value, "")
 
 
 if __name__ == "__main__":

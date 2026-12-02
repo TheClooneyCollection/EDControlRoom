@@ -24,7 +24,6 @@ class BootstrapHost(Protocol):
     _config: AppConfig
     _record_station_facts: Callable[[list[EddnUpdate]], None]
 
-    def _refresh_market(self) -> None: ...
     def _log(self, msg: str) -> None: ...
 
 
@@ -146,7 +145,6 @@ def load_market_json(app: BootstrapHost) -> None:
         market_system = app._market.system
         if not app._ship.system and market_system and market_system != "?":
             app._ship.system = market_system
-    app._refresh_market()
 
 
 def _int_or_none(value: Any) -> int | None:

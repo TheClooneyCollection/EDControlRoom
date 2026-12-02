@@ -145,18 +145,3 @@ class FakeVersionSource:
 
     def fetch_latest_github_release(self) -> GitHubRelease | None:
         return self.latest_release
-
-
-class CachedThemeVariables:
-    """Textual rebuilds the theme's colour system in every App(); test apps never render, so build it once per theme."""
-
-    _css_variables_by_theme: dict[str, dict[str, str]] = {}
-
-    def get_css_variables(self) -> dict[str, str]:
-        cached = self._css_variables_by_theme.get(self.theme)
-        if cached is None:
-            cached = self._css_variables_by_theme[self.theme] = (
-                super().get_css_variables()
-            )
-        self.theme_variables = dict(cached)
-        return dict(cached)

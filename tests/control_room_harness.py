@@ -7,15 +7,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 from edcr.control_room.core import (
-    ActivityLog,
     ControlRoomCore,
 )
 from edcr.platform.input.base import InputTargetState
 from edcr.runtime import RuntimeContext
 from edcr.tts import AnnouncementId
-from tests.builders import (
-    CachedThemeVariables as _CachedThemeVariables,
-)
 from tests.builders import (
     FakeVersionSource as _FakeVersionSource,
 )
@@ -85,7 +81,7 @@ class InputControllerStub:
         return self._target
 
 
-class HarnessApp(_CachedThemeVariables, ControlRoomCore):
+class HarnessApp(ControlRoomCore):
     def __init__(
         self,
         ctx: RuntimeContext,
@@ -114,47 +110,9 @@ class HarnessApp(_CachedThemeVariables, ControlRoomCore):
             ctx.config.control_room.state_file.parent / "control-room-artifact.log"
         )
         self.logged: list[str] = []
-        self.exit_calls = 0
-        self._command_input = InputStub()
 
     def _log(self, msg: str) -> None:
         self.logged.append(msg)
-
-    def call_from_thread(self, callback, *args, **kwargs):  # type: ignore[override]
-        return callback(*args, **kwargs)
-
-    def exit(self, result=None, return_code: int = 0, message=None) -> None:
-        self.exit_calls += 1
-
-    def _finalize_shutdown(self) -> None:
-        if self._shutdown_finalized:
-            return
-        self._shutdown_finalized = True
-        self.exit()
-
-    def _refresh_market(self) -> None:  # type: ignore[override]
-        return None
-
-    def _refresh_trade_routes(self) -> None:  # type: ignore[override]
-        return None
-
-    def _refresh_haul_stats(self) -> None:  # type: ignore[override]
-        return None
-
-    def _refresh_status(self) -> None:  # type: ignore[override]
-        return None
-
-    def _show_resume_picker(self) -> None:  # type: ignore[override]
-        if not self._saved_state.history:
-            self._log("[dim]No saved command history yet.[/]")
-            return
-        self._resume_open = True
-        self._resume_entries = self._filtered_resume_entries()
-
-    def query_one(self, selector: str, widget_type=None):  # type: ignore[override]
-        if selector == "#cmd":
-            return self._command_input
-        return super().query_one(selector, widget_type)
 
 
 class ShutdownHarnessApp(ControlRoomCore):
@@ -169,74 +127,6 @@ class ShutdownHarnessApp(ControlRoomCore):
         self._journal_artifact_log_path = (
             ctx.config.control_room.state_file.parent / "control-room-artifact.log"
         )
-        self.exit_calls = 0
-
-    def exit(self, result=None, return_code: int = 0, message=None) -> None:
-        self.exit_calls += 1
-
-    def _finalize_shutdown(self) -> None:
-        if self._shutdown_finalized:
-            return
-        self._shutdown_finalized = True
-        if self._journal_artifact_log_handle is not None:
-            self._flush_journal_artifact_log()
-            self._journal_artifact_log_handle.close()
-            self._journal_artifact_log_handle = None
-            self._journal_artifact_log_pending_writes = 0
-        self._tts.close()
-        self.exit()
-
-
-class InputStub:
-    def __init__(self) -> None:
-        self.id = "cmd"
-        self.placeholder = ""
-        self.value = ""
-        self.cursor_position = 0
-
-
-class KeyEventStub:
-    def __init__(self, key: str, *, character: str | None = None) -> None:
-        self.key = key
-        self.character = character
-        self.prevented = False
-
-    def prevent_default(self) -> None:
-        self.prevented = True
-
-
-class ActivityLogStub:
-    def __init__(self, *, scroll_y: float = 0.0, max_scroll_y: float = 0.0) -> None:
-        self.border_title = ""
-        self.scroll_y = scroll_y
-        self.max_scroll_y = max_scroll_y
-        self.auto_scroll = True
-        self.writes: list[dict[str, object]] = []
-
-    @property
-    def auto_follow_paused(self) -> bool:
-        return not self.auto_scroll
-
-    def write(self, content, **kwargs) -> None:
-        self.writes.append({"content": content, **kwargs})
-
-
-class TimerStub:
-    def __init__(self) -> None:
-        self.stopped = False
-
-    def stop(self) -> None:
-        self.stopped = True
-
-
-class HarnessActivityLog(ActivityLog):
-    def __init__(self, *, max_scroll_y: float, **kwargs) -> None:
-        super().__init__(**kwargs)
-        self._test_max_scroll_y = max_scroll_y
-
-    @property
-    def max_scroll_y(self) -> float:
-        return self._test_max_scroll_y
 
 
 class FakeTTS:

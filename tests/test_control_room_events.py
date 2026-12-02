@@ -30,12 +30,6 @@ from tests.control_room_harness import (
 from tests.fixtures.routine_thread import QueuedThread
 
 
-def setUpModule() -> None:
-    from tests.fixtures.timezone import use_utc_timezone
-
-    use_utc_timezone("edcr.control_room.core")
-
-
 class ControlRoomEventReducerTests(unittest.TestCase):
     def test_undocked_waits_for_no_track_before_clearing_station(self) -> None:
         ship = ShipState(
