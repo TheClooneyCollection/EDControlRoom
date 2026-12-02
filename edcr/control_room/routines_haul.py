@@ -615,7 +615,6 @@ def dispatch_haul_loop(
         if dock_timeout_raw
         else app._config.controls.haul_dock_timeout_seconds
     )
-    journal_dir = app._journal_dir
     watcher = app._make_watcher()
     runtime = _build_haul_runtime(
         app,

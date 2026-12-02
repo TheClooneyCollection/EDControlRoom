@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum, auto
+from typing import TYPE_CHECKING
 
 from edcr.actions import ActionDispatchResult
 from edcr.multi_leg_haul import (
@@ -30,6 +31,9 @@ from edcr.routines.transit import (
 )
 from edcr.status import read_status
 from edcr.tts import AnnouncementId
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class Phase(Enum):

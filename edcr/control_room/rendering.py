@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from rich.markup import escape
 from rich.text import Text
@@ -21,6 +21,9 @@ from edcr.control_room.view_models import (
 from edcr.haul_history import HaulSummary, TodayHaulTotals
 from edcr.journal_trade_ledger import JournalTradeLedger
 from edcr.routines.market import _is_sell_market_item
+
+if TYPE_CHECKING:
+    from edcr.inara.trade_routes import TradeRoute
 
 
 def fmt_cr(n: int) -> str:

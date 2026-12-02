@@ -3676,7 +3676,7 @@ async def _handle_dispatch_route_all_in_one_async(
             correlation_message_id=correlation_message_id,
         )
     galaxy_map_settle = float(galaxy_map_settle_value)
-    station = _payload_string(payload, "station")
+    _payload_string(payload, "station")
 
     navroute_wait_value = payload.get("navroute_wait_seconds")
     navroute_wait_seconds = (

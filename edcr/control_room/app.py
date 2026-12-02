@@ -53,7 +53,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
-from typing import IO, Any, Protocol
+from typing import IO, TYPE_CHECKING, Any, Protocol
 
 from rich.markup import escape
 from rich.text import Text
@@ -233,6 +233,10 @@ def _cargo_summary_lines(
     inventory: list[dict[str, Any]], *, limit: int = 3
 ) -> list[str]:
     return _rendering.cargo_summary_lines(inventory, limit=limit)
+
+
+if TYPE_CHECKING:
+    from edcr.routines._base import RoutineResult
 
 
 class VersionSource(Protocol):
