@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from edcr.control_room.server import app as server_app
+from edcr.control_room.server import markets_api as server_app
 from edcr.control_room.server import pages as server_pages
 from edcr.hub.protocol import REQUEST_CARRIER_TARGETS, HubUnreachable, LinkReply
 from tests.shared_loop import TestClient

@@ -113,6 +113,16 @@ class ServerContext:
     node_loop: NodeLoop
     database_io_lock: asyncio.Lock
 
+    @property
+    def own_node(self):
+        return (
+            self.hub_side.registry.local
+            if self.hub_side is not None
+            else self.peer_link.hello
+            if self.peer_link is not None
+            else None
+        )
+
     def unauthorized_response(self) -> JSONResponse:
         return JSONResponse(
             {"detail": "authentication required"},

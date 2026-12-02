@@ -1348,7 +1348,7 @@ class LinkedServerTests(unittest.TestCase):
         params = {"access_token": TOKEN, "window": "all"}
         with (
             patch(
-                "edcr.control_room.server.app.journal_trade_ledger",
+                "edcr.control_room.server.markets_api.journal_trade_ledger",
                 return_value=Ledger(True, 1),
             ) as ledger,
             TestClient(self.hub_app) as hub,

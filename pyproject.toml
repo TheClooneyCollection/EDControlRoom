@@ -40,7 +40,7 @@ ignore = ["E501"]
 # Existing baseline: shrink only; never add findings to it.
 "edcr/control_room/backend.py" = ["UP040"]
 "edcr/control_room/haul_tracking.py" = ["B905"]
-"edcr/control_room/server/app.py" = ["B905", "E402"]
+"edcr/control_room/server/app.py" = ["E402"]
 "edcr/control_room/server/serve.py" = ["E731"]
 "edcr/inara/trade_routes.py" = ["B007"]
 "edcr/market_snapshot.py" = ["UP035"]
