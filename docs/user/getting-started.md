@@ -21,6 +21,8 @@ This is the recommended way to run EDControlRoom day to day: one process serves 
 
 ## Start Control Room in LAN Mode
 
+The web page replaces the TUI. For this machine only, run `uv run python3 control_room.py` (equivalent to `local`); it prints `http://127.0.0.1:8765`. No mode opens a browser automatically.
+
 From the repo root:
 
 ```sh
@@ -53,7 +55,7 @@ The `/haul` view searches Inara for profitable station-to-station routes near yo
 
 ![Haul search](../assets/haul-search.png)
 
-Fill in the origin (and optionally destination), max route distance, cargo capacity, min supply / demand, then **Search routes**. Click a result and use **Set destination** or **Start route** to dispatch it. **Surface stations** defaults to No (orbital stations and carriers only); pick "Yes, exclude Odyssey settlements" for planetary ports, or "Yes, with Odyssey settlements" for everything. The docking computer handles planetary ports like orbital ones. Only if you cannot glide close to a station after the drop, turn on its **Manual landing** flag yourself (paste box or `haul.toml`).
+Fill in the origin (and optionally destination), max route distance, cargo capacity, min supply / demand, then **Search routes**. Click a result and use **Set destination** or **Start route** to dispatch it. **Surface stations** defaults to No (orbital stations and carriers only); pick "Yes, exclude Odyssey settlements" for planetary ports, or "Yes, with Odyssey settlements" for everything. The docking computer handles planetary ports like orbital ones. Only if you cannot glide close to a station after the drop, turn on its **Manual landing** flag yourself (paste box).
 
 **Profit / hr** shows two lines per route: Inara's own figure and trip time, then EDCR's for the ship you fly (or the node picked on a hub), from the same trip time model as the Routes page and Best deal. When EDCR cannot estimate a route it names what it is missing instead.
 
@@ -88,23 +90,23 @@ With more than one machine that plays, make one the hub and the others peers so 
 
 ## The Five-Second Safety Delay
 
-Ship-affecting commands wait **5 seconds** before pressing any keys, so you have time to click back into Elite. Do that as soon as you fire a command from the browser or TUI.
+Ship-affecting commands wait **5 seconds** before pressing any keys, so you have time to click back into Elite. Do that as soon as you fire a command from the browser.
 
 If you are already remote and do not need the pause, toggle **Instant mode** on the web Controls page.
 
 ## First Haul
 
 1. In Elite, dock at a station you want to buy from.
-2. In the browser, either search routes (haul search panel) or type `haul <commodity>` in the TUI command bar.
+2. In the browser, select a route on `/haul` and click **Start route**.
 3. Switch to Elite. The routine handles docking, station services, buy, undock, depart, transit, and sell.
 4. When the ship is clear and the drive is primed for the next jump, TTS calls out that the ship is ready. Take over for alignment and jump.
 
-For the full workflow, `haul.toml` profiles, and multi-leg routes, see [haul-workflow.md](haul-workflow.md).
+For the full workflow, reusable routes, and multi-leg routes, see [haul-workflow.md](haul-workflow.md).
 
 ## Stopping
 
-- `Ctrl-C` or `Ctrl-D` while `haul` is running: first press queues a safe stop at station 1 after the return sale, second press cancels immediately.
-- `q`, `quit`, or `exit` in the TUI when idle.
+- Use **Stop after run** on the web haul page to finish at station 1 after the return sale, or **Stop now** to cancel immediately.
+- Press `Ctrl-C` in the server terminal to shut down Control Room. Closing the browser leaves the server running.
 
 ## Where To Go Next
 

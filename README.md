@@ -51,7 +51,7 @@ A control room for Elite Dangerous traders and haulers, on any device on your LA
 
 ## What You Get
 
-A LAN web frontend (markets and Best deal, EDDN trade routes, haul search, two-way haul, one-tap controls, Spansh travel), a terminal Control Room, haul history, TTS callouts, a multi-machine hub, and journal-driven `dock`, `undock`, `jump`, `buy`, `sell`, `dest`, `home`.
+A LAN web frontend (markets and Best deal, EDDN trade routes, haul search, two-way haul, one-tap controls, Spansh travel), haul history, TTS callouts, a multi-machine hub, and journal-driven `dock`, `undock`, `jump`, `buy`, `sell`, and route dispatch.
 
 _(Expand a section for details.)_
 
@@ -73,7 +73,6 @@ _(Expand a section for details.)_
 - Filter by origin (and optional destination), max route distance with presets, station distance, cargo capacity, profit metric, surface stations, and min supply / demand.
 - Results sort by profit / hour or profit / trip and show cargo, both stations, distance, and route LY.
 - **Start route** hands the selected pair to the two-way haul routine; **Track only** just tracks it while you fly and trade by hand (session stats, stages and history from the journal, no keys sent); **Set destination** just routes there; **Travel assist** flies to an arbitrary system + station without hauling.
-- Same search is reachable from the TUI via `haul search [system]` and `haul search url <inara-url>`; `haul route <n>` picks a numbered result.
 - **Surface stations** picks Inara's planetary filter: No (default), Yes excluding Odyssey settlements, or Yes with them.
 </details>
 
@@ -123,22 +122,9 @@ _(Expand a section for details.)_
 <img src="docs/assets/spansh-routes.png" alt="Spansh route fetch and comparison panel" width="50%">
 </details>
 
-<details>
-<summary><strong>Terminal Control Room (TUI)</strong> — ship status, activity log, market, and haul session, with TTS callouts.</summary>
-
-- Live panels: SHIP STATUS (commander, system, station, fuel, cargo, FSD target), ACTIVITY log, and MARKET table from `Market.json`.
-- Full command bar for `dock`, `undock`, `jump`, `buy`, `sell`, `dest`, `home`, `travel`, `market ...`.
-- Start haul work from the command bar: `haul [commodity]`, `haul start`, `haul load`, `haul search [system]`, `haul search url <inara-url>`, `haul route <n>`, `multi_leg_haul <route>`.
-- `stats [today|48h|week|month|all|since YYYY-MM-DD]` summarises saved haul runs: total profit, profit per hour, time, and per-route and per-commodity totals.
-- `reload_config` and `reload_keymap` reread `config.toml` and the bindings file without a restart.
-- `pause` / `resume` an active two-way haul. Session stats (timer, profit, runs, average run time) cover one haul: they stay on screen after it stops and start from zero on the next haul; `new_session` zeroes them mid-haul.
-- `Ctrl-R` reopens replay / command history; `Ctrl-C` interrupts (haul-aware safe stop first, cancel on second).
-- Speaks TTS callouts locally, e.g. "commander, ship ready to jump" at the end of a leg.
-
-<img src="docs/assets/tui-control-room.png" alt="Terminal Control Room TUI" width="50%">
-</details>
-
 ## Quick Start
+
+The web page replaces the terminal TUI. With no arguments, `uv run python3 control_room.py` runs `local`, binds to `127.0.0.1:8765`, and prints the URL. Open it yourself; Control Room does not open a browser. Use `lan` below for access from another device.
 
 ```sh
 uv sync

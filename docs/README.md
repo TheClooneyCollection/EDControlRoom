@@ -4,7 +4,7 @@
 
 - [user/install.md](user/install.md): install Python, `uv`, platform prerequisites.
 - [user/bindings-setup.md](user/bindings-setup.md): Elite bindings required before first run.
-- [user/getting-started.md](user/getting-started.md): recommended TUI + web LAN setup.
+- [user/getting-started.md](user/getting-started.md): recommended web LAN setup.
 - [user/haul-workflow.md](user/haul-workflow.md): end-to-end haul walkthrough plus `haul.toml`.
 - [user/commands-reference.md](user/commands-reference.md): every Control Room command.
 - [user/troubleshooting.md](user/troubleshooting.md): input, journal, and bindings checks.

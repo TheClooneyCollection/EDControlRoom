@@ -1,6 +1,6 @@
 # Control Room Command Reference
 
-Every command you can type in the TUI or web command bar. For the haul flow specifically, see [haul-workflow.md](haul-workflow.md).
+Commands and controls available in the web frontend. For the haul flow specifically, see [haul-workflow.md](haul-workflow.md).
 
 ## Contents
 
@@ -9,20 +9,12 @@ Every command you can type in the TUI or web command bar. For the haul flow spec
 - [Haul](#haul)
 - [Market](#market)
 - [Session](#session)
-- [Key Bindings in the TUI](#key-bindings-in-the-tui)
 - [Panels](#panels)
 - [Files EDControlRoom Writes](#files-edcontrolroom-writes)
 
 ## Movement and Routing
 
-- `dock`
-- `undock`
-- `jump`
-- `dest <system>` — set destination via the galaxy map
-- `set_dest <system>` — explicit form
-- `home` — route to the saved home system
-- `home set <system>` — save a home system
-- `home set` — save the current system
+Use the `/controls` buttons or command bar for `dock`, `undock`, `jump`, `boost` and `escape`. Use **Set destination** on a selected route or the `/travel` page for routing.
 
 ## Cargo
 
@@ -34,43 +26,27 @@ Every command you can type in the TUI or web command bar. For the haul flow spec
 
 ## Haul
 
-- `haul [commodity]` — the two-way haul loop.
-- `haul start` — run the two-way haul loop on the selected `haul search` result.
-- `haul track` — track the selected result while you fly and trade by hand: stats and history from the journal, no keys sent. `stop` ends it.
-- `haul load [path]` — load `haul.toml` from the repo root by default, or a custom path.
-- `haul search home` — search Inara using the saved home system as origin.
-- `multi_leg_haul <route.json | spansh-url>` (alias `mult`) — finite multi-leg route.
-- `stats [today|48h|week|month|all|since YYYY-MM-DD]` — summarise saved haul runs for a window. Same summary from a shell: `uv run python3 tools/haul_stats.py [window] [--json]`.
+Select or import a route on `/haul`, then use **Start route** or **Track only**. Use the multi-leg haul page for a finite route, or `multi_leg_haul <route.json | spansh-url>` (alias `mult`). The old interactive `haul` command is unavailable in the web command bar.
+
+`stats [today|48h|week|month|all|since YYYY-MM-DD]` summarises saved haul runs. From a shell: `uv run python3 tools/haul_stats.py [window] [--json]`.
 
 ## Market
 
-- `market` — show the market panel.
-- `market filter <name>` — filter to a commodity.
-- `market clear` — clear the filter.
-- `market lock` / `market unlock` — hold or release the current view.
+Use `/markets` for visited markets, commodity tables and Best deal. Terminal market filter and lock commands are no longer available.
 
 ## Session
 
-- `replay` (or `Ctrl-R`) — recent-command history with prefix filter.
-- `commands` — list commands.
-- `help [command]` — inline help.
-- `instant`, `instant on`, `instant off` — toggle the 5-second safety delay for future commands.
-- `q`, `quit`, `exit`.
+- `pause` / `resume` — pause a two-way haul at the next station or resume it.
+- `instant`, `instant on`, `instant off` — toggle the pre-command safety delay.
+- `reload_config` / `reload_keymap` — reload configuration or bindings.
+- `new_session` — reset session statistics.
+- `stop` — end session statistics or Track only.
 
-## Key Bindings in the TUI
-
-- `Ctrl-R` — open replay / history.
-- `Ctrl-C` / `Ctrl-D` when idle — exit. During `haul`, first press queues a safe stop at the next station-1 boundary, second press cancels immediately.
+Use **Stop after run** or **Stop now** on the web page for routine stops. Press `Ctrl-C` in the server terminal to shut down. Closing a browser does not stop the server. TUI replay and keyboard shortcuts are no longer available.
 
 ## Panels
 
-The TUI shows three panels driven by journal + status files:
-
-- **SHIP STATUS**: commander, system, station, flight state, fuel, credits, cargo, `Destination` from `Status.json`, and journal FSD target.
-- **ACTIVITY**: live event log and routine progress lines. Startup writes version info here; if update checks are enabled, so do release notifications.
-- **MARKET**: commodity table from `Market.json` with filter and lock/unlock.
-
-The web frontend shows the equivalent state plus the haul search and Spansh route panels described in [getting-started.md](getting-started.md).
+Ship status, activity logs, haul statistics, markets and travel are available from the web navigation; see [getting-started.md](getting-started.md).
 
 ## Files EDControlRoom Writes
 

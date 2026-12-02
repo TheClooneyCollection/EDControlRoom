@@ -1,5 +1,7 @@
 # Background Input on macOS (wine helper)
 
+With no arguments Control Room starts `local` and prints the URL without opening a browser; use `lan` for another device.
+
 Run routines while another Mac app is in front. By default EDControlRoom types into whichever macOS app is frontmost, so Elite has to stay in front for the whole routine. The **wine helper** is a small Windows program that runs inside your CrossOver bottle and sends keys to Elite from there, so you can keep using other Mac apps.
 
 > **Beta.** It works and runs real routines, but it is not polished yet. Verified live on 2026-11-07 (CrossOver Preview). `foreground` stays the default until you switch. Read the limits below before relying on it, especially the mouse one.

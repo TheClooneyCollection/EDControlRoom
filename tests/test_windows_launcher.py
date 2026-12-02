@@ -17,7 +17,7 @@ class WindowsLauncherTests(unittest.TestCase):
 
     def test_launcher_accepts_control_room_modes_without_a_target(self):
         # Read argparse's declaration without importing the runtime/UI stack.
-        source = (ROOT / "edcr/control_room/app.py").read_text(encoding="utf-8")
+        source = (ROOT / "edcr/control_room/cli.py").read_text(encoding="utf-8")
         declaration = re.search(
             r'parser\.add_argument\(\s*"mode",.*?choices=(\[[^\]]+\])',
             source,

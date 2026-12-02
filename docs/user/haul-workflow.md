@@ -7,7 +7,7 @@
 - [What Haul Does](#what-haul-does)
 - [Stage Times](#stage-times)
 - [The Simple Path](#the-simple-path)
-- [Reusable Setup: `haul.toml`](#reusable-setup-haultoml)
+- [Reusable Setup](#reusable-setup)
 - [Saved Default](#saved-default)
 - [Home Routing](#home-routing)
 - [Resume Semantics](#resume-semantics)
@@ -19,7 +19,7 @@
 
 ## What Haul Does
 
-`haul` can be started from anywhere in the loop — whether you're docked, in supercruise near a station, mid-transit between systems, or just launched. It reads the journal, `Cargo.json`, and `Market.json` to figure out which phase you're in and picks up from there. Starting from the TUI or the web frontend behaves the same way.
+`haul` can be started from anywhere in the loop — whether you're docked, in supercruise near a station, mid-transit between systems, or just launched. It reads the journal, `Cargo.json`, and `Market.json` to figure out which phase you're in and picks up from there. Start it from the web haul page.
 
 The phases in a full station-side cycle are:
 
@@ -56,66 +56,19 @@ Track only cannot observe the launch request, so Undock stays `—`; its Buy/Sel
 
 ## The Simple Path
 
-From the TUI command bar or the web command bar:
+Select a route on `/haul` and click **Start route**. You can also paste a route into **Import pasted** before starting it. See [getting-started.md](getting-started.md#web-haul-search).
 
-```
-haul                 # walks you through an interactive prompt
-haul <commodity>     # skips the buy-commodity question
-```
+## Reusable Setup
 
-Or use the web **Haul search** panel to pick a route from Inara results and click **Start route**. See [getting-started.md](getting-started.md#web-haul-search).
-
-## Reusable Setup: `haul.toml`
-
-If you want the same two-station loop each time without stepping through the prompt, edit a repo-root `haul.toml` (git-ignored) and run:
-
-```
-haul load
-```
-
-Example `haul.toml`:
-
-```toml
-[haul]
-galaxy_map_settle = 2.0
-dock_timeout = 1200.0
-
-[haul.station_1]
-buying = "Aluminium"
-name = "Pawelczyk Dock"
-system = "Sol"
-manual_landing = false
-
-[haul.station_2]
-buying = "Bertrandite"
-name = "Trevithick Dock"
-system = "Achenar"
-manual_landing = false
-```
-
-Notes:
-
-- `buying` is optional on either side, but at least one station must have a buy cargo.
-- `manual_landing = true` hands off after `SupercruiseExit` in the destination system so you can fly in and land yourself, then the run resumes after docking. Use it only when you cannot glide close to the station after the drop; planetary ports usually dock automatically with it off. The old name `on_land` is still read.
-- `haul load some-other-file.toml` if you keep multiple named profiles.
+Keep a copied route and import it on the web haul page when needed. The former interactive `haul` prompt and `haul load` command are not available in the web command bar.
 
 ## Saved Default
 
-Control Room persists one saved default haul setup across restarts. `replay` or `Ctrl-R` reopens recent commands, including that saved setup.
+Control Room keeps the selected route and saved haul state across restarts. Review the route on `/haul` and start it there; the TUI replay browser is no longer available.
 
 ## Home Routing
 
-Setting a home system gives you one-word routing later.
-
-```
-home set <system>    # save a home system
-home set             # save the current system if Control Room knows it
-home                 # route to the saved home system
-dest home            # same, as a dest alias
-haul search home     # use home as the Inara search center
-```
-
-`home set` updates the active config. If Control Room started from the shipped example fallback (no repo-root `config.toml` yet), it creates a minimal `config.toml` rather than editing the shipped example.
+Use the web route destination action or `/travel` to plot a route. The former `home` and `dest` command prompts are no longer available in the web command bar.
 
 ## Resume Semantics
 
@@ -135,12 +88,13 @@ The route can come from the normalized JSON schema at `docs/schemas/multi_leg_ha
 
 ## Interrupt Behavior
 
-- First `Ctrl-C` or `Ctrl-D`: finish the current run, stop at station 1 after the return sale, before the next buy.
-- Second `Ctrl-C` or `Ctrl-D`: cancel immediately.
+- **Stop after run**: finish the current run, stop at station 1 after the return sale, before the next buy.
+- **Stop now**: cancel immediately.
+- `Ctrl-C` in the server terminal shuts down Control Room.
 
 ## Track Only
 
-To keep the stats without the routine, pick a route and click **Track only** on the web haul page, or type `haul track` for the selected route. You fly, dock and trade by hand; Control Room reads the journal and sends no keys. It counts the session profit, cargo moved and run times, shows the five stages as you go (a buy, an undock, a jump, docking and a sale), and writes each run to the history like a routine run, tagged `"mode": "tracked"` (routine runs are `"assisted"`). The two kinds share one history. **Stop stats** or `stop` ends tracking. It is refused while a routine runs, and it does not survive a Control Room restart: click **Track only** again.
+To keep the stats without the routine, pick a route and click **Track only** on the web haul page. You fly, dock and trade by hand; Control Room reads the journal and sends no keys. It counts the session profit, cargo moved and run times, shows the five stages as you go (a buy, an undock, a jump, docking and a sale), and writes each run to the history like a routine run, tagged `"mode": "tracked"` (routine runs are `"assisted"`). The two kinds share one history. **Stop stats** or `stop` ends tracking. It is refused while a routine runs, and it does not survive a Control Room restart: click **Track only** again.
 
 ### Checking Track Only Beside a Routine
 
@@ -170,7 +124,7 @@ Copy the route from the main `/haul` page (**Copy selected**), paste it into **I
 
 Every finished run, completed or aborted, is written to `control_room.haul_runs_file` with its ship. The **History** panel on the web haul page sums it for a window (Today, 48h, Week, Month, All), and `stats [window]` does the same in the command bar.
 
-With a hub (`[hub] role`), the hub's History panel shows every machine's runs: its own and every peer's. Pick a node and a ship in the two selects next to the window buttons (all nodes and all ships by default; they only show when there is more than one to pick). A peer still writes its own file and sends each finished run up to the hub, which keeps it in `[hub] runs_file`; runs made while the hub is away wait on the peer and go up when it returns. A peer's own History panel shows the hub's view and says the hub is unreachable while it is away. The `stats` command and the TUI's "Today" line still read only the machine's own file.
+With a hub (`[hub] role`), the hub's History panel shows every machine's runs: its own and every peer's. Pick a node and a ship in the two selects next to the window buttons (all nodes and all ships by default; they only show when there is more than one to pick). A peer still writes its own file and sends each finished run up to the hub, which keeps it in `[hub] runs_file`; runs made while the hub is away wait on the peer and go up when it returns. A peer's own History panel shows the hub's view and says the hub is unreachable while it is away. The `stats` command still reads only the machine's own file.
 
 ## Undock Retries
 

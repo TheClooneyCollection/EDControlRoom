@@ -4,8 +4,8 @@ Start here if you want to run EDControlRoom.
 
 1. [install.md](install.md): install Python, `uv`, and platform prerequisites.
 2. [bindings-setup.md](bindings-setup.md): required Elite Dangerous key bindings. Do this once before your first run.
-3. [getting-started.md](getting-started.md): the recommended way to run EDControlRoom, using the TUI plus web frontend together.
-4. [haul-workflow.md](haul-workflow.md): the end-to-end `haul` workflow, including `haul.toml`.
+3. [getting-started.md](getting-started.md): the recommended way to run EDControlRoom, using the web frontend.
+4. [haul-workflow.md](haul-workflow.md): the end-to-end `haul` workflow, including saved routes.
 5. [commands-reference.md](commands-reference.md): every Control Room command in one place.
 6. [troubleshooting.md](troubleshooting.md): what to check when input, journal, or bindings do not behave.
 7. [trade-routes.md](trade-routes.md): the web Routes page, live EDDN market prices, and how to turn the listener off.

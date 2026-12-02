@@ -6,11 +6,9 @@ from functools import cache
 from pathlib import Path
 from unittest.mock import patch
 
-from control_room import (
-    ControlRoomApp,
-)
 from edcr.control_room.app import (
     ActivityLog,
+    ControlRoomApp,
 )
 from edcr.platform.input.base import InputTargetState
 from edcr.runtime import RuntimeContext

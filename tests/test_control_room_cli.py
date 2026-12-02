@@ -4,27 +4,49 @@ import io
 import unittest
 from unittest.mock import patch
 
-from control_room import (
-    main,
-)
-from edcr.control_room.app import (
+from edcr.control_room.cli import (
     DEFAULT_OBSERVER_ACCESS_TOKEN,
     _detect_lan_host,
     _detect_lan_hosts,
     _no_lan_hosts,
+    main,
 )
 
 
-def setUpModule() -> None:
-    from tests.fixtures.timezone import use_utc_timezone
-
-    use_utc_timezone("edcr.control_room.app")
-
-
 class ControlRoomCliTests(unittest.TestCase):
+    def test_default_start_serves_local(self) -> None:
+        from control_room import main as launch
+
+        starts = []
+        with (
+            patch("sys.argv", ["control_room.py"]),
+            patch(
+                "edcr.control_room.server.serve.serve_observer_mode",
+                side_effect=lambda **kwargs: starts.append(kwargs),
+            ),
+        ):
+            launch()
+        self.assertEqual(
+            starts,
+            [
+                dict(
+                    config_path="config.toml",
+                    host="127.0.0.1",
+                    port=8765,
+                    advertise_host="",
+                    lan_hosts=_no_lan_hosts,
+                    access_token=DEFAULT_OBSERVER_ACCESS_TOKEN,
+                    speak_tts=True,
+                    hub_role=None,
+                    web_default_access_token=DEFAULT_OBSERVER_ACCESS_TOKEN,
+                )
+            ],
+        )
+
     def test_removed_connect_mode_and_client_options_are_rejected(self) -> None:
         for args in (
             ["connect", "server:8765"],
+            ["--market", "aluminium"],
             ["local", "--client-name", "observer"],
             ["local", "--claim-operator"],
             ["local", "server:8765"],
@@ -55,27 +77,27 @@ class ControlRoomCliTests(unittest.TestCase):
 
         fake_socket = FakeSocket()
         with (
-            patch("edcr.control_room.app.socket.socket", return_value=fake_socket),
+            patch("edcr.control_room.cli.socket.socket", return_value=fake_socket),
             patch(
-                "edcr.control_room.app.socket.getaddrinfo",
+                "edcr.control_room.cli.socket.getaddrinfo",
                 return_value=[],
             ),
-            patch("edcr.control_room.app._iter_local_ipv4", return_value=[]),
+            patch("edcr.control_room.cli._iter_local_ipv4", return_value=[]),
         ):
             self.assertEqual(_detect_lan_host(), "192.168.1.42")
         self.assertEqual(fake_socket.address, ("8.8.8.8", 80))
 
     def test_detect_lan_host_falls_back_to_hostname_address(self) -> None:
         with (
-            patch("edcr.control_room.app.socket.socket") as socket_factory,
+            patch("edcr.control_room.cli.socket.socket") as socket_factory,
             patch(
-                "edcr.control_room.app.socket.getaddrinfo",
+                "edcr.control_room.cli.socket.getaddrinfo",
                 return_value=[
                     (None, None, None, None, ("127.0.0.1", 0)),
                     (None, None, None, None, ("10.0.0.12", 0)),
                 ],
             ),
-            patch("edcr.control_room.app._iter_local_ipv4", return_value=[]),
+            patch("edcr.control_room.cli._iter_local_ipv4", return_value=[]),
         ):
             socket_factory.return_value.__enter__.return_value.connect.side_effect = (
                 OSError("no route")
@@ -99,13 +121,13 @@ class ControlRoomCliTests(unittest.TestCase):
                 return ("198.19.0.1", 53621)
 
         with (
-            patch("edcr.control_room.app.socket.socket", return_value=FakeSocket()),
+            patch("edcr.control_room.cli.socket.socket", return_value=FakeSocket()),
             patch(
-                "edcr.control_room.app.socket.getaddrinfo",
+                "edcr.control_room.cli.socket.getaddrinfo",
                 return_value=[],
             ),
             patch(
-                "edcr.control_room.app._iter_local_ipv4",
+                "edcr.control_room.cli._iter_local_ipv4",
                 return_value=["127.0.0.1", "198.19.0.1", "192.168.0.107"],
             ),
         ):
@@ -116,13 +138,13 @@ class ControlRoomCliTests(unittest.TestCase):
     ) -> None:
         # Wi-Fi and Ethernet on two subnets, plus Tailscale; the host name resolves to a stale address.
         with (
-            patch("edcr.control_room.app.socket.socket") as socket_factory,
+            patch("edcr.control_room.cli.socket.socket") as socket_factory,
             patch(
-                "edcr.control_room.app.socket.getaddrinfo",
+                "edcr.control_room.cli.socket.getaddrinfo",
                 return_value=[(None, None, None, None, ("10.9.9.9", 0))],
             ),
             patch(
-                "edcr.control_room.app._iter_local_ipv4",
+                "edcr.control_room.cli._iter_local_ipv4",
                 return_value=[
                     "127.0.0.1",
                     "192.168.1.128",
@@ -140,15 +162,15 @@ class ControlRoomCliTests(unittest.TestCase):
 
     def test_detect_lan_host_prefers_rfc1918_over_public(self) -> None:
         with (
-            patch("edcr.control_room.app.socket.socket") as socket_factory,
+            patch("edcr.control_room.cli.socket.socket") as socket_factory,
             patch(
-                "edcr.control_room.app.socket.getaddrinfo",
+                "edcr.control_room.cli.socket.getaddrinfo",
                 return_value=[
                     (None, None, None, None, ("203.0.113.5", 0)),
                     (None, None, None, None, ("192.168.5.10", 0)),
                 ],
             ),
-            patch("edcr.control_room.app._iter_local_ipv4", return_value=[]),
+            patch("edcr.control_room.cli._iter_local_ipv4", return_value=[]),
         ):
             socket_factory.return_value.__enter__.return_value.connect.side_effect = (
                 OSError("no route")
@@ -159,7 +181,7 @@ class ControlRoomCliTests(unittest.TestCase):
         with (
             patch("sys.argv", ["control_room.py", "serve", "--lan", "--token", "1001"]),
             patch(
-                "edcr.control_room.app._detect_lan_host",
+                "edcr.control_room.cli._detect_lan_host",
                 return_value="192.168.1.42",
             ),
             patch("edcr.control_room.server.serve.serve_observer_mode") as serve,
@@ -182,7 +204,7 @@ class ControlRoomCliTests(unittest.TestCase):
         with (
             patch("sys.argv", ["control_room.py", "lan", "--token", "1001"]),
             patch(
-                "edcr.control_room.app._detect_lan_host",
+                "edcr.control_room.cli._detect_lan_host",
                 return_value="192.168.1.42",
             ),
             patch("edcr.control_room.server.serve.serve_observer_mode") as serve,
@@ -207,7 +229,7 @@ class ControlRoomCliTests(unittest.TestCase):
                 self.subTest(mode=mode),
                 patch("sys.argv", ["control_room.py", mode]),
                 patch(
-                    "edcr.control_room.app._detect_lan_host",
+                    "edcr.control_room.cli._detect_lan_host",
                     return_value="192.168.1.42",
                 ),
                 patch("edcr.control_room.server.serve.serve_observer_mode") as serve,
@@ -249,7 +271,7 @@ class ControlRoomCliTests(unittest.TestCase):
         with (
             patch("sys.argv", ["control_room.py", "serve", "--host", "0.0.0.0"]),
             patch(
-                "edcr.control_room.app._detect_lan_host",
+                "edcr.control_room.cli._detect_lan_host",
                 return_value="192.168.1.42",
             ),
             patch("edcr.control_room.server.serve.serve_observer_mode") as serve,
@@ -272,14 +294,18 @@ class ControlRoomCliTests(unittest.TestCase):
 
         self.assertFalse(serve.call_args.kwargs["speak_tts"])
 
-    def test_local_rejects_explicit_host(self) -> None:
-        argv = ["control_room.py", "local", "--host", "0.0.0.0", "--token", "1001"]
-        with (
-            patch("sys.argv", argv),
-            patch("sys.stderr", io.StringIO()),
-            self.assertRaises(SystemExit),
-        ):
-            main()
+    def test_local_or_default_with_host_explains_how_to_bind_an_address(self) -> None:
+        for mode in ([], ["local"]):
+            with (
+                self.subTest(mode=mode),
+                patch("sys.argv", ["control_room.py", *mode, "--host", "0.0.0.0"]),
+                patch("sys.stderr", new_callable=io.StringIO) as stderr,
+                self.assertRaises(SystemExit) as raised,
+            ):
+                main()
+            self.assertEqual(raised.exception.code, 2)
+            self.assertIn("serve --host <address>", stderr.getvalue())
+            self.assertIn("lan for automatic LAN detection", stderr.getvalue())
 
     def test_serve_uses_default_token_when_token_is_omitted(self) -> None:
         with (

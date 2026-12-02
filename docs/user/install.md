@@ -1,5 +1,7 @@
 # Install
 
+After installation, run `uv run python3 control_room.py` and open the printed local URL. No arguments means `local`; add `lan` for other devices. The web page is not opened automatically.
+
 EDControlRoom needs Python 3.12 and, on macOS/Linux, the `uv` package manager.
 
 ## Contents

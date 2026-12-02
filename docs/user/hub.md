@@ -1,5 +1,7 @@
 # Hub Control Room
 
+Hub and peer modes serve web pages. Open the printed URL manually; no browser opens automatically. A no-argument launch uses `local`; use the explicit `hub` and `peer` modes below for LAN access.
+
 With more than one machine that plays Elite (a desktop, another PC, a handheld), make one Control Room the **hub**. The hub is the one control room you open: it keeps the market and station data and the haul history of every machine, and its pages show and drive whichever machine is playing. The other machines are **peers**: they send everything they learn up to the hub and run the commands it sends down.
 
 One machine on its own needs none of this: the default role, **standalone**, is the single-machine Control Room.

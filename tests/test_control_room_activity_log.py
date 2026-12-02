@@ -4,11 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from control_room import (
-    ControlRoomApp,
-)
 from edcr.control_room.app import (
     ActivityLog,
+    ControlRoomApp,
 )
 from tests.builders import (
     FakeVersionSource as _FakeVersionSource,

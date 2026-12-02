@@ -86,7 +86,7 @@ try {
             finally {
                 $ErrorActionPreference = 'Stop'
             }
-            # A separate console keeps the app's input apart from our R/Q keys.
+            # A separate console displays the web server URL and logs.
             # Use the absolute equivalent of .\control_room.py for scoped cleanup.
             $child = Start-Process -FilePath 'uv' -ArgumentList @(
                 'run', "`"$controlRoom`"", $Mode
@@ -99,6 +99,7 @@ try {
         catch {
             Write-Warning $_.Exception.Message
         }
+        Write-Host 'Open the URL printed in the server window in your browser.'
         Write-Host 'R = pull and restart; Q = quit (use this launcher window).'
         do {
             $key = [Console]::ReadKey($true).Key
