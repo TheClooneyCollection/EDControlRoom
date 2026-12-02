@@ -18,4 +18,4 @@
 - Known live-only connect bug: after `haul search <system>`, the observer can show the correct placeholder but an empty command bar instead of the serialized search params.
 - Routine-heavy live sessions still need validation, especially targeted input with `set_pid` / `set_hwnd` under CrossOver and Windows. Shared LAN token auth remains acceptable for current remote work; per-user or internet-facing identity is not implemented.
 ## Next
-- Continue plan 0008 by moving more panels behind explicit ViewModel/action seams.
+- Codebase health (research 0012, 2026-12-02, not started): ruff in CI first, then split `server/app.py` via a `ServerContext` and per-area route modules; web stays no-build (`web/lib/` ES modules, CSS split). Plan 0008 panel seams continue alongside.

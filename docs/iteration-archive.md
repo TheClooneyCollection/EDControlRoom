@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `429`
-- Latest generated iteration number: `562`
+- Generated iteration count: `430`
+- Latest generated iteration number: `563`
 
 ## Iteration 134
 
@@ -12247,3 +12247,30 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 
 - Run the full suite 3x on main and the branch while 1-minute load is below 7 and check the branch median against tests*0.0007.
 - CI `unittest` takes 469-597 s on windows-latest and 37-42 s on macos-latest versus 2.5-4.5 s on ubuntu; find the platform-specific wait (own mission).
+
+## Iteration 563
+
+- When: `2026-12-02 11:42`
+- Area: `docs`
+- Title: `codebase-health-pathways`
+- Source: [2026-12-02-11-42_____docs_____codebase-health-pathways.md](iteration-logs/2026-12-02-11-42_____docs_____codebase-health-pathways.md)
+
+# Iteration Log
+
+- Area: `docs`
+- Title: `codebase-health-pathways`
+- Started: `2026-12-02 11:42`
+
+## Summary
+
+- Three read-only researchers surveyed the web app, the two `app.py` files and engineering standards. Result: `docs/research/0012-codebase-health-pathways.md`.
+- Correction: the ~3000-line "server" is `edcr/control_room/server/app.py` (3523 lines, Starlette); `edcr/control_room/app.py` (2618) is the Textual TUI.
+- Decision so far: no React or build step. The user asked to record the pathways before choosing a first step.
+
+## Changes
+
+- Added `docs/research/0012-codebase-health-pathways.md` (web pathways, server split plan, TUI slim-down, standards gaps, recommended order).
+
+## Follow-ups
+
+- Recommended first steps: ruff in CI, then `ServerContext` and the first extracted server module.
