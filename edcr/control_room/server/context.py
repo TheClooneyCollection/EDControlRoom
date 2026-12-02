@@ -35,7 +35,7 @@ from edcr.control_room.server.commands import (
     ObserverSessionCommandHandler,
 )
 from edcr.control_room.server.peer_recommendations import PeerRecommendations
-from edcr.hub.nodes import HubSide
+from edcr.hub.nodes import HubSide, RequestHandler
 from edcr.hub.peer import PeerLink, hub_unreachable_detail, with_hub_source
 from edcr.hub.protocol import (
     REQUEST_CHEAPEST_MARKETS,
@@ -115,6 +115,9 @@ class ServerContext:
     node_loop: NodeLoop
     database_io_lock: asyncio.Lock
     eddn_enable_lock: asyncio.Lock
+    node_reads: dict[str, Callable[[Mapping[str, str]], Awaitable[JSONResponse]]]
+    node_actions: dict[str, Callable[[Any], Awaitable[JSONResponse]]]
+    link_handlers: dict[str, RequestHandler]
 
     @property
     def own_node(self):

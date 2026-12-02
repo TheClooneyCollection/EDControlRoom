@@ -6,13 +6,19 @@ import logging
 import math
 import sqlite3
 import time
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from edcr.control_room.server import eddn_api, haul_search, markets_api, session_ws
+from edcr.control_room.server import (
+    eddn_api,
+    haul_search,
+    hub_api,
+    markets_api,
+    session_ws,
+)
 from edcr.control_room.server import route_compare as route_compare_api
 from edcr.control_room.server.context import (
     NodeLoop,
@@ -142,18 +148,12 @@ from starlette.applications import Starlette
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
-from starlette.routing import Route, WebSocketRoute
-from starlette.websockets import WebSocket, WebSocketDisconnect
+from starlette.routing import Route
 
 from edcr.config import (
     TIME_MODEL_SOURCES,
     ConfigError,
     save_time_model,
-)
-from edcr.control_room.protocol import (
-    ACCESS_TOKEN_QUERY_PARAMETER,
-    build_remote_observer_capabilities_payload,
-    hydrate_message,
 )
 from edcr.control_room.protocol import (
     SUPPORTED_COMMAND_MESSAGE_TYPES as SUPPORTED_COMMAND_MESSAGE_TYPES,
@@ -168,12 +168,11 @@ from edcr.control_room.protocol import (
     SUPPORTED_RESPONSE_MESSAGE_TYPES as SUPPORTED_RESPONSE_MESSAGE_TYPES,
 )
 from edcr.control_room.server import pages
-from edcr.control_room.server.auth import ObserverServerAuth, SharedAccessTokenAuth
+from edcr.control_room.server.auth import ObserverServerAuth
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.control_room.server.commands import (
     ObserverSessionCommandHandler,
 )
-from edcr.control_room.server.input_timing import save_input_timing, timing_payload
 from edcr.control_room.server.pages import (
     _BROWSER_PROBE_PATH as _BROWSER_PROBE_PATH,
 )
@@ -287,10 +286,9 @@ from edcr.control_room.server.pages import (
 )
 from edcr.control_room.server.peer_recommendations import PeerRecommendations
 from edcr.eddn.routes import TimeModel
-from edcr.hub.nodes import HubLinkSession, HubSide, RequestHandler
+from edcr.hub.nodes import HubSide
 from edcr.hub.peer import PeerLink
 from edcr.hub.protocol import (
-    PEER_LINK_PATH,
     REQUEST_CARRIER_NAMES,
     REQUEST_CARRIER_TARGETS,
     REQUEST_CHEAPEST_MARKETS,
@@ -312,8 +310,6 @@ from edcr.hub.protocol import (
 from edcr.hub.relay import (
     NODE_ACTIONS,
     NODE_READS,
-    NodeOffline,
-    node_state,
 )
 from edcr.route_recommend_night import NightMode
 from edcr.spansh_stations import (
@@ -406,7 +402,19 @@ def build_observer_server_app(
         node_loop=NodeLoop(),
         database_io_lock=asyncio.Lock(),
         eddn_enable_lock=asyncio.Lock(),
+        node_reads={},
+        node_actions={},
+        link_handlers={},
     )
+
+    run_command = partial(hub_api.run_command, ctx)
+    stop_routine = partial(hub_api.stop_routine, ctx)
+    input_timing_read = partial(hub_api.input_timing_read, ctx)
+    input_timing_save = partial(hub_api.input_timing_save, ctx)
+    node_action_endpoint = partial(hub_api.node_action_endpoint, ctx)
+    answer_node_action = partial(hub_api.answer_node_action, ctx)
+    node_read_endpoint = partial(hub_api.node_read_endpoint, ctx)
+    answer_node_read = partial(hub_api.answer_node_read, ctx)
 
     answer_eddn_status = partial(eddn_api.answer_eddn_status, ctx)
     answer_peer_eddn_routes = partial(eddn_api.answer_peer_eddn_routes, ctx)
@@ -432,49 +440,6 @@ def build_observer_server_app(
 
     answer_node_command = partial(session_ws.answer_node_command, ctx)
     open_node_session = partial(session_ws.open_node_session, ctx)
-
-    async def health(request):
-        data = ctx.data_provider()
-        auth_description = ctx.auth.describe()
-        return JSONResponse(
-            {
-                "status": "ok",
-                "server_name": data.server_status.server_name,
-                "server_version": data.server_status.server_version,
-                "server_commit": data.server_status.server_commit,
-                "observer_mode": True,
-                "authentication_required": auth_description.authentication_required,
-            }
-        )
-
-    async def capabilities(request):
-        auth_failure = ctx.require_http_auth(request)
-        if auth_failure is not None:
-            return auth_failure
-        data = ctx.data_provider()
-        auth_description = ctx.auth.describe()
-        return JSONResponse(
-            build_remote_observer_capabilities_payload(
-                capability_names=data.server_status.capability_names,
-                server_version=data.server_status.server_version,
-                authentication_required=auth_description.authentication_required,
-                authentication_scheme=auth_description.authentication_scheme,
-                authentication_supported_transports=auth_description.supported_transports,
-                authentication_query_parameter_name=auth_description.query_parameter_name,
-                message_schema_url=MESSAGE_SCHEMA_URL_PATH,
-                browser_probe_url=BROWSER_PROBE_URL_PATH,
-            )
-        )
-
-    async def hydrate(request):
-        auth_failure = ctx.require_http_auth(request)
-        if auth_failure is not None:
-            return auth_failure
-        return JSONResponse(
-            hydrate_message(
-                _server_hydrate_data(ctx.data_provider(), broker=ctx.broker)
-            )
-        )
 
     # This server's own node: the hub's local node, or the peer itself; a standalone server has none.
     own_node = (
@@ -545,376 +510,51 @@ def build_observer_server_app(
             await asyncio.to_thread(answer_transport_missions, {"node_id": node_id})
         )
 
-    async def hub_status_endpoint(request: Request) -> JSONResponse:
-        auth_failure = ctx.require_http_auth(request)
-        if auth_failure is not None:
-            return auth_failure
-        # `muted`: the hub voices this node's callouts, so its own pages say why they are quiet.
-        if ctx.peer_link is not None:
-            return JSONResponse(
-                {
-                    **await asyncio.to_thread(ctx.peer_link.status),
-                    "muted": ctx.broker.callouts_muted,
-                }
-            )
-        if ctx.hub_side is not None:
-            local = ctx.hub_side.registry.local
-            return JSONResponse(
-                {
-                    "configured": True,
-                    "role": "hub",
-                    "node_id": local.node_id,
-                    "node_name": local.name,
-                    "peers_connected": ctx.hub_side.registry.connected_peers(),
-                    "muted": ctx.broker.callouts_muted,
-                }
-            )
-        return JSONResponse({"configured": False, "role": "standalone"})
-
-    async def nodes_endpoint(request: Request) -> JSONResponse:
-        auth_failure = ctx.require_http_auth(request)
-        if auth_failure is not None:
-            return auth_failure
-        if ctx.hub_side is None:
-            return JSONResponse({"detail": "Only a hub lists nodes"}, status_code=404)
-        nodes = ctx.hub_side.registry.nodes()
-        local_state = await asyncio.to_thread(lambda: node_state(ctx.data_provider()))
-        return JSONResponse(
-            {
-                "nodes": [
-                    {**node, "state": local_state} if node["local"] else node
-                    for node in nodes
-                ]
-            }
-        )
-
-    async def recommend_night_endpoint(request: Request) -> JSONResponse:
-        """Night mode for Better routes callouts on this server; POST {"enabled": bool} switches it."""
-        auth_failure = ctx.require_http_auth(request)
-        if auth_failure is not None:
-            return auth_failure
-        if ctx.night_mode is None:
-            return JSONResponse(
-                {"detail": "Night mode is not available"}, status_code=404
-            )
-        if request.method == "GET":
-            return JSONResponse(ctx.night_mode.settings())
-        try:
-            return JSONResponse(ctx.night_mode.update(await request.json()))
-        except ValueError as exc:
-            return JSONResponse(
-                {"detail": str(exc) or "body must be JSON"}, status_code=400
-            )
-
-    async def hub_voice_endpoint(request: Request) -> JSONResponse:
-        """Which node the hub voices and whether its speakers are on (plan 0015 step 7); POST changes them."""
-        auth_failure = ctx.require_http_auth(request)
-        if auth_failure is not None:
-            return auth_failure
-        if ctx.hub_side is None:
-            return JSONResponse({"detail": "Only a hub voices nodes"}, status_code=404)
-        if request.method == "GET":
-            return JSONResponse(ctx.hub_side.voice.settings())
-        try:
-            return JSONResponse(ctx.hub_side.voice.update(await request.json()))
-        except ValueError as exc:
-            return JSONResponse(
-                {"detail": str(exc) or "body must be JSON"}, status_code=400
-            )
-
-    async def hub_voice_listen(websocket: WebSocket) -> None:
-        """A hub page listening: the voice settings, then every voiced callout (text, WAV or null)."""
-        if not ctx.auth.is_websocket_authorized(websocket):
-            await websocket.close(code=4401, reason="authentication required")
-            return
-        if ctx.hub_side is None:
-            await websocket.close(code=4404, reason="not a hub")
-            return
-        await websocket.accept()
-        loop = asyncio.get_running_loop()
-        queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
-        remove = ctx.hub_side.voice.add_listener(
-            lambda message: loop.call_soon_threadsafe(queue.put_nowait, message)
-        )
-
-        async def send() -> None:
-            while True:
-                await websocket.send_json(await queue.get())
-
-        async def receive() -> None:
-            # Only to notice the page going away.
-            while True:
-                await websocket.receive_text()
-
-        tasks = {asyncio.create_task(send()), asyncio.create_task(receive())}
-        try:
-            done, pending_tasks = await asyncio.wait(
-                tasks, return_when=asyncio.FIRST_COMPLETED
-            )
-            for task in pending_tasks:
-                task.cancel()
-            for task in done:
-                task.result()
-        except (WebSocketDisconnect, RuntimeError):
-            pass
-        finally:
-            for task in tasks:
-                task.cancel()
-            remove()
-
-    link_handlers: dict[str, RequestHandler] = {
-        REQUEST_HAUL_SEARCH: answer_haul_search,
-        REQUEST_EDDN_ROUTES: answer_peer_eddn_routes,
-        REQUEST_CHEAPEST_MARKETS: answer_cheapest_markets,
-        REQUEST_NEAREST_SERVICES: answer_nearest_services,
-        REQUEST_TIME_MODEL: answer_time_model,
-        REQUEST_EDDN_STATUS: answer_eddn_status,
-        REQUEST_STATION_FACTS: answer_station_facts,
-        REQUEST_HAUL_STATS: answer_haul_stats,
-        REQUEST_MEASURED: answer_measured,
-        REQUEST_CARRIER_NAMES: answer_carrier_names,
-        REQUEST_STATION_TYPES: answer_station_types,
-        REQUEST_FLEET_CARRIERS: answer_fleet_carriers,
-        REQUEST_TRANSPORT_MISSIONS: answer_transport_missions,
-        REQUEST_CARRIER_TARGETS: answer_carrier_targets,
-        REQUEST_MARKET_PRICES: answer_market_prices,
-    }
-
-    async def peer_link_endpoint(websocket: WebSocket) -> None:
-        """A peer's link (plan 0015): hub only, hub token required."""
-        if ctx.hub_side is None:
-            await websocket.close(code=4404, reason="not a hub")
-            return
-        if not SharedAccessTokenAuth(ctx.hub_side.token).is_websocket_authorized(
-            websocket
-        ):
-            await websocket.close(code=4401, reason="hub token required")
-            return
-        await websocket.accept()
-        loop = asyncio.get_running_loop()
-        send_lock = asyncio.Lock()
-        requests: set[asyncio.Task[None]] = set()
-
-        async def send(frames: list[dict[str, Any]]) -> None:
-            async with send_lock:
-                for frame in frames:
-                    await websocket.send_json(frame)
-
-        def send_soon(frame: dict[str, Any]) -> None:
-            """Queue a relay frame (channel or read) from any thread; a closed socket just drops it."""
-            future = asyncio.run_coroutine_threadsafe(send([frame]), loop)
-            future.add_done_callback(lambda done: done.cancelled() or done.exception())
-
-        session = HubLinkSession(
-            registry=ctx.hub_side.registry,
-            store_item=ctx.hub_side.store_item,
-            handlers=link_handlers,
-            relay=ctx.hub_side.relay,
-            callout=ctx.hub_side.voice.callout,
-            linked=ctx.hub_side.voice.node_linked,
-            send=send_soon,
-            log=logging.getLogger("edcr.hub").info,
-        )
-
-        async def answer(frame: dict[str, Any]) -> None:
-            await send(await asyncio.to_thread(session.receive, frame))
-
-        try:
-            while not session.closed:
-                frame = await websocket.receive_json()
-                if (
-                    session.hello is not None
-                    and isinstance(frame, dict)
-                    and frame.get("type") == "request"
-                ):
-                    # Searches take minutes; answer them alongside acks and pings.
-                    task = asyncio.create_task(answer(frame))
-                    requests.add(task)
-                    task.add_done_callback(requests.discard)
-                    continue
-                await send(await asyncio.to_thread(session.receive, frame))
-            await websocket.close(code=4400)
-        except (WebSocketDisconnect, ValueError, RuntimeError):
-            pass
-        finally:
-            for task in requests:
-                task.cancel()
-            session.close()
-
-    async def run_command(body: Any) -> JSONResponse:
-        raw_input = body.get("raw_input") if isinstance(body, dict) else None
-        if not isinstance(raw_input, str) or not raw_input.strip():
-            return JSONResponse(
-                {"detail": "raw_input must be a non-empty command string"},
-                status_code=400,
-            )
-        skip_delay = body.get("skip_delay")
-        if skip_delay is not None and not isinstance(skip_delay, bool):
-            return JSONResponse(
-                {"detail": "skip_delay must be true or false"}, status_code=400
-            )
-        if ctx.command_handler is None:
-            return JSONResponse(
-                {"detail": "command execution is not available on this server"},
-                status_code=503,
-            )
-        raw_input = raw_input.strip()
-        try:
-            # Same synchronous call as the websocket command.submit_input path.
-            accepted = ctx.command_handler.submit_input(
-                raw_input, skip_delay=skip_delay
-            )
-        except Exception as exc:
-            logger.exception("submit_input dispatch failed")
-            return JSONResponse(
-                {"detail": str(exc) or "command execution failed"}, status_code=500
-            )
-        routine = ctx.data_provider().routine
-        payload = {
-            "accepted": accepted,
-            "raw_input": raw_input,
-            "routine_active": routine.routine_active,
-            "active_routine_name": routine.active_routine_name,
+    ctx.link_handlers.update(
+        {
+            REQUEST_HAUL_SEARCH: answer_haul_search,
+            REQUEST_EDDN_ROUTES: answer_peer_eddn_routes,
+            REQUEST_CHEAPEST_MARKETS: answer_cheapest_markets,
+            REQUEST_NEAREST_SERVICES: answer_nearest_services,
+            REQUEST_TIME_MODEL: answer_time_model,
+            REQUEST_EDDN_STATUS: answer_eddn_status,
+            REQUEST_STATION_FACTS: answer_station_facts,
+            REQUEST_HAUL_STATS: answer_haul_stats,
+            REQUEST_MEASURED: answer_measured,
+            REQUEST_CARRIER_NAMES: answer_carrier_names,
+            REQUEST_STATION_TYPES: answer_station_types,
+            REQUEST_FLEET_CARRIERS: answer_fleet_carriers,
+            REQUEST_TRANSPORT_MISSIONS: answer_transport_missions,
+            REQUEST_CARRIER_TARGETS: answer_carrier_targets,
+            REQUEST_MARKET_PRICES: answer_market_prices,
         }
-        if not accepted:
-            busy_name = routine.active_routine_name or "a routine"
-            payload["detail"] = (
-                f"Refused: {busy_name} is already running. Stop it or wait for it to finish."
-            )
-            return JSONResponse(payload, status_code=409)
-        return JSONResponse(payload)
-
-    async def stop_routine(body: Any) -> JSONResponse:
-        mode = body.get("mode", "now") if isinstance(body, dict) else None
-        if mode not in {"now", "after_run"}:
-            return JSONResponse(
-                {"detail": "mode must be now or after_run"}, status_code=400
-            )
-        if ctx.command_handler is None:
-            return JSONResponse(
-                {"detail": "command execution is not available on this server"},
-                status_code=503,
-            )
-        data = ctx.data_provider()
-        routine = data.routine
-        tracking = data.haul_session.tracking and data.haul_session.active
-        if not routine.routine_active and not tracking:
-            return JSONResponse(
-                {
-                    "accepted": False,
-                    "routine_active": False,
-                    "active_routine_name": None,
-                    "detail": "No routine is running.",
-                },
-                status_code=409,
-            )
-        ctx.command_handler.cancel_active_routine(stop_mode=mode)
-        after = ctx.data_provider().routine
-        return JSONResponse(
-            {
-                "accepted": True,
-                "mode": mode,
-                "stopped_routine_name": routine.active_routine_name
-                if routine.routine_active
-                else "haul tracking",
-                "routine_active": after.routine_active,
-                "active_routine_name": after.active_routine_name,
-            }
-        )
+    )
 
     # Plan 0015 step 5: a hub page looks at one node with `?node=<node_id>`; the hub's own game needs none.
-    relay = hub_side.relay if hub_side is not None else None
-
-    async def input_timing_read(params: Mapping[str, str]) -> JSONResponse:
-        if ctx.config_file is None:
-            return JSONResponse(
-                {"detail": "This node has no config file"}, status_code=503
-            )
-        try:
-            return JSONResponse(
-                await asyncio.to_thread(timing_payload, ctx.config_file)
-            )
-        except (OSError, ValueError, TypeError, AttributeError) as exc:
-            return JSONResponse(
-                {"detail": f"Cannot read input timing: {exc}"}, status_code=500
-            )
-
-    async def input_timing_save(body: Any) -> JSONResponse:
-        if ctx.config_file is None:
-            return JSONResponse(
-                {"detail": "This node has no config file to save to"}, status_code=503
-            )
-        try:
-            return JSONResponse(
-                await asyncio.to_thread(save_input_timing, ctx.config_file, body)
-            )
-        except ValueError as exc:
-            return JSONResponse({"detail": str(exc)}, status_code=400)
-        except (OSError, TypeError, AttributeError) as exc:
-            return JSONResponse(
-                {"detail": f"Cannot save input timing: {exc}"}, status_code=500
-            )
 
     # Page reads that answer for the node a page looks at; a hub relays them to a peer, and the peer
     # answers them here too. Hub-owned data (history, EDDN status, hub status) is not among them.
-    node_reads: dict[str, Callable[[Mapping[str, str]], Awaitable[JSONResponse]]] = {
-        "/api/route-compare": route_compare,
-        "/api/route-compare/config": route_compare_config,
-        "/api/spansh-route": spansh_route,
-        "/api/journal-ledger": journal_ledger,
-        "/api/input-timing": input_timing_read,
-    }
-    assert node_reads.keys() == NODE_READS
+    ctx.node_reads.update(
+        {
+            "/api/route-compare": route_compare,
+            "/api/route-compare/config": route_compare_config,
+            "/api/spansh-route": spansh_route,
+            "/api/journal-ledger": journal_ledger,
+            "/api/input-timing": input_timing_read,
+        }
+    )
+    assert ctx.node_reads.keys() == NODE_READS
     # Page actions that run on the node a page drives (plan 0015 step 6); the body is JSON.
-    node_actions: dict[str, Callable[[Any], Awaitable[JSONResponse]]] = {
-        "/api/command": run_command,
-        "/api/stop": stop_routine,
-        "/api/input-timing": input_timing_save,
-    }
-    assert node_actions.keys() == NODE_ACTIONS
-
-    def node_action_endpoint(
-        path: str, *, empty_body: object | None
-    ) -> Callable[[Request], Awaitable[JSONResponse]]:
-        """POST `path` here, or on the node a hub page drives. `empty_body` stands in for no body (None: required)."""
-        act = node_actions[path]
-
-        async def endpoint(request: Request) -> JSONResponse:
-            auth_failure = ctx.require_http_auth(request)
-            if auth_failure is not None:
-                return auth_failure
-            body = empty_body
-            if body is None or await request.body():
-                try:
-                    body = await request.json()
-                except ValueError:
-                    return JSONResponse(
-                        {"detail": "body must be JSON"}, status_code=400
-                    )
-            node_id = ctx.viewed_node(request.query_params)
-            if node_id is None:
-                return await act(body)
-            assert relay is not None
-            try:
-                reply = await asyncio.to_thread(relay.act, node_id, path, body)
-            except NodeOffline as exc:
-                return JSONResponse(
-                    {
-                        "detail": f"Node {relay.name(node_id)} is unreachable: {exc}",
-                        "node": node_id,
-                    },
-                    status_code=502,
-                )
-            return link_reply_response(reply)
-
-        return endpoint
+    ctx.node_actions.update(
+        {
+            "/api/command": run_command,
+            "/api/stop": stop_routine,
+            "/api/input-timing": input_timing_save,
+        }
+    )
+    assert ctx.node_actions.keys() == NODE_ACTIONS
 
     # Hub pages' work on this peer runs on one loop, as a local page's runs on the server's.
-
-    def answer_node_action(path: str, body: Any) -> LinkReply:
-        """A hub page's command or stop on this peer, as if posted here (called off the loop)."""
-        response = ctx.node_loop.run(node_actions[path](body))
-        return LinkReply(response.status_code, json.loads(bytes(response.body)))
 
     async def time_model_route(request: Request) -> JSONResponse:
         """GET: both trip time sets for the viewed node's ship. POST: save the configured set and which set
@@ -970,50 +610,18 @@ def build_observer_server_app(
             }
         )
 
-    def node_read_endpoint(path: str) -> Callable[[Request], Awaitable[JSONResponse]]:
-        read = node_reads[path]
-
-        async def endpoint(request: Request) -> JSONResponse:
-            auth_failure = ctx.require_http_auth(request)
-            if auth_failure is not None:
-                return auth_failure
-            node_id = ctx.viewed_node(request.query_params)
-            if node_id is None:
-                return await read(request.query_params)
-            assert relay is not None
-            params = {
-                key: value
-                for key, value in request.query_params.items()
-                if key not in {"node", ACCESS_TOKEN_QUERY_PARAMETER}
-            }
-            try:
-                reply = await asyncio.to_thread(relay.read, node_id, path, params)
-            except NodeOffline as exc:
-                name = relay.name(node_id)
-                return JSONResponse(
-                    {"detail": f"Node {name} is unreachable: {exc}", "node": node_id},
-                    status_code=502,
-                )
-            return link_reply_response(reply)
-
-        return endpoint
-
-    def answer_node_read(path: str, params: dict[str, str]) -> LinkReply:
-        """A hub page's read on this peer, called off the loop (it may ask the hub in turn)."""
-        response = ctx.node_loop.run(node_reads[path](params))
-        return LinkReply(response.status_code, json.loads(bytes(response.body)))
-
     page_routes = pages.register(ctx)
     session_ws_routes = session_ws.register(ctx)
     haul_search.register(ctx)
     route_compare_api.register(ctx)
     markets_api_routes = markets_api.register(ctx)
     eddn_api_routes = eddn_api.register(ctx)
+    hub_api_routes = hub_api.register(ctx)
     app = Starlette(
         routes=[
-            Route("/health", health),
-            Route("/capabilities", capabilities),
-            Route("/hydrate", hydrate),
+            hub_api_routes[0],
+            hub_api_routes[1],
+            hub_api_routes[2],
             *page_routes[:-2],
             Route("/api/route-compare", node_read_endpoint("/api/route-compare")),
             Route(
@@ -1044,14 +652,10 @@ def build_observer_server_app(
                 methods=["POST"],
             ),
             Route("/api/time-model", time_model_route, methods=["GET", "POST"]),
-            Route("/api/hub-status", hub_status_endpoint),
-            Route("/api/nodes", nodes_endpoint),
-            Route("/api/hub-voice", hub_voice_endpoint, methods=["GET", "POST"]),
-            Route(
-                "/api/recommend-night",
-                recommend_night_endpoint,
-                methods=["GET", "POST"],
-            ),
+            hub_api_routes[3],
+            hub_api_routes[4],
+            hub_api_routes[5],
+            hub_api_routes[6],
             Route(
                 "/api/command",
                 node_action_endpoint("/api/command", empty_body=None),
@@ -1064,12 +668,12 @@ def build_observer_server_app(
             ),
             *page_routes[-2:],
             session_ws_routes[0],
-            WebSocketRoute(PEER_LINK_PATH, peer_link_endpoint),
-            WebSocketRoute("/api/hub-voice/listen", hub_voice_listen),
+            hub_api_routes[7],
+            hub_api_routes[8],
         ]
     )
     # The hub's answers to peer requests, so tests drive a link session without a socket.
-    app.state.link_handlers = link_handlers
+    app.state.link_handlers = ctx.link_handlers
     # A peer answers hub pages' channels and reads with these (`edcr.hub.relay.PeerRelay`).
     app.state.answer_node_read = answer_node_read
     app.state.answer_node_command = answer_node_command
