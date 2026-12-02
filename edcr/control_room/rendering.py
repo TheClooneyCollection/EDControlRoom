@@ -8,7 +8,6 @@ from rich.markup import escape
 from rich.text import Text
 
 from edcr.cargo_manifest import read_cargo_inventory as read_cargo_inventory_with_retry
-from edcr.control_room.models import ShipState
 from edcr.haul_history import HaulSummary
 from edcr.journal_trade_ledger import JournalTradeLedger
 
@@ -101,18 +100,6 @@ def cargo_summary_lines(
         count = int(item.get("Count", 0) or 0)
         result.append(f"{count}t {escape(name)}")
     return result
-
-
-def destination_summary(ship: ShipState) -> str | None:
-    parts = [
-        ship.destination_system or None,
-        ship.destination_body or None,
-        ship.destination_name or None,
-    ]
-    filtered = [escape(str(part)) for part in parts if part]
-    if not filtered:
-        return None
-    return " / ".join(filtered)
 
 
 def activity_line(ev: dict[str, Any]) -> str | None:

@@ -80,11 +80,11 @@ class HeadlessControlRoomHost(ControlRoomCore):
             resolved = f"!{raw_input}"
         if self._is_client_local_remote_command(resolved):
             self._record_unknown_remote_command(resolved)
-            self._publish_data_refresh()
+            self._publish_protocol_data_refresh()
             return True
         refusals_before = self._runtime_state.busy_refusals
         self._backend.submit_input(resolved)
-        self._publish_data_refresh()
+        self._publish_protocol_data_refresh()
         return self._runtime_state.busy_refusals == refusals_before
 
     def dispatch_destination(
@@ -108,7 +108,7 @@ class HeadlessControlRoomHost(ControlRoomCore):
             skip_delay=skip_delay,
             raw_command=raw_command,
         )
-        self._publish_data_refresh()
+        self._publish_protocol_data_refresh()
 
     def dispatch_haul_loop(
         self,
@@ -122,7 +122,7 @@ class HeadlessControlRoomHost(ControlRoomCore):
             skip_delay=skip_delay,
             raw_command=raw_command,
         )
-        self._publish_data_refresh()
+        self._publish_protocol_data_refresh()
 
     def dispatch_travel(
         self,
@@ -140,7 +140,7 @@ class HeadlessControlRoomHost(ControlRoomCore):
             skip_delay=skip_delay,
             raw_command=raw_command,
         )
-        self._publish_data_refresh()
+        self._publish_protocol_data_refresh()
 
     def dispatch_spansh_route(
         self,
@@ -156,7 +156,7 @@ class HeadlessControlRoomHost(ControlRoomCore):
             skip_delay=skip_delay,
             raw_command=raw_command,
         )
-        self._publish_data_refresh()
+        self._publish_protocol_data_refresh()
 
     def persist_trade_route_state(
         self,
@@ -169,11 +169,6 @@ class HeadlessControlRoomHost(ControlRoomCore):
         if running_trade_route is not None:
             self._saved_state.running_trade_route = running_trade_route
         self._save_saved_state()
-
-    def _publish_data_refresh(self) -> None:
-        sink = self._protocol_event_sink
-        if sink is not None:
-            sink.publish_data_refresh()
 
     def handle_remote_input(
         self, raw_input: str, *, skip_delay: bool | None = None

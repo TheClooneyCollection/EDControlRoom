@@ -130,30 +130,6 @@ _CancellationProxy = _workers.CancellationProxy
 # ── Helpers ────────────────────────────────────────────────────────────────────
 
 
-def _fmt_cr(n: int) -> str:
-    return _rendering.fmt_cr(n)
-
-
-def _fuel_bar(level: float, capacity: float) -> str:
-    return _rendering.fuel_bar(level, capacity)
-
-
-def _loc(item: dict[str, Any], key: str) -> str:
-    return _rendering.loc(item, key)
-
-
-def _hhmmss() -> str:
-    return _rendering.hhmmss()
-
-
-def _is_recent(ev: dict[str, Any], threshold_s: float = 120.0) -> bool:
-    return _rendering.is_recent(ev, threshold_s=threshold_s)
-
-
-def _fmt_duration(seconds: float | None) -> str:
-    return _rendering.fmt_duration(seconds)
-
-
 def _build_log_text(msg: str, *, timestamp: str) -> Text:
     return _rendering.build_log_text(msg, timestamp=timestamp)
 
