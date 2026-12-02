@@ -2,8 +2,8 @@
 
 ## Status / next step
 
-- Status: read-only survey done 2026-12-02 by three researchers (frontend, server split, engineering standards). Nothing built yet.
-- Next step: add ruff to CI (step 1), then `ServerContext` plus the first extracted server module (step 2).
+- Status: steps 1-5 built 2026-12-02. M30 (plan 0030): ruff, server split, web lib and CSS. M31 (plan 0031): pyright on 23 leaf modules, `tests/builders.py`, `test_control_room.py` split.
+- Next step: none scheduled. Step 6 items and widening pyright past the leaf set stay open for later.
 - Bottom line: no React or build step. Split `edcr/control_room/server/app.py`, add lint and type checks, and tidy the web app with shared ES modules and CSS, all without a build.
 
 ## Questions asked
