@@ -1,77 +1,38 @@
 # Control Room Multi-Client Mode
 
-This document covers the `serve` / `connect` model when **more than one client** connects to the same Control Room server (e.g. TUI on the runtime host plus a browser plus a second TUI on another laptop).
+Use the web Control Room when one machine owns the runtime and other devices watch or control it over the LAN. The remote Textual `connect` client has been removed.
 
-For the recommended single-user LAN setup (one `lan` server + one browser + local TUI for TTS), see [../user/getting-started.md](../user/getting-started.md). For the operator reference on run modes, see [control-room.md](control-room.md).
-
-## Purpose
-
-Use multi-client mode when one machine owns the runtime and one or more additional clients should watch or take over control over the LAN.
-
-Current model:
-
-- `serve` runs the authoritative Control Room runtime and journal watcher
-- `connect` reuses the existing Textual Control Room UI as a remote client
-- the first authenticated client becomes `active_operator` by default
-- later authenticated clients join as read-only observers unless they claim operator
-- one client can issue commands at a time; other clients only watch state, logs, and prompt progress
-- TTS announcements are client-local only; the server streams announcement events but does not need to speak them
-- server activity log lines are retained and also mirrored into server logs
+For the recommended single-user LAN setup, see [../user/getting-started.md](../user/getting-started.md). For run modes, see [control-room.md](control-room.md).
 
 ## Commands
 
-Server run modes are documented in [control-room.md](control-room.md#run-modes). A quick summary for multi-client setups:
+Start the runtime server:
 
 ```sh
-uv run python3 control_room.py lan --token 1001
-uv run python3 control_room.py serve --host 0.0.0.0 --port 8765 --token 1001
+uv run python3 control_room.py lan
+uv run python3 control_room.py serve --host 0.0.0.0 --port 8765
 ```
 
-Pass an explicit `--token` when you want to override the default `edcr`. All clients must use the same token.
-
-Connect from a client:
-
-```sh
-uv run python3 control_room.py connect 192.168.1.50:8765 --token 1001
-uv run python3 control_room.py connect 192.168.1.50:8765 --token 1001 --client-name bridge-ipad
-uv run python3 control_room.py connect 192.168.1.50:8765 --token 1001 --claim-operator
-```
-
-`connect` now validates the server's advertised message surface, auth transports, discovery URLs, and minimum client version during the HTTP capability probe, so obviously incompatible servers fail fast before the websocket session starts.
-
-The Textual remote client prefers websocket `Authorization: Bearer` auth when the server advertises it, and falls back to the advertised query-parameter transport only if needed. The hosted browser probe still uses the query-parameter path because browsers do not expose a way to attach arbitrary websocket auth headers.
+Open the printed URL in a browser. Pass `--token <your-token>` to override the default `edcr`; clients must use the same token. The server speaks callouts unless started with `--no-tts`. Browser speech can be enabled separately on each device.
 
 ## Operator Semantics
 
-- command input is enabled only for the `active_operator`
-- observers still receive snapshots, activity-log lines, announcements, prompt state, and replay state
-- if the active operator disconnects, the next connected authenticated client is promoted automatically
-- `Ctrl-C` on a connected client cancels the active remote routine or prompt flow instead of exiting immediately
-- `Ctrl-D` starts a detach/exit confirmation flow; pressing it twice exits the client, and the default path is to leave the remote routine running
-
-## Validation Runbook
-
-Recommended LAN validation order:
-
-1. On the server machine, start `serve` and confirm it prints no startup error about journals or config.
-2. On client A, connect and verify the command bar is enabled immediately because the first client becomes active.
-3. On client B, connect and verify the command bar is disabled and shows read-only observer state.
-4. Run a safe command such as `market`, `commands`, or `replay` from client A and confirm both clients receive the same activity-log updates.
-5. Trigger a TTS announcement path such as startup `Hello {title}` or a routine handoff and confirm only the clients speak it locally.
-6. Start a prompt-heavy command such as `dest sol` or `haul`, then verify prompt transitions, default Enter submission, and `Ctrl-C` cancellation from the active client.
-7. Disconnect client A and confirm client B is promoted automatically and can issue commands.
-8. Reconnect a client and confirm it logs reconnect delay / restore messages and heals stale state from a fresh snapshot.
+- The first authenticated session becomes `active_operator` by default.
+- Later sessions observe until they claim operator; only one session can issue commands at a time.
+- Observers receive state, activity-log lines and announcements.
+- When the active operator disconnects, the next authenticated session is promoted automatically.
+- Closing a browser does not stop a running routine. Use the page's stop controls before closing it when you want the routine to end.
 
 ## Scratch Probe
 
-For transport-only validation without launching the full Textual client, use:
+For transport-only validation without opening a browser, use:
 
 ```sh
-uv run python3 tools/scratch/scratch_control_room_remote.py 192.168.1.50:8765 --token 1001
-uv run python3 tools/scratch/scratch_control_room_remote.py 192.168.1.50:8765 --token 1001 --claim-operator --watch-seconds 10
+uv run python3 tools/scratch/scratch_control_room_remote.py server.example:8765 --token 1001
+uv run python3 tools/scratch/scratch_control_room_remote.py server.example:8765 --token 1001 --claim-operator --watch-seconds 10
 ```
 
-The scratch probe fetches `health`, `capabilities`, and `hydrate`, validates the advertised remote surface, then opens a websocket session using the same native auth preference as `connect`: bearer header first, advertised query-parameter fallback second.
+The scratch probe fetches `health`, `capabilities`, and `hydrate`, validates the advertised remote surface, then opens a websocket session using native auth: bearer header first, advertised query-parameter fallback second.
 
 `GET /capabilities` now advertises both `message_schema_url` and `browser_probe_url`, so future launchers or web shells do not need to hardcode the hosted browser entrypoint.
 
@@ -81,7 +42,7 @@ For a browser-native smoke check against the same LAN server, open:
 http://<server-host>:8765/browser-probe
 ```
 
-The served page uses `fetch()` plus browser `WebSocket` directly against `GET /health`, `GET /capabilities`, `GET /hydrate`, `GET /schema/control_room_message.json`, and `WS /session`, and it can claim operator, submit command input, cancel active routines, and exercise replay-browser commands. It follows the server's advertised websocket auth query-parameter metadata instead of hardcoding `access_token`, mirrors the TUI client’s reconnect/backoff behavior so stale browser state heals from fresh hydrate data after transient disconnects, disables mutating controls while the browser session is only an observer, reacts explicitly to active-operator changes, and shows recent activity state directly in the page.
+The served page uses `fetch()` plus browser `WebSocket` directly against `GET /health`, `GET /capabilities`, `GET /hydrate`, `GET /schema/control_room_message.json`, and `WS /session`, and it can claim operator, submit command input, cancel active routines, and exercise replay-browser commands. It follows the server's advertised websocket auth query-parameter metadata instead of hardcoding `access_token`, uses reconnect/backoff so stale browser state heals from fresh hydrate data after transient disconnects, disables mutating controls while the browser session is only an observer, reacts explicitly to active-operator changes, and shows recent activity state directly in the page.
 
 If you want to open the same probe from disk instead of through the server, the source file still lives at:
 

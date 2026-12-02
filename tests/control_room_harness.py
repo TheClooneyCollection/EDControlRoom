@@ -12,7 +12,6 @@ from control_room import (
 from edcr.control_room.app import (
     ActivityLog,
 )
-from edcr.control_room.backend import ControlRoomBackendEventHandler
 from edcr.platform.input.base import InputTargetState
 from edcr.runtime import RuntimeContext
 from edcr.tts import AnnouncementId
@@ -273,77 +272,6 @@ class FakeTTS:
         return True
 
     def close(self) -> None:
-        return None
-
-
-class RemoteBackendStub:
-    def __init__(self) -> None:
-        self.interrupt_calls = 0
-
-    def subscribe_events(self, handler: ControlRoomBackendEventHandler):
-        def unsubscribe() -> None:
-            return None
-
-        return unsubscribe
-
-    def publish_activity_log(self, entry) -> None:
-        return None
-
-    def publish_announcement(self, event) -> None:
-        return None
-
-    def publish_data_refresh(self) -> None:
-        return None
-
-    def submit_input(self, raw: str) -> None:
-        return None
-
-    def interrupt_active_routine(self) -> None:
-        self.interrupt_calls += 1
-
-    def exit_detaches_remote_session(self) -> bool:
-        return True
-
-    def dispatch_command(self, raw: str, *, skip_delay: bool | None = None) -> None:
-        return None
-
-    def dispatch_destination(
-        self,
-        destination: str,
-        galaxy_map_settle: float,
-        *,
-        skip_delay: bool = False,
-        raw_command: str | None = None,
-    ) -> None:
-        return None
-
-    def dispatch_haul_loop(
-        self,
-        *,
-        params: dict[str, str] | None = None,
-        skip_delay: bool = False,
-        raw_command: str | None = None,
-    ) -> None:
-        return None
-
-    def dispatch_travel(
-        self,
-        *,
-        system: str,
-        station: str,
-        manual_landing: bool = False,
-        skip_delay: bool = False,
-        raw_command: str | None = None,
-    ) -> None:
-        return None
-
-    def handle_haul_prompt(self, value: str) -> None:
-        return None
-
-    def handle_haul_confirm_prompt(self, value: str) -> None:
-        return None
-
-    def load_trade_route(self, route, *, raw_command: str | None = None) -> None:
         return None
 
 

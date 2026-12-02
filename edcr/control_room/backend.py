@@ -33,8 +33,6 @@ class ControlRoomBackend(ControlRoomEventSink, Protocol):
         self, *, stop_mode: RoutineStopMode = "toggle"
     ) -> None: ...
 
-    def exit_detaches_remote_session(self) -> bool: ...
-
     def dispatch_command(self, raw: str, *, skip_delay: bool | None = None) -> None: ...
 
     def dispatch_destination(
@@ -214,9 +212,6 @@ class LocalControlRoomBackend(ControlRoomEventSink):
         self, *, stop_mode: RoutineStopMode = "toggle"
     ) -> None:
         self._host.dependencies.execution.cancel_active_routine(stop_mode=stop_mode)
-
-    def exit_detaches_remote_session(self) -> bool:
-        return False
 
     def dispatch_command(self, raw: str, *, skip_delay: bool | None = None) -> None:
         self._host.dependencies.execution.submit_command(raw, skip_delay=skip_delay)

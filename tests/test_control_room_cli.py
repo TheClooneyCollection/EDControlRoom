@@ -22,6 +22,23 @@ def setUpModule() -> None:
 
 
 class ControlRoomCliTests(unittest.TestCase):
+    def test_removed_connect_mode_and_client_options_are_rejected(self) -> None:
+        for args in (
+            ["connect", "server:8765"],
+            ["local", "--client-name", "observer"],
+            ["local", "--claim-operator"],
+            ["local", "server:8765"],
+        ):
+            with (
+                self.subTest(args=args),
+                patch("sys.argv", ["control_room.py", *args]),
+                patch("sys.stderr", new_callable=io.StringIO) as stderr,
+            ):
+                with self.assertRaises(SystemExit) as raised:
+                    main()
+                self.assertEqual(raised.exception.code, 2)
+                self.assertIn("error:", stderr.getvalue())
+
     def test_detect_lan_host_uses_udp_route_address(self) -> None:
         class FakeSocket:
             def __enter__(self):

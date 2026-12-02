@@ -146,8 +146,7 @@ def serve_observer_mode(
         sys.exit(1)
 
     broker = InMemoryObserverSessionBroker()
-    # The server speaks on its own host so a headless Deck needs no TUI; `--no-tts` avoids
-    # a double callout when a `connect` TUI runs on the same machine.
+    # The server speaks on its own host unless silenced with `--no-tts`.
     speech_backend = (
         build_speech_backend(ctx.config.runtime.platform, ctx.config.tts.piper)
         if speak_tts

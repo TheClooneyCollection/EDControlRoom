@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import unittest
 
-from edcr.control_room.client.target import ObserverServerTarget
 from edcr.control_room.protocol import (
     ACCESS_TOKEN_QUERY_PARAMETER,
     AUTHENTICATION_SCHEME_BEARER_TOKEN,
     REQUIRED_AUTHENTICATION_TRANSPORTS,
     build_remote_observer_capabilities_payload,
+)
+from edcr.control_room.protocol.target import (
+    ObserverServerTarget,
+    parse_observer_server_target,
 )
 from tools.scratch.scratch_control_room_remote import _session_url_from_capabilities
 
@@ -35,6 +38,22 @@ def _capabilities() -> dict[str, object]:
 
 
 class ScratchControlRoomRemoteTests(unittest.TestCase):
+    def test_parse_target_defaults_to_http_and_default_port(self) -> None:
+        target = parse_observer_server_target("192.168.1.44")
+
+        self.assertEqual(target.host, "192.168.1.44")
+        self.assertEqual(target.port, 8765)
+        self.assertEqual(target.http_base_url, "http://192.168.1.44:8765")
+        self.assertEqual(target.websocket_url, "ws://192.168.1.44:8765/session")
+
+    def test_parse_target_keeps_explicit_https_port(self) -> None:
+        target = parse_observer_server_target("https://bridge.local:9443")
+
+        self.assertEqual(target.host, "bridge.local")
+        self.assertEqual(target.port, 9443)
+        self.assertEqual(target.http_base_url, "https://bridge.local:9443")
+        self.assertEqual(target.websocket_url, "wss://bridge.local:9443/session")
+
     def test_session_url_uses_current_capability_contract(self) -> None:
         url = _session_url_from_capabilities(
             _target(),

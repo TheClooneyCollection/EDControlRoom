@@ -12,12 +12,11 @@ uv run python3 control_room.py --market aluminium      # embedded local, pre-foc
 uv run python3 control_room.py local                   # server bound to 127.0.0.1
 uv run python3 control_room.py lan                     # server bound to detected LAN IPv4 (recommended)
 uv run python3 control_room.py serve --host 0.0.0.0 --port 8765
-uv run python3 control_room.py connect 192.168.1.50:8765 --token edcr
 ```
 
 `lan` autodetects a non-loopback IPv4, preferring RFC1918 addresses and skipping VPN-owned ranges like `198.18/15` (Cloudflare WARP) and `100.64/10` (CGNAT). Use `--host` for an explicit bind, `0.0.0.0` for all interfaces.
 
-Access token defaults to `edcr` when `--token` is omitted; the built-in web page auto-fills the same default. Override on both ends if you want a different token. The TUI `connect` client requires an explicit `--token`.
+Access token defaults to `edcr` when `--token` is omitted; the built-in web page auto-fills the same default. Override on both ends if you want a different token.
 
 If `config.toml` exists in the repo root, EDControlRoom loads it automatically.
 

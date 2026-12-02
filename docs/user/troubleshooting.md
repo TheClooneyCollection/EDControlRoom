@@ -18,7 +18,7 @@ Quick checks for when input, journal detection, or bindings look wrong.
 EDControlRoom sends key input to whatever window is focused. If Elite is not focused when the safety delay expires, the key presses go nowhere (or into your terminal).
 
 - Ship-affecting commands wait **5 seconds** by default so you can click back into Elite. Switch focus in that window.
-- Type `instant` in the TUI to toggle the delay off if you are operating remotely and do not need it.
+- Use the Instant control on the web Controls page to toggle the delay off if you are operating remotely and do not need it.
 - On macOS, confirm your terminal has **Accessibility** permission in System Settings.
 
 ## Galaxy Map / `dest` Navigates Incorrectly

@@ -135,10 +135,8 @@ from edcr.control_room.protocol.adapters import (
     build_announcement_event,
 )
 from edcr.control_room.protocol.events import (
-    ActivityLogAppendedEvent,
     ActivityLogEntry,
     AnnouncementEvent,
-    DataUpdatedEvent,
 )
 from edcr.control_room.protocol.sink import ControlRoomEventSink
 from edcr.control_room.routine_stop import RoutineStopMode
@@ -165,7 +163,6 @@ from edcr.tts import (
     AnnouncementId,
     TTSAnnouncer,
     format_credits_short,
-    parse_announcement_id,
 )
 
 # ── All actions needed across every supported routine ──────────────────────────
@@ -499,7 +496,6 @@ class ControlRoomApp(App[None]):
         self._journal_artifact_log_pending_writes = 0
         self._debug_artifact_log_path = _DEBUG_ARTIFACT_LOG_PATH
         self._protocol_activity_log: list[ActivityLogEntry] = []
-        self._local_activity_log: list[ActivityLogEntry] = []
         self._activity_display_order: dict[tuple[str, str, str], int] = {}
         self._next_activity_display_order = 0
         self._protocol_announcements: list[AnnouncementEvent] = []
@@ -523,10 +519,8 @@ class ControlRoomApp(App[None]):
         self._dependencies = dependencies or build_local_control_room_dependencies(self)
         self._view_actions = view_actions or build_control_room_app_view_actions(self)
         self._backend: ControlRoomBackend = backend or LocalControlRoomBackend(self)
-        self._backend_event_unsubscribe: Callable[[], None] | None = None
         self._title_override = title_override
         self._exit_requested_once = False
-        self._exit_prompt_active = False
         self._suppress_replay_enter_until = 0.0
 
     def __getattr__(self, name: str) -> Any:
@@ -861,9 +855,6 @@ class ControlRoomApp(App[None]):
 
     def on_mount(self) -> None:
         self._configure_screen_widgets()
-        if self._backend.exit_detaches_remote_session():
-            self._mount_remote_runtime()
-            return
         self._mount_local_runtime()
 
     def _configure_screen_widgets(self) -> None:
@@ -903,137 +894,6 @@ class ControlRoomApp(App[None]):
         self.set_interval(0.1, self._drain_pending_sigint)
         self.set_focus(self.query_one("#cmd", Input))
         self._update_resume_detail()
-
-    def _mount_remote_runtime(self) -> None:
-        self._backend_event_unsubscribe = self._backend.subscribe_events(
-            self._handle_backend_event
-        )
-        start = getattr(self._backend, "start", None)
-        if callable(start):
-            start()
-        self._apply_data_state(
-            self._dependencies.data_source.current(),
-            replace_activity=True,
-        )
-        self._refresh_command_input()
-        self.set_focus(self.query_one("#cmd", Input))
-
-    def on_unmount(self) -> None:
-        if self._backend_event_unsubscribe is not None:
-            self._backend_event_unsubscribe()
-            self._backend_event_unsubscribe = None
-        close = getattr(self._backend, "close", None)
-        if callable(close):
-            close()
-
-    def _handle_backend_event(self, event) -> None:
-        self.call_from_thread(self._apply_backend_event, event)
-
-    def _apply_backend_event(self, event) -> None:
-        if isinstance(event, DataUpdatedEvent):
-            self._apply_data_state(event.data, replace_activity=True)
-            return
-        if isinstance(event, ActivityLogAppendedEvent):
-            self._remember_activity_display_order(event.entry)
-            self._protocol_activity_log.append(event.entry)
-            if len(self._protocol_activity_log) > self._activity_log_max_lines:
-                self._protocol_activity_log = self._protocol_activity_log[
-                    -self._activity_log_max_lines :
-                ]
-            activity = self.query_one("#activity", ActivityLog)
-            activity.write(
-                _build_log_text(
-                    event.entry.message_text, timestamp=event.entry.timestamp
-                )
-            )
-            self._refresh_activity_title()
-            return
-        if isinstance(event, AnnouncementEvent):
-            self._play_local_announcement(event)
-
-    def _apply_data_state(self, data, *, replace_activity: bool) -> None:
-        self._runtime_state.routine_active = data.routine.routine_active
-        self._runtime_state.active_routine_name = data.routine.active_routine_name
-        self._runtime_state.haul_stop_requested = data.routine.haul_stop_requested
-        self._runtime_state.haul_pause_requested = data.routine.haul_pause_requested
-        self._runtime_state.haul_paused = data.routine.haul_paused
-        self._runtime_state.verbose_controls = data.routine.verbose_controls
-        self._runtime_state.instant_mode = data.routine.instant_mode
-        if not self._backend.exit_detaches_remote_session():
-            self._runtime_state.shutdown_requested = data.routine.shutdown_requested
-            self._runtime_state.shutdown_finalized = data.routine.shutdown_finalized
-        self._runtime_state.haul_phase = data.routine.haul_phase
-        self._runtime_state.haul_phase_station_index = (
-            data.routine.haul_phase_station_index
-        )
-        self._saved_state.default_haul = dict(data.command_history.default_haul)
-        self._saved_state.history = list(data.command_history.history_entries)
-        self._ship = ShipState(
-            commander=data.ship.commander,
-            ship_type=data.ship.ship_type,
-            ship_id=data.ship.ship_id,
-            ship_name=data.ship.ship_name,
-            ship_ident=data.ship.ship_ident,
-            system=data.ship.system,
-            station=data.ship.station,
-            status=data.ship.status,
-            fuel_level=data.ship.fuel_level,
-            fuel_capacity=data.ship.fuel_capacity,
-            credits=data.ship.credits,
-            cargo_count=data.ship.cargo_count,
-            cargo_capacity=data.ship.cargo_capacity,
-            max_jump_range_ly=data.ship.max_jump_range_ly,
-            laden_jump_range_ly=data.ship.laden_jump_range_ly,
-            fsd_type=data.ship.fsd_type,
-            supercharge_multiplier=data.ship.supercharge_multiplier,
-            cargo_inventory=list(data.ship.cargo_inventory),
-            target=data.ship.target,
-            destination_system=data.ship.destination_system,
-            destination_body=data.ship.destination_body,
-            destination_name=data.ship.destination_name,
-        )
-        self._market = MarketData(
-            station=data.market.station,
-            system=data.market.system,
-            timestamp=data.market.timestamp,
-            market_id=data.market.market_id,
-            items=list(data.market.items),
-            locked=self._market.locked,
-        )
-        self._saved_state.selected_trade_route = data.selected_trade_route
-        self._saved_state.running_trade_route = data.running_trade_route
-        selected_trade_route = data.selected_trade_route or data.running_trade_route
-        if selected_trade_route is not None:
-            self._trade_routes = TradeRoutesData(routes=[selected_trade_route])
-            self._trade_route_picker_state.selected_route_index = (
-                selected_trade_route.index
-            )
-        self._tts.set_commander_name(data.ship.commander)
-        if replace_activity:
-            self._replace_activity_log(
-                [
-                    ActivityLogEntry(
-                        entry_id=entry.entry_id,
-                        timestamp=entry.timestamp,
-                        message_text=entry.message_text,
-                        severity=entry.severity,
-                    )
-                    for entry in data.activity_log.entries
-                ]
-            )
-        self._refresh_status()
-        self._refresh_haul_stats()
-        self._refresh_market()
-        self._refresh_trade_routes()
-        self._update_resume_detail()
-        self._refresh_command_input()
-
-    def _play_local_announcement(self, event: AnnouncementEvent) -> None:
-        parsed_id = parse_announcement_id(event.announcement_id)
-        # Muted: the hub voices this node's callouts instead.
-        if parsed_id is None or event.muted:
-            return
-        self._tts.announce(parsed_id, **event.message_values)
 
     # ── Setup ──────────────────────────────────────────────────────────────────
 
@@ -1164,10 +1024,7 @@ class ControlRoomApp(App[None]):
         state = "on" if self._instant_mode else "off"
         self._log(f"[dim]Instant mode {state} — control with: instant[/]")
         if self._ctx.input_controller is not None:
-            if (
-                self._ctx.input_controller.current_target().mode == "wine_helper"
-                and not self._backend.exit_detaches_remote_session()
-            ):
+            if self._ctx.input_controller.current_target().mode == "wine_helper":
                 try:
                     self._set_wine_helper_input_target()
                 except (RuntimeError, ValueError, OSError) as exc:
@@ -1438,8 +1295,6 @@ class ControlRoomApp(App[None]):
 
     def _replace_activity_log(self, entries: list[ActivityLogEntry]) -> None:
         entries = list(entries)
-        if self._backend.exit_detaches_remote_session():
-            entries += list(self._local_activity_log)
         entries = self._activity_entries_in_display_order(entries)
         if len(entries) > self._activity_log_max_lines:
             entries = entries[-self._activity_log_max_lines :]
@@ -1496,16 +1351,6 @@ class ControlRoomApp(App[None]):
         )
 
     def _check_routine_ready(self) -> bool:
-        if self._backend.exit_detaches_remote_session():
-            if not self._is_active_operator():
-                self._log("[yellow]Observer session is read-only.[/]")
-                return False
-            if self._routine_active:
-                self._refuse_busy(
-                    "[yellow]A routine is already running — wait for it to finish[/]"
-                )
-                return False
-            return True
         return _workers.check_routine_ready(self)
 
     def _refresh_command_input(self) -> None:
@@ -1576,9 +1421,7 @@ class ControlRoomApp(App[None]):
             data.haul_session,
             current_balance=data.ship.credits,
             today_totals=(
-                None
-                if self._backend.exit_detaches_remote_session()
-                else self._haul_history_cache.current(
+                self._haul_history_cache.current(
                     self._config.control_room.haul_runs_file,
                     now=datetime.now(SystemLocalTimezone()),
                 )
@@ -1603,12 +1446,6 @@ class ControlRoomApp(App[None]):
         entry = build_activity_log_entry(msg)
         self._remember_activity_display_order(entry)
         activity.write(_build_log_text(entry.message_text, timestamp=entry.timestamp))
-        if self._backend.exit_detaches_remote_session():
-            self._local_activity_log.append(entry)
-            if len(self._local_activity_log) > self._activity_log_max_lines:
-                self._local_activity_log = self._local_activity_log[
-                    -self._activity_log_max_lines :
-                ]
         self._protocol_activity_log.append(entry)
         if len(self._protocol_activity_log) > self._activity_log_max_lines:
             self._protocol_activity_log = self._protocol_activity_log[
@@ -1896,12 +1733,6 @@ class ControlRoomApp(App[None]):
         self._handle_interrupt("Ctrl-C")
 
     def action_request_exit(self) -> None:
-        if self._exit_prompt_active:
-            self._handle_exit_prompt_input("")
-            return
-        if self._should_prompt_remote_exit():
-            self._start_remote_exit_prompt()
-            return
         if not self._exit_requested_once:
             self._exit_requested_once = True
             self._log(
@@ -2020,12 +1851,6 @@ class ControlRoomApp(App[None]):
             self._cancel_active_routine_now(source)
             return
         if self._routine_worker is None:
-            if self._backend.exit_detaches_remote_session() and self._routine_active:
-                self._dependencies.execution.cancel_active_routine()
-                self._log(
-                    f"[yellow]{escape(source)} received — cancelling active routine.[/]"
-                )
-                return
             self._routine_active = False
             self._active_routine_name = None
             self._clear_pending_haul_stop()
@@ -2073,14 +1898,6 @@ class ControlRoomApp(App[None]):
 
     def _request_deferred_haul_stop(self, source: str) -> None:
         if self._routine_worker is None:
-            if self._backend.exit_detaches_remote_session() and self._routine_active:
-                self._dependencies.execution.cancel_active_routine(
-                    stop_mode="after_run"
-                )
-                self._log(
-                    f"[yellow]{escape(source)} received — requesting haul stop after this run.[/]"
-                )
-                return
             self._routine_active = False
             self._active_routine_name = None
             self._clear_pending_haul_stop()
@@ -2118,12 +1935,6 @@ class ControlRoomApp(App[None]):
 
     def _cancel_active_routine_now(self, source: str) -> None:
         if self._routine_worker is None:
-            if self._backend.exit_detaches_remote_session() and self._routine_active:
-                self._dependencies.execution.cancel_active_routine(stop_mode="now")
-                self._log(
-                    f"[yellow]{escape(source)} received — cancelling active routine immediately.[/]"
-                )
-                return
             self._routine_active = False
             self._active_routine_name = None
             self._clear_pending_haul_stop()
@@ -2165,51 +1976,10 @@ class ControlRoomApp(App[None]):
         self._haul_paused = False
         self._haul_stats.paused = False
 
-    def _should_prompt_remote_exit(self) -> bool:
-        return (
-            self._backend.exit_detaches_remote_session()
-            and self._is_active_operator()
-            and self._routine_active
-        )
-
-    def _start_remote_exit_prompt(self) -> None:
-        self._exit_requested_once = False
-        self._exit_prompt_active = True
-        self._log(
-            "[yellow]Remote routine still running — Enter exits this client and leaves it running; "
-            "type cancel to stop the routine and exit; type no to stay connected.[/]"
-        )
-        try:
-            command_input = self.query_one("#cmd", Input)
-        except Exception:
-            return
-        command_input.placeholder = (
-            "Enter = leave routine running | cancel = stop routine and exit | no = stay"
-        )
-
-    def _handle_exit_prompt_input(self, raw: str) -> None:
-        value = raw.strip().lower()
-        self._exit_prompt_active = False
-        try:
-            command_input = self.query_one("#cmd", Input)
-        except Exception:
-            command_input = None
-        if command_input is not None:
-            command_input.placeholder = self._default_command_placeholder
-        if value in {"", "enter", "default", "leave"}:
-            self._request_shutdown("Ctrl-D")
-            return
-        if value in {"cancel", "stop", "yes", "y"}:
-            self._backend.interrupt_active_routine()
-            self._request_shutdown("Ctrl-D")
-            return
-        self._log("[yellow]Exit cancelled — staying connected.[/]")
-
     def _request_shutdown(self, source: str) -> None:
         if self._shutdown_requested:
             return
         self._exit_requested_once = False
-        self._exit_prompt_active = False
         self._shutdown_requested = True
         self._log(f"[yellow]{escape(source)} received — exiting control room.[/]")
         self._finalize_shutdown()
@@ -2378,14 +2148,6 @@ class ControlRoomApp(App[None]):
                 self._resume_filter = self._resume_filter + event.character
                 self._refresh_resume_picker()
             return
-        if self._exit_prompt_active:
-            if event.key == "enter":
-                event.prevent_default()
-                cmd_input = self.query_one("#cmd", Input)
-                raw = cmd_input.value
-                cmd_input.value = ""
-                self._handle_exit_prompt_input(raw)
-            return
         if (
             self._haul_prompt_step
             or self._haul_confirm_buy_station
@@ -2430,10 +2192,6 @@ class ControlRoomApp(App[None]):
     def on_input_submitted(self, event: Input.Submitted) -> None:
         raw = event.value
         event.input.value = ""
-
-        if self._exit_prompt_active:
-            self._handle_exit_prompt_input(raw)
-            return
 
         if (
             self._haul_prompt_step
@@ -2688,10 +2446,9 @@ def main() -> None:
     parser.add_argument(
         "mode",
         nargs="?",
-        choices=["serve", "connect", "lan", "local", "hub", "peer"],
+        choices=["serve", "lan", "local", "hub", "peer"],
         help="hub / peer: lan as that hub role, whatever [hub] role says",
     )
-    parser.add_argument("target", nargs="?", help="server host[:port] for connect mode")
     parser.add_argument("--config", default="config.toml")
     parser.add_argument(
         "--market",
@@ -2705,19 +2462,11 @@ def main() -> None:
         help="serve on the detected non-loopback LAN IPv4 address",
     )
     parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument(
-        "--token", help="shared access token for serve/connect observer mode"
-    )
+    parser.add_argument("--token", help="shared access token for server observer mode")
     parser.add_argument(
         "--no-tts",
         action="store_true",
         help="serve/lan/local: do not speak callouts on the server host",
-    )
-    parser.add_argument("--client-name", help="observer client name for connect mode")
-    parser.add_argument(
-        "--claim-operator",
-        action="store_true",
-        help="request active-operator role after connecting",
     )
     args = parser.parse_args()
 
@@ -2760,22 +2509,6 @@ def main() -> None:
             web_default_access_token=web_default_access_token,
         )
         return
-    if args.mode == "connect":
-        from edcr.control_room.client import connect_observer_mode
-
-        if not args.target:
-            parser.error("connect requires a target like 192.168.1.50:8765")
-        if not args.token:
-            parser.error("connect requires --token")
-        connect_observer_mode(
-            config_path=args.config,
-            target=args.target,
-            access_token=args.token,
-            client_name=args.client_name,
-            claim_operator=args.claim_operator,
-        )
-        return
-
     loaded = load_config_with_fallback(args.config)
     ctx = build_runtime_context(
         loaded.config,

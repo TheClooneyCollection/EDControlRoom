@@ -7,7 +7,7 @@ This is the recommended way to run EDControlRoom day to day: one process serves 
 - [Before You Start](#before-you-start)
 - [Start Control Room in LAN Mode](#start-control-room-in-lan-mode)
 - [Open the Web Frontend](#open-the-web-frontend)
-- [TTS callouts and the TUI](#tts-callouts-and-the-tui)
+- [TTS callouts](#tts-callouts)
 - [The Five-Second Safety Delay](#the-five-second-safety-delay)
 - [First Haul](#first-haul)
 - [Stopping](#stopping)
@@ -67,22 +67,13 @@ The `/travel` page (sidebar **Ship → Travel**, or **More** on phones) fetches 
 
 From, jump range, and supercharge mode auto-fill from live ship state (current system + Loadout event). Set To, adjust efficiency and any other fields, and optionally a final station. **Fetch Spansh**, **Compare**, or **All in one** to run the full flow, then **Switch to Spansh** to start the Spansh route runner — it flies the route waypoint by waypoint and auto-sets the galaxy map for the next waypoint every time you arrive.
 
-## TTS callouts and the TUI
+## TTS callouts
 
 `lan` speaks the "commander, ship ready to jump" callouts on the machine it runs on. Pass `--no-tts` to keep the server silent.
 
-A TUI client adds a live activity log and also speaks every callout on its own machine. If it runs on the same machine as `lan`, start `lan --no-tts` so callouts are not spoken twice. Paste the URL `lan` printed, or use the shorter `host:port` form:
+The haul page can also speak in the browser, for example on an iPhone. Open **Speak announcements on this device** at the bottom of the Active haul routine panel and turn it on. It is per device; leave it off where the server already speaks callouts. iOS needs one tap on the page after each load, and speech stops when the screen locks.
 
-```sh
-uv run python3 control_room.py connect http://<ip>:8765/ --token edcr
-uv run python3 control_room.py connect <ip>:8765 --token edcr
-```
-
-Swap `edcr` for your token if you overrode it.
-
-The haul page can also speak in the browser, for example on an iPhone. Open **Speak announcements on this device** at the bottom of the Active haul routine panel and turn it on. It is per device, so a laptop already running the TUI does not double up. iOS needs one tap on the page after each load, and speech stops when the screen locks.
-
-The server and the TUI use the platform voice (`say`, `spd-say`/`espeak-ng`, or Windows speech) until you set up [Piper](https://github.com/OHF-Voice/piper1-gpl), a natural-sounding local voice. One command installs it on macOS, Linux (including Steam Deck) and Windows:
+The server uses the platform voice (`say`, `spd-say`/`espeak-ng`, or Windows speech) until you set up [Piper](https://github.com/OHF-Voice/piper1-gpl), a natural-sounding local voice. One command installs it on macOS, Linux (including Steam Deck) and Windows:
 
 ```sh
 uv run python3 tools/setup_piper.py            # Cori, British English, high quality (default)
@@ -91,7 +82,7 @@ uv run python3 tools/setup_piper.py --voice jenny   # Jenny (Dioco), British Eng
 
 It installs `piper-tts` with `uv tool` (in its own environment, separate from EDControlRoom), downloads the voice into your user data folder and checks it, writes `[tts.piper]` into `config.toml`, and speaks a test line. Rerun it with the other `--voice` to switch voices. Then restart Control Room. Cori is trained on public-domain LibriVox recordings; the Jenny voice is from the [Jenny (Dioco)](https://github.com/dioco-group/jenny-tts-dataset) dataset.
 
-Typical setup: the game machine runs `control_room.py lan` and speaks callouts, and an iPad or another window drives the browser UI. Optionally a second LAN box runs `connect ...` for the activity log.
+Typical setup: the game machine runs `control_room.py lan` and speaks callouts, and an iPad or another window drives the browser UI. The browser also shows the activity log.
 
 With more than one machine that plays, make one the hub and the others peers so one set of pages shows and drives all of them: [hub.md](hub.md).
 
@@ -99,7 +90,7 @@ With more than one machine that plays, make one the hub and the others peers so 
 
 Ship-affecting commands wait **5 seconds** before pressing any keys, so you have time to click back into Elite. Do that as soon as you fire a command from the browser or TUI.
 
-If you are already remote and do not need the pause, type `instant` in the TUI command bar to toggle it off. `instant on` and `instant off` are explicit forms.
+If you are already remote and do not need the pause, toggle **Instant mode** on the web Controls page.
 
 ## First Haul
 

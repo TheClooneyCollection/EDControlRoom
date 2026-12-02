@@ -46,7 +46,7 @@ powershell -ExecutionPolicy Bypass -File tools\windows\edcr.ps1 -Mode peer
 
 `-ExecutionPolicy Bypass` applies only to that PowerShell process; it does not change your saved execution policy. Run only a script you trust.
 
-The launcher reopens itself once in its own window, titled `EDCR <mode>`. Supported modes are `serve`, `lan`, `local`, `hub` and `peer`; `connect` needs a server target and is not offered here.
+The launcher reopens itself once in its own window, titled `EDCR <mode>`. Supported modes are `serve`, `lan`, `local`, `hub` and `peer`.
 
 - It closes older launcher/app processes identified by this repo's absolute paths. Manually started processes without the absolute script path must be closed manually.
 - It pulls with `git pull --ff-only`, syncs when the pull changes `uv.lock`, and opens Control Room in a separate console. If pulling fails, it warns and starts the current checkout; a sync failure prevents that launch.

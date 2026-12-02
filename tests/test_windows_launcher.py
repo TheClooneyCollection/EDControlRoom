@@ -28,7 +28,4 @@ class WindowsLauncherTests(unittest.TestCase):
         script = (ROOT / "tools/windows/edcr.ps1").read_text(encoding="utf-8")
         validation = re.search(r"\[ValidateSet\(([^)]+)\)\]", script)
         self.assertIsNotNone(validation)
-        # connect needs a positional server target that this launcher does not accept.
-        self.assertEqual(
-            set(modes) - {"connect"}, set(re.findall(r"'([^']+)'", validation.group(1)))
-        )
+        self.assertEqual(set(modes), set(re.findall(r"'([^']+)'", validation.group(1))))

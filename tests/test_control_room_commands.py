@@ -35,9 +35,6 @@ from tests.control_room_harness import (
 from tests.control_room_harness import (
     KeyEventStub as _KeyEventStub,
 )
-from tests.control_room_harness import (
-    RemoteBackendStub as _RemoteBackendStub,
-)
 
 
 def setUpModule() -> None:
@@ -316,53 +313,6 @@ class ControlRoomCommandTests(unittest.TestCase):
         self.assertTrue(second_event.prevented)
         self.assertTrue(self.app._shutdown_requested)
         self.assertEqual(self.app.exit_calls, 1)
-
-    def test_remote_exit_prompt_defaults_to_detach_without_cancelling(self) -> None:
-        backend = _RemoteBackendStub()
-        app = _HarnessApp(_make_context(Path(self.tmpdir.name)))
-        app._backend = backend
-        app._routine_active = True
-
-        app.action_request_exit()
-
-        self.assertTrue(app._exit_prompt_active)
-        self.assertEqual(
-            app._command_input.placeholder,
-            "Enter = leave routine running | cancel = stop routine and exit | no = stay",
-        )
-
-        app.action_request_exit()
-
-        self.assertEqual(backend.interrupt_calls, 0)
-        self.assertTrue(app._shutdown_requested)
-        self.assertEqual(app.exit_calls, 1)
-
-    def test_remote_exit_prompt_can_cancel_remote_routine_before_exit(self) -> None:
-        backend = _RemoteBackendStub()
-        app = _HarnessApp(_make_context(Path(self.tmpdir.name)))
-        app._backend = backend
-        app._routine_active = True
-
-        app.action_request_exit()
-        app._handle_exit_prompt_input("cancel")
-
-        self.assertEqual(backend.interrupt_calls, 1)
-        self.assertTrue(app._shutdown_requested)
-        self.assertEqual(app.exit_calls, 1)
-
-    def test_remote_exit_prompt_can_be_aborted(self) -> None:
-        backend = _RemoteBackendStub()
-        app = _HarnessApp(_make_context(Path(self.tmpdir.name)))
-        app._backend = backend
-        app._routine_active = True
-
-        app.action_request_exit()
-        app._handle_exit_prompt_input("no")
-
-        self.assertEqual(backend.interrupt_calls, 0)
-        self.assertFalse(app._shutdown_requested)
-        self.assertEqual(app.exit_calls, 0)
-        self.assertIn("Exit cancelled", "\n".join(app.logged))
 
     def test_bootstrap_ship_state_reads_balance_and_cargo_from_status_json(
         self,
