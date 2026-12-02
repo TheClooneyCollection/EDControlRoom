@@ -26,7 +26,7 @@ def station_facts_writer(
     """Where the local node's journal facts go: the store, newest wins.
 
     A peer with a hub link queues them for the hub instead (`PeerLink.enqueue_station_facts`); one
-    without (the TUI-only mode, or no `[hub] url`) keeps none.
+    without a hub link and without a local store does not persist them.
     """
 
     def write(updates: list[EddnUpdate]) -> None:

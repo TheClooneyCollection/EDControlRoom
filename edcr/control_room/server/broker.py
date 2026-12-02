@@ -42,7 +42,7 @@ class InMemoryObserverSessionBroker(ControlRoomEventSink):
         self._listeners: dict[str, Callable[[dict[str, Any]], None]] = {}
         self._server_state = server_state or ControlRoomServerState()
         # Set while the hub voices this node with its speakers muted (`edcr.hub.voice`): announcements
-        # carry `muted`, so this node's pages and TUIs do not speak them either.
+        # carry `muted`, so this node's pages do not speak them either.
         self._callouts_muted = False
 
     def register_observer(self, client_name: str) -> ObserverSession:

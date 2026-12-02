@@ -1,4 +1,4 @@
-"""Small local-day cache for the TUI's persisted haul history line."""
+"""Small local-day cache for persisted haul totals used by the Control Room core."""
 
 from __future__ import annotations
 

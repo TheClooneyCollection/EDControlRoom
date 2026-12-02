@@ -1,4 +1,4 @@
-"""Static TUI viewer for the user's Elite Dangerous keyboard bindings.
+"""Terminal viewer for the user's Elite Dangerous keyboard bindings.
 
 Renders the curated ``REQUIRED_BINDINGS`` scope as colored, grouped panels via
 ``rich``. Mirrors the ``--config`` / ``--bindings-file`` surface of

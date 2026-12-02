@@ -168,7 +168,7 @@ def serve_observer_mode(
     peer_link: PeerLink | None = None
 
     def mute_own_callouts(muted: bool) -> None:
-        # The hub voices this node: its speaker, pages and TUIs stay quiet but callouts still go up the link.
+        # The hub voices this node: its speaker and pages stay quiet but callouts still go up the link.
         runtime_host.mute_callouts(muted)
         broker.mute_callouts(muted)
 

@@ -1,4 +1,4 @@
-"""Grouping logic for the static bindings TUI viewer.
+"""Grouping logic for the bindings terminal viewer.
 
 This module is intentionally rendering-agnostic: it produces a structured
 ``list[BindingGroup]`` from a binding lookup result so that the rendering

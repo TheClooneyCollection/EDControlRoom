@@ -45,8 +45,8 @@ class NodeLoop:
     """One long-lived event loop for the work a hub page runs on this peer (session commands, actions, reads).
 
     Local page handlers run on the server loop; routines run on a RoutineRunner thread.
-    This preserves a long-lived loop for peer command dispatch. It originally kept per-command
-    asyncio.run shutdown from waiting for Textual workers; simplify only after a live check.
+    Peer commands share this loop instead of creating and shutting down a loop per command.
+    Simplify only after a live check of hub-driven peer commands.
     Started on first use, so a server no hub page drives never starts it.
     """
 
