@@ -142,6 +142,7 @@ class HardpointFlowTests(unittest.TestCase):
     def test_transit_confirms_retraction_before_dispatching_fsd(self):
         import tempfile
         from pathlib import Path
+
         from tests.test_travel import _runtime
 
         for clears in (True, False):
@@ -184,6 +185,7 @@ class HardpointFlowTests(unittest.TestCase):
     def test_pre_jump_status_reader_requires_real_flags(self):
         import tempfile
         from pathlib import Path
+
         from edcr.status import read_status
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -211,6 +213,7 @@ class HardpointFlowTests(unittest.TestCase):
     def test_timeout_config_is_loaded_and_rejects_unbounded_values(self):
         import tempfile
         from pathlib import Path
+
         from edcr.config import ConfigError, load_config
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -234,6 +237,7 @@ class HardpointFlowTests(unittest.TestCase):
     def test_travel_aborts_before_fsd_from_dock_normal_space_and_supercruise(self):
         import tempfile
         from pathlib import Path
+
         from edcr.routines.travel import TravelDestination, travel_to_station
         from tests.test_travel import _runtime
 
@@ -297,6 +301,7 @@ class HardpointFlowTests(unittest.TestCase):
     def test_normal_space_travel_warns_and_jumps_when_status_is_corrupt(self):
         import tempfile
         from pathlib import Path
+
         from edcr.routines.travel import TravelDestination, travel_to_station
         from tests.test_travel import _runtime
 

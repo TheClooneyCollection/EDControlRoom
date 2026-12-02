@@ -1,7 +1,7 @@
-from pathlib import Path
 import tempfile
 import tomllib
 import unittest
+from pathlib import Path
 
 from edcr.eddn.service import EddnServiceHolder
 from tests.shared_loop import TestClient

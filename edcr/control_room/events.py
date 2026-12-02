@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from edcr.control_room.models import ShipState
 from edcr.journal_events import (
     is_manual_launch_control_resumed_event,
     is_no_fire_zone_exited_event,
 )
-from edcr.control_room.models import ShipState
 from edcr.ship_range import loadout_laden_jump_range
 
 

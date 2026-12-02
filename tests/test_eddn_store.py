@@ -1,11 +1,11 @@
 """Services have their own freshness clock across live updates and snapshots."""
 
+import sqlite3
+import unittest
 from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
-import sqlite3
 from tempfile import TemporaryDirectory
-import unittest
 
 from edcr.ardent import ArdentLookup
 from edcr.eddn.messages import StationInfo, StationTypeSeen, parse_eddn_message

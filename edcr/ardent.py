@@ -13,9 +13,9 @@ per page refresh. Found rows go to `save` (the market store, so `/routes` gains 
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Callable
 from urllib.parse import quote
 
 from edcr.eddn.messages import EddnUpdate, StationInfo, SystemPosition

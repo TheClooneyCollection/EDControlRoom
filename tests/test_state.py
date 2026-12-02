@@ -1,10 +1,10 @@
 from __future__ import annotations
 
+import os
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import time
-import os
-import unittest
 
 from edcr.state import JournalWatcher, get_latest_journal_log, read_ship_state
 

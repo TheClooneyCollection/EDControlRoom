@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import sqlite3
-from tempfile import TemporaryDirectory
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from edcr.control_room.server import app as server_app
-from edcr.hub.protocol import LinkReply, REQUEST_TRANSPORT_MISSIONS
+from edcr.hub.protocol import REQUEST_TRANSPORT_MISSIONS, LinkReply
 from edcr.journal_store import JournalLine, JournalStore
 from edcr.transport_missions import read_transport_missions
 from tests.shared_loop import TestClient

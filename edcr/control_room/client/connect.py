@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import socket
 
-from edcr.control_room.app import ControlRoomApp, _ALL_ROUTINE_ACTIONS
+from edcr.control_room.app import _ALL_ROUTINE_ACTIONS, ControlRoomApp
 from edcr.control_room.client.backend import (
     RemoteObserverBackend,
     RemoteObserverDataSource,

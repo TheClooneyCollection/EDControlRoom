@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Protocol
+from typing import Any, Protocol
 
 from edcr.cargo_manifest import read_cargo_inventory
 from edcr.config import AppConfig
@@ -10,8 +11,8 @@ from edcr.control_room import rendering as _rendering
 from edcr.control_room.models import MarketData, ShipState
 from edcr.eddn.messages import EddnUpdate, journal_event_updates
 from edcr.recent_markets import record_market_json
-from edcr.status import read_status
 from edcr.state import get_latest_journal_log, read_ship_state
+from edcr.status import read_status
 
 
 class BootstrapHost(Protocol):

@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import shutil
 from collections.abc import Callable, Sequence
 from pathlib import Path
-import shutil
 
 DEFAULT_SOURCE = (
     Path(__file__).resolve().parents[1]

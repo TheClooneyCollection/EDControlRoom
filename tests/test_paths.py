@@ -1,11 +1,11 @@
 from __future__ import annotations
 
+import os
+import unittest
 from os import environ
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import time
-import os
-import unittest
 from unittest.mock import patch
 
 from edcr.platform.paths.linux import LinuxGamePaths

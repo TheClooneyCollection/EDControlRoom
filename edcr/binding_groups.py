@@ -8,11 +8,10 @@ without importing ``rich``.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Mapping
 
 from edcr.binding_lookup import BindingLookupResult, NormalizedBinding
-
 
 # Display order matters. Each entry is (group title, ordered list of action names).
 GROUPS: list[tuple[str, list[str]]] = [

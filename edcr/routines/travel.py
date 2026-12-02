@@ -17,7 +17,6 @@ from edcr.routines.transit import (
     undock_and_route_to_system,
     wait_for_arrival_or_approach_event,
 )
-from edcr.tts import AnnouncementId
 
 
 @dataclass(frozen=True)

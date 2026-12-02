@@ -6,7 +6,7 @@ pulling in market-only helpers.
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 from edcr.control_room.interfaces import HaulHost
 from edcr.routines._base import SupportsPollEvents, SupportsRoutineControls

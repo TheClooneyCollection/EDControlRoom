@@ -7,12 +7,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from tools import run_routine
 from edcr.binding_lookup import build_binding_lookup
 from edcr.bindings import Binding
 from edcr.config import load_config
 from edcr.runtime import LoadedConfig
 from edcr.timing import TimingSampler
+from tools import run_routine
 
 
 class _FakeControls:

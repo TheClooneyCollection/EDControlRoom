@@ -1,18 +1,19 @@
 from __future__ import annotations
 
-from tests.fixtures.eddn import unexpected_eddn_start
-
 import asyncio
 import json
 import sqlite3
 import unittest
 import warnings
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from typing import Any, Callable
+from typing import Any
 from unittest.mock import patch
+
+from tests.fixtures.eddn import unexpected_eddn_start
 
 warnings.filterwarnings(
     "ignore",
@@ -43,8 +44,6 @@ from edcr.hub.nodes import (
 )
 from edcr.hub.outbox import Outbox
 from edcr.hub.peer import NodeHello, PeerLink, load_node_id, peer_link_url
-from edcr.hub.relay import HubRelay
-from edcr.hub.voice import HubVoice, node_muter
 from edcr.hub.protocol import (
     REQUEST_EDDN_STATUS,
     HubUnreachable,
@@ -53,16 +52,18 @@ from edcr.hub.protocol import (
     decode_update,
     encode_update,
 )
+from edcr.hub.relay import HubRelay
+from edcr.hub.voice import HubVoice, node_muter
 from edcr.inara.trade_routes import TradeRoute, TradeRouteSearchResult
 from edcr.journal_store import JournalLine, JournalStore
 from edcr.journal_sync import JournalBatch, SyncPosition, read_batches
-from edcr.trip_time_fit import TripTimeModels
 from edcr.recent_markets import (
     MarketSnapshot,
     save_recent_markets,
     snapshot_entry,
     snapshot_from_market_json,
 )
+from edcr.trip_time_fit import TripTimeModels
 from tests.shared_loop import TestClient
 from tests.test_eddn import memory_store, prices
 
@@ -1186,7 +1187,8 @@ class LinkedServerTests(unittest.TestCase):
     def test_best_deal_prices_come_from_the_hub_store_when_newer_than_the_visit(
         self,
     ) -> None:
-        from edcr.eddn.messages import CommodityPrice, MarketSnapshot as EddnMarket
+        from edcr.eddn.messages import CommodityPrice
+        from edcr.eddn.messages import MarketSnapshot as EddnMarket
         from edcr.market_compare import snapshot_epoch
 
         # EDDN saw Galileo the day after the peer docked there (`market()`): gold is cheaper now.

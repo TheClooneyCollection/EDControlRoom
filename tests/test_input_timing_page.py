@@ -1,16 +1,14 @@
 """Config page: read, edit, save and reopen the selected node's key timings."""
 
 import shutil
+import tomllib
 import unittest
-
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import tomllib
 
 from tests.node_flow import NodeFlow
 from tests.shared_loop import TestClient
-from tests.test_hub import server, TOKEN
-
+from tests.test_hub import TOKEN, server
 
 PAGE = {"access_token": TOKEN}
 FIELD = "hold.minimum_action_seconds"

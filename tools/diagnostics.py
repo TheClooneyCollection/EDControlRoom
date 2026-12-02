@@ -9,7 +9,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from edcr.config import ConfigError, DEFAULT_CONFIG_PATH
+from edcr.config import DEFAULT_CONFIG_PATH, ConfigError
 from edcr.diagnostics import DiagnosticsOptions, run_diagnostics
 from edcr.runtime import load_config_with_fallback
 

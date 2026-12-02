@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
 
 from edcr.eddn.messages import market_snapshot_from_game, station_type_from_game
 from edcr.eddn.store import EddnStore

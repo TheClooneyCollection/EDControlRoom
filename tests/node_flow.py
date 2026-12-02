@@ -1,11 +1,10 @@
 """Start independent browser flows during discovery and collect them in their tests."""
 
 import atexit
-from pathlib import Path
 import shutil
 import subprocess
 import unittest
-
+from pathlib import Path
 
 _PENDING: set[subprocess.Popen[str]] = set()
 

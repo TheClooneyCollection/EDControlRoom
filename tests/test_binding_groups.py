@@ -5,7 +5,6 @@ import unittest
 from edcr.binding_groups import (
     GROUPS,
     UNMAPPED_TITLE,
-    BindingRow,
     group_bindings,
 )
 from edcr.binding_lookup import BindingLookupResult, NormalizedBinding

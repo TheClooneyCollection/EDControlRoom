@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import math
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 
 def with_ship_laden_range(params: Mapping[str, str], ship: object) -> dict[str, str]:

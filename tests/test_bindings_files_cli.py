@@ -1,17 +1,16 @@
 from __future__ import annotations
 
-from datetime import datetime
 import io
 import json
 import unittest
+import xml.etree.ElementTree as ET
+from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-import xml.etree.ElementTree as ET
 
-from tools import bindings_files
 from edcr.bindings_inventory import BindingsFileEntry
-
+from tools import bindings_files
 
 CUSTOM_XML = """<?xml version="1.0" encoding="UTF-8" ?>
 <Root PresetName="Custom" MajorVersion="4" MinorVersion="2">

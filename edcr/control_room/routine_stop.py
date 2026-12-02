@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import Literal
 
-
 RoutineStopMode = Literal["toggle", "after_run", "now"]
 
 

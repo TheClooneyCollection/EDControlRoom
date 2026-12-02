@@ -6,10 +6,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tools import ship_controls
 from edcr.config import load_config
 from edcr.runtime import LoadedConfig
 from edcr.timing import TimingSampler
+from tools import ship_controls
 
 
 class _InputController:

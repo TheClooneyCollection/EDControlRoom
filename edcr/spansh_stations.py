@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from datetime import datetime, timezone
 import math
+from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -122,7 +122,7 @@ def _timestamp(value: object) -> float:
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
         if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
+            parsed = parsed.replace(tzinfo=UTC)
         return parsed.timestamp()
     except ValueError as exc:
         raise ValueError("Spansh response: invalid market_updated_at") from exc
@@ -176,10 +176,8 @@ def search_cheapest(
     body["filters"]["market_updated_at"] = {
         "comparison": "<=>",
         "value": [
-            datetime.fromtimestamp(
-                now - query.max_age_hours * 3600, timezone.utc
-            ).isoformat(),
-            datetime.fromtimestamp(now, timezone.utc).isoformat(),
+            datetime.fromtimestamp(now - query.max_age_hours * 3600, UTC).isoformat(),
+            datetime.fromtimestamp(now, UTC).isoformat(),
         ],
     }
     response = post(SEARCH_URL, body, 10.0)

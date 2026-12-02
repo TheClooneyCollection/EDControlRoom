@@ -11,9 +11,10 @@ from __future__ import annotations
 import math
 import re
 import sqlite3
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
-from typing import Any, Callable, Iterable, Sequence
+from typing import Any
 
 from edcr.eddn.routes import SURFACE_TYPES, TimeModel, jump_count, round_trip_s
 from edcr.recent_markets import MarketSnapshot

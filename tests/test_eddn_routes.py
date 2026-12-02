@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from tests.fixtures.eddn import unexpected_eddn_start
-
-from functools import cache
 import unittest
 import warnings
+from functools import cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+
+from tests.fixtures.eddn import unexpected_eddn_start
 
 warnings.filterwarnings(
     "ignore",

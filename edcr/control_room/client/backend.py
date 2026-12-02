@@ -16,8 +16,8 @@ from edcr.control_room.dependencies import (
     ControlRoomDataSource,
 )
 from edcr.control_room.protocol import (
-    ActivityLogEntry,
     ActivityLogAppendedEvent,
+    ActivityLogEntry,
     AnnouncementEvent,
     DataUpdatedEvent,
     RemoteObserverWebSocketConnectInfo,
@@ -29,9 +29,9 @@ from edcr.control_room.protocol import (
     validate_remote_observer_capabilities_payload,
 )
 from edcr.control_room.routine_stop import RoutineStopMode
-from edcr.control_room_state import CommandHistoryEntry
 from edcr.inara.trade_routes import TradeRoute
 from edcr.routing.types import Route
+
 from .target import ObserverServerTarget
 
 if TYPE_CHECKING:

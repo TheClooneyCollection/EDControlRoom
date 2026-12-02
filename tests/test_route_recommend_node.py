@@ -1,6 +1,5 @@
-from dataclasses import replace
-from types import SimpleNamespace
 import unittest
+from types import SimpleNamespace
 
 from edcr.config import TTSConfig
 from edcr.control_room.app import ControlRoomApp
@@ -15,7 +14,7 @@ from tests.test_control_room_server import (
     _base_data_read_model,
     _CommandHandlerRecorder,
 )
-from tests.test_route_recommend import row, recommendations
+from tests.test_route_recommend import recommendations, row
 
 
 class RecommendationNodeTests(unittest.TestCase):

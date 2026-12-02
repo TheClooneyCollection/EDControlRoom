@@ -1,11 +1,11 @@
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from json import loads
 from pathlib import Path
 from time import sleep
-from typing import Callable, Iterator
 
 from edcr.journal_events import (
     is_manual_launch_control_resumed_event,

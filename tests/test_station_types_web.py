@@ -1,9 +1,9 @@
 """Station markers resolve names through the authenticated HTTP and hub surfaces."""
 
+import unittest
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
 from edcr.eddn.store import EddnStore
 from edcr.hub.protocol import REQUEST_STATION_TYPES

@@ -6,15 +6,14 @@ from typing import Any, Protocol, TypeAlias
 from edcr.control_room import prompts as _prompts
 from edcr.control_room.protocol import (
     ActivityLogAppendedEvent,
+    ActivityLogEntry,
     AnnouncementEvent,
     ControlRoomEventSink,
     DataUpdatedEvent,
-    ActivityLogEntry,
 )
 from edcr.control_room.routine_stop import RoutineStopMode
 from edcr.inara.trade_routes import TradeRoute
 from edcr.routing.types import Route
-
 
 ControlRoomBackendEvent: TypeAlias = (
     ActivityLogAppendedEvent | AnnouncementEvent | DataUpdatedEvent

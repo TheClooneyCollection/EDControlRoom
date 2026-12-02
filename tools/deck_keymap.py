@@ -10,7 +10,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from edcr.binding_editor import apply_slot_change, parse_bindings_tree, write_bindings
-from edcr.config import ConfigError, DEFAULT_CONFIG_PATH
+from edcr.config import DEFAULT_CONFIG_PATH, ConfigError
 from edcr.deck_keymap import DECK_KEYMAP, plan_deck_keymap
 from edcr.runtime import build_runtime_context, load_config_with_fallback
 

@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import argparse
-from contextlib import closing
 import importlib
 import sqlite3
-from pathlib import Path
 import sys
 import time
-from typing import Callable
+from collections.abc import Callable
+from contextlib import closing
+from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:

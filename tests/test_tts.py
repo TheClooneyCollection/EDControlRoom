@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-import io
 import os
-from pathlib import Path
 import shutil
+import unittest
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
-import unittest
 
 from edcr.config import PiperVoiceConfig, TTSConfig
 from edcr.tts import (

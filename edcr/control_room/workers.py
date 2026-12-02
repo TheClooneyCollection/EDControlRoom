@@ -2,23 +2,24 @@ from __future__ import annotations
 
 import time
 import traceback
-from typing import Any, Callable, Protocol
+from collections.abc import Callable
+from typing import Any, Protocol
 
 from rich.markup import escape
 from textual.worker import get_current_worker
 
 from edcr.actions import ActionDispatchResult
 from edcr.control_room import error_text
-from edcr.control_room.haul_tracking import fail_haul_run
-from edcr.control_room.models import HaulStats
-from edcr.routines import RoutineResult
-from edcr.status import ShipStatus, read_status
 from edcr.control_room.failure_messages import (
     describe_routine_exception,
     describe_routine_failure,
 )
+from edcr.control_room.haul_tracking import fail_haul_run
+from edcr.control_room.models import HaulStats
 from edcr.progress_controls import ProgressShipControls
+from edcr.routines import RoutineResult
 from edcr.state import JournalWatcher
+from edcr.status import ShipStatus, read_status
 from edcr.timing import TimingSampler
 
 

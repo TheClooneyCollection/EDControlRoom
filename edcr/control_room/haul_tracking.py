@@ -1,26 +1,27 @@
 from __future__ import annotations
 
-import re
 import math
+import re
+from collections.abc import Callable
 from dataclasses import asdict
-from typing import Any, Callable, Protocol
+from typing import Any, Protocol
 
 from edcr.control_room.models import HaulStats, RuntimeUIState, ShipState
 from edcr.control_room.rendering import fmt_duration
 from edcr.control_room_state import ControlRoomState
 from edcr.haul_history import (
     WARNING_IDS,
-    begin_run,
     abort_run,
+    begin_run,
     close_run,
     record_event,
     snapshot_duration,
     utc_timestamp,
 )
+from edcr.haul_phase_times import PhaseTimes
 from edcr.routines import RoutineResult
 from edcr.status import ShipStatus
 from edcr.tts import AnnouncementId, format_credits_short
-from edcr.haul_phase_times import PhaseTimes
 
 _CREDIT_AMOUNT_RE = re.compile(
     r"(?P<amount>[+-]?\d+(?:[\d,]*\d)?(?:\.\d+)?)\s*"

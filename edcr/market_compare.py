@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from edcr.market_db import StoredPrices
 from edcr.recent_markets import MarketItem, MarketSnapshot, market_items
@@ -76,7 +76,7 @@ def pick_prices(snapshot: MarketSnapshot, stored: StoredPrices | None) -> Priced
         replace(item, name=names.get(item.commodity, item.name))
         for item in stored.items
     )
-    prices_at = datetime.fromtimestamp(stored.updated_at, timezone.utc).strftime(
+    prices_at = datetime.fromtimestamp(stored.updated_at, UTC).strftime(
         "%Y-%m-%dT%H:%M:%SZ"
     )
     return PricedMarket(snapshot.market_id, items, SOURCE_EDDN, prices_at)

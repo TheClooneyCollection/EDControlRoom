@@ -1,40 +1,32 @@
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, replace
-from datetime import datetime, timezone
-import shutil
-import tempfile
 import logging
-from pathlib import Path
+import shutil
 import socket
 import sys
+import tempfile
 import threading
 import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, replace
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 from urllib.request import urlopen
-from typing import TYPE_CHECKING, Any, Callable
 
 if TYPE_CHECKING:
     from edcr.market_snapshot import FileImport
 
 import uvicorn
 
+from edcr.ardent import ArdentLookup, httpx_fetch_json
+from edcr.config import with_hub_role
 from edcr.control_room import error_text
 from edcr.control_room.app import _ALL_ROUTINE_ACTIONS, DefaultVersionSource
-from edcr.control_room.server.app import build_observer_server_app, _server_hydrate_data
-from edcr.control_room.server.auth import SharedAccessTokenAuth
 from edcr.control_room.protocol.data_messages import hydrate_message
-from edcr.route_recommend_night import NightMode
-from edcr.route_recommend_node import RecommendationAnnouncer, RecommendationReceiver
-from edcr.route_recommend_service import RecommendationLoop
-from edcr.control_room.server.peer_recommendations import PeerRecommendations
-from edcr.control_room.server.recommendations import (
-    PeerRecommendationInputs,
-    recommendation_inputs,
-    query_recommendations,
-)
-from edcr.haul_search_config import load_haul_search_config
-from edcr.recent_markets import market_items
+from edcr.control_room.server.app import _server_hydrate_data, build_observer_server_app
+from edcr.control_room.server.auth import SharedAccessTokenAuth
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.control_room.server.host import HeadlessControlRoomHost
 from edcr.control_room.server.log_files import (
@@ -42,17 +34,23 @@ from edcr.control_room.server.log_files import (
     log_server_to_file,
     log_uvicorn_to_files,
 )
-from edcr.control_room_state import write_text_atomically
+from edcr.control_room.server.peer_recommendations import PeerRecommendations
+from edcr.control_room.server.recommendations import (
+    PeerRecommendationInputs,
+    query_recommendations,
+    recommendation_inputs,
+)
 from edcr.control_room.server.sink import (
     DataHydrateFanoutSink,
     FanoutControlRoomEventSink,
     ServerActivityLogSink,
 )
-from edcr.ardent import ArdentLookup, httpx_fetch_json
+from edcr.control_room_state import write_text_atomically
 from edcr.eddn.game_markets import import_game_markets_every
 from edcr.eddn.listener import open_zmq_socket
 from edcr.eddn.service import EddnService, EddnServiceHolder, start_eddn_service
 from edcr.haul_history import load_runs
+from edcr.haul_search_config import load_haul_search_config
 from edcr.hub.discovery import (
     BROWSE_S,
     KNOWN_HUB_FILE_NAME,
@@ -61,8 +59,10 @@ from edcr.hub.discovery import (
     advert_properties,
     bind_hosts,
     lan_browse,
-    lan_hosts as lan_hosts_with,
     zeroconf_advertise,
+)
+from edcr.hub.discovery import (
+    lan_hosts as lan_hosts_with,
 )
 from edcr.hub.history import CentralHistory, HubRuns
 from edcr.hub.nodes import HubSide, NodeRegistry, store_link_item
@@ -77,15 +77,22 @@ from edcr.hub.peer import (
 )
 from edcr.hub.relay import HubRelay, PeerRelay, node_state
 from edcr.hub.voice import HubVoice, callout_text, node_muter
-from edcr.platform.lan import local_ipv4_interfaces
 from edcr.journal_store import JournalStore
 from edcr.journal_sync import sync_journal_every
-from edcr.trip_time_fit import TripTimeModels, connect_read_only
-from edcr.recent_markets import load_recent_markets, record_market, watch_file
 from edcr.market_db import open_market_store, station_facts_writer
 from edcr.market_snapshot_refresh import start_snapshot_refresh
-from edcr.config import with_hub_role
+from edcr.platform.lan import local_ipv4_interfaces
+from edcr.recent_markets import (
+    load_recent_markets,
+    market_items,
+    record_market,
+    watch_file,
+)
+from edcr.route_recommend_night import NightMode
+from edcr.route_recommend_node import RecommendationAnnouncer, RecommendationReceiver
+from edcr.route_recommend_service import RecommendationLoop
 from edcr.runtime import build_runtime_context, load_config_with_fallback
+from edcr.trip_time_fit import TripTimeModels, connect_read_only
 from edcr.tts import NullSpeechBackend, PiperSpeechBackend, build_speech_backend
 from edcr.version import REPOSITORY_NAME, get_current_version
 
@@ -342,7 +349,7 @@ def serve_observer_mode(
                 return write_export_file(
                     eddn_config.database_file,
                     directory,
-                    now=lambda: datetime.now(timezone.utc),
+                    now=lambda: datetime.now(UTC),
                     include_services=include_services,
                 )
             except BaseException:

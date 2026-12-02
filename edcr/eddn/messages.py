@@ -12,7 +12,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from edcr.recent_markets import MarketSnapshot as GameMarket, commodity_key
+from edcr.recent_markets import MarketSnapshot as GameMarket
+from edcr.recent_markets import commodity_key
 
 COMMODITY_SCHEMA = "https://eddn.edcd.io/schemas/commodity/3"
 JOURNAL_SCHEMA = "https://eddn.edcd.io/schemas/journal/1"

@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
-import re
 
 AREA_WIDTH = len("control-room")
 LEGACY_SESSION_BASELINE = 133

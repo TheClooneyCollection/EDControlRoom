@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+import unittest
 from pathlib import Path
 from types import SimpleNamespace
-import unittest
 
 from edcr.config import PiperVoiceConfig
 from edcr.control_room.dependencies import LocalControlRoomDataSource

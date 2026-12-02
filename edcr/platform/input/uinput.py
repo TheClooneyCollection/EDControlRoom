@@ -10,7 +10,6 @@ from edcr.timing import TimingSampler
 from .base import InputController, InputTargetState
 from .scancodes import KEY_CODES, resolve_scancode
 
-
 # Linux evdev codes equal set-1 scan codes except for extended keys and F13-F15.
 _EVDEV_EXTENDED: dict[int, int] = {
     0x1C: 96,  # numpad_enter

@@ -1,19 +1,19 @@
 from __future__ import annotations
 
-from contextlib import redirect_stdout, redirect_stderr
-from dataclasses import asdict, FrozenInstanceError
-from datetime import datetime, timedelta, timezone
 import io
 import json
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import FrozenInstanceError, asdict
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-import unittest
 
 from edcr.haul_history import parse_window, summarize
 from tools.haul_stats import main
 
-UTC = timezone.utc
+UTC = UTC
 NOW = datetime(2026, 11, 9, 12, tzinfo=UTC)
 
 

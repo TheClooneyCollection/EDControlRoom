@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable, Iterable, Mapping
-from datetime import datetime, timezone
 import json
+import sys
+from collections.abc import Callable, Iterable, Mapping
+from datetime import UTC, datetime
 from pathlib import Path
 from queue import Empty, SimpleQueue
-import sys
 from threading import Thread
 from time import sleep
 
@@ -150,9 +150,7 @@ def main() -> int:
                 read_status=lambda: read_status_file(directory / "Status.json"),
                 read_new_events=tail.poll,
                 read_note=read_note,
-                now=lambda: datetime.now(timezone.utc).isoformat(
-                    timespec="milliseconds"
-                ),
+                now=lambda: datetime.now(UTC).isoformat(timespec="milliseconds"),
                 sleep=sleep,
                 emit=emit,
                 interval=0.2,

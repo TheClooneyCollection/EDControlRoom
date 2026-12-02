@@ -1,15 +1,16 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Iterable
+from typing import TYPE_CHECKING, Any
 
 from edcr.binding_lookup import BindingLookup, load_binding_lookup
 from edcr.config import (
-    AppConfig,
-    InputConfig,
     DEFAULT_CONFIG_PATH,
     EXAMPLE_CONFIG_PATH,
+    AppConfig,
+    InputConfig,
     load_config,
 )
 from edcr.timing import TimingSampler

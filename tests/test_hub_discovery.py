@@ -18,12 +18,12 @@ from edcr.hub.discovery import (
     dnssd_browse,
     lan_hosts,
 )
+from edcr.hub.peer import PeerLink
 from edcr.platform.lan import (
     hostname_interfaces,
     ifconfig_interfaces,
     preferred_addresses,
 )
-from edcr.hub.peer import PeerLink
 from tests.test_hub import HUB_NODE, PEER_NODE, QuietRelay, rig
 
 HOME = HubAdvert(

@@ -1,20 +1,20 @@
 """Service searches through HTTP and the peer link, without live network calls."""
 
+import unittest
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-import unittest
 from unittest.mock import patch
 
 from edcr.eddn.messages import StationInfo, SystemPosition
 from edcr.eddn.store import EddnStore
-from edcr.hub.protocol import HubUnreachable, REQUEST_NEAREST_SERVICES
+from edcr.hub.protocol import REQUEST_NEAREST_SERVICES, HubUnreachable
 from edcr.spansh_stations import SYSTEM_SEARCH_URL
-from tests.test_station_services import remote
 from tests.shared_loop import TestClient
 from tests.test_control_room_server import _base_data_read_model
-from tests.test_hub import server, TOKEN
+from tests.test_hub import TOKEN, server
+from tests.test_station_services import remote
 
 
 def unexpected_post(*args):

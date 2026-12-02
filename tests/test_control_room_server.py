@@ -1,16 +1,16 @@
 from __future__ import annotations
 
-from tests.fixtures.eddn import unexpected_eddn_start
-
 import asyncio
-from dataclasses import replace
 import logging
-import unittest
-import warnings
-from pathlib import Path
 import tempfile
 import threading
+import unittest
+import warnings
+from dataclasses import replace
+from pathlib import Path
 from unittest.mock import patch
+
+from tests.fixtures.eddn import unexpected_eddn_start
 
 warnings.filterwarnings(
     "ignore",
@@ -27,8 +27,6 @@ from edcr.config import (
     RuntimeConfig,
     TTSConfig,
 )
-from edcr.control_room.protocol.events import AnnouncementEvent
-from edcr.control_room.protocol.sink import ControlRoomEventSink
 from edcr.control_room.dependencies import (
     ActivityLogReadModel,
     CommandHistoryReadModel,
@@ -39,6 +37,8 @@ from edcr.control_room.dependencies import (
 )
 from edcr.control_room.models import HaulStats, MarketData, ShipState
 from edcr.control_room.protocol import ActivityLogEntry
+from edcr.control_room.protocol.events import AnnouncementEvent
+from edcr.control_room.protocol.sink import ControlRoomEventSink
 from edcr.control_room.server import app as server_app
 from edcr.control_room.server.app import (
     BROWSER_PROBE_URL_PATH,
@@ -58,8 +58,6 @@ from edcr.control_room.server.auth import SharedAccessTokenAuth
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.control_room.server.commands import ObserverSessionCommandHandler
 from edcr.control_room.server.host import HeadlessControlRoomHost
-from tests.shared_loop import TestClient
-from tests.test_control_room import _FakeVersionSource
 from edcr.control_room.server.sink import DataHydrateFanoutSink, ServerActivityLogSink
 from edcr.control_room.server.state import ControlRoomServerState
 from edcr.inara.trade_routes import TradeRoute, TradeRouteSearchResult
@@ -69,6 +67,8 @@ from edcr.runtime import ResolvedPath, RuntimeContext
 from edcr.timing import TimingChannelConfig, TimingConfig, TimingSampler
 from edcr.tts import AnnouncementId, NullSpeechBackend
 from tests.fakes import write_text_plain
+from tests.shared_loop import TestClient
+from tests.test_control_room import _FakeVersionSource
 
 
 def setUpModule() -> None:
@@ -1374,7 +1374,8 @@ class ControlRoomServerTests(unittest.TestCase):
         self,
     ) -> None:
         """Live 2026-11-14: Best deal showed yesterday's Chauhan Dock discount while EDDN had seen it end."""
-        from edcr.eddn.messages import CommodityPrice, MarketSnapshot as EddnMarket
+        from edcr.eddn.messages import CommodityPrice
+        from edcr.eddn.messages import MarketSnapshot as EddnMarket
         from edcr.eddn.store import EddnStore
         from edcr.market_compare import snapshot_epoch
         from edcr.recent_markets import record_market_json

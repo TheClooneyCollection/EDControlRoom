@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from time import sleep
-from typing import Callable
 
 from edcr.actions import ActionDispatchResult
 from edcr.routines._base import RoutineResult, SupportsEscapeControls

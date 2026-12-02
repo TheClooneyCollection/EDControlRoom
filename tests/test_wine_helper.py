@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from dataclasses import replace
 import json
-from pathlib import Path
+import subprocess
 import tempfile
 import unittest
-import subprocess
+from dataclasses import replace
+from pathlib import Path
 from unittest import mock
 
 from edcr.binding_lookup import KEY_ALIASES, normalize_internal_key_name
@@ -29,7 +29,6 @@ from edcr.platform.input.wine_helper import (
 )
 from edcr.timing import no_jitter_timing_sampler
 from tests.fixtures.wine_helper import helper_client, unexpected
-
 
 CONFIG = WineHelperConfig(
     wine_path="/Applications/CrossOver.app/Contents/SharedSupport/CrossOver/bin/wine",

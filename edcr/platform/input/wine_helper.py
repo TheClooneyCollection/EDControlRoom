@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from pathlib import Path, PurePosixPath
-from typing import BinaryIO, Protocol
 import json
 import os
 import posixpath
@@ -14,10 +11,14 @@ import socket
 import stat
 import subprocess
 import tempfile
+from collections.abc import Callable
+from pathlib import Path, PurePosixPath
 from threading import RLock
 from time import monotonic, sleep
+from typing import BinaryIO, Protocol
 
 from edcr.config import WineHelperConfig, validate_wine_helper
+
 from .base import InputTargetState
 from .scancodes import resolve_scancode
 

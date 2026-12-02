@@ -9,6 +9,7 @@ from edcr.control_room.models import (
     TradeRoutePickerState,
     TradeRoutesData,
 )
+from edcr.control_room.rendering import haul_panel_markup
 from edcr.control_room.view_models import (
     haul_panel_view_model,
     market_panel_view_model,
@@ -16,7 +17,6 @@ from edcr.control_room.view_models import (
     trade_route_picker_view_model,
 )
 from edcr.haul_history import TodayHaulTotals
-from edcr.control_room.rendering import haul_panel_markup
 from edcr.inara.trade_routes import TradeRoute
 
 

@@ -5,8 +5,8 @@ import unittest
 from types import SimpleNamespace
 
 from edcr.actions import ActionDispatchResult
-from edcr.routines.docking import undock
 from edcr.routines.callbacks import noop_announce, noop_progress
+from edcr.routines.docking import undock
 from tests.fakes import FakeShipControls, FakeWatcher
 
 

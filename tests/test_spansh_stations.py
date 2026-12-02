@@ -1,13 +1,13 @@
 """Spansh requests and market offers through a fake JSON transport."""
 
-from dataclasses import replace
 import unittest
+from dataclasses import replace
 
 from edcr.cheapest_markets import CheapestQuery
 from edcr.spansh_stations import (
+    SEARCH_URL,
     SYSTEM_SEARCH_URL,
     lookup_system_coordinates,
-    SEARCH_URL,
     search_cheapest,
     spansh_search_body,
 )

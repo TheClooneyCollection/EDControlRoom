@@ -30,7 +30,6 @@ from tests.test_control_room_server import (
 )
 from tests.test_hub import (
     GALILEO,
-    HUB_TOKEN,
     PEER_NODE,
     SOL,
     TOKEN,
@@ -316,14 +315,14 @@ class RelayTests(unittest.TestCase):
             )
 
     def test_recommendation_link_frame_updates_node_hydrate_and_speaks_once(self):
+        from edcr.control_room.server.app import _server_hydrate_data
+        from edcr.control_room.server.commands import trade_route_from_payload
+        from edcr.route_recommend import RouteRecommendSettings
         from edcr.route_recommend_node import (
             RecommendationAnnouncer,
             RecommendationReceiver,
         )
-        from edcr.route_recommend import RouteRecommendSettings
-        from edcr.control_room.server.app import _server_hydrate_data
-        from edcr.control_room.server.commands import trade_route_from_payload
-        from tests.test_route_recommend import row, recommendations
+        from tests.test_route_recommend import recommendations, row
 
         state = self.peer_broker.server_state
         hydrated, spoken = [], []
@@ -374,8 +373,8 @@ class RelayTests(unittest.TestCase):
         ).start()
         from edcr.control_room.server.peer_recommendations import PeerRecommendations
         from edcr.route_recommend import RouteRecommendSettings
-        from tests.test_route_recommend import row, recommendations
         from tests.test_peer_recommendations import rendered
+        from tests.test_route_recommend import recommendations, row
 
         owned = PeerRecommendations(
             settings=RouteRecommendSettings(),
@@ -467,8 +466,8 @@ class RelayTests(unittest.TestCase):
     def test_dismiss_refreshes_all_hub_pages_for_peer_but_not_peer_state(self):
         from edcr.control_room.server.peer_recommendations import PeerRecommendations
         from edcr.route_recommend import RouteRecommendSettings
-        from tests.test_route_recommend import row, recommendations
         from tests.test_peer_recommendations import rendered
+        from tests.test_route_recommend import recommendations, row
 
         owned = PeerRecommendations(
             settings=RouteRecommendSettings(),
@@ -525,7 +524,7 @@ class RelayTests(unittest.TestCase):
         ).start()
         from edcr.control_room.server.peer_recommendations import PeerRecommendations
         from edcr.route_recommend import RouteRecommendSettings
-        from tests.test_route_recommend import row, recommendations
+        from tests.test_route_recommend import recommendations, row
 
         owned = PeerRecommendations(
             settings=replace(RouteRecommendSettings(), deliver_to_peers=True),

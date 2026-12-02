@@ -20,21 +20,20 @@ from edcr.multi_leg_haul import (
 )
 from edcr.routines import RoutineResult
 from edcr.routines.callbacks import noop_announce, noop_progress
+from edcr.routines.haul_multi_leg import (
+    _wait_for_arrival_or_approach_event,
+)
+from edcr.routines.haul_multi_leg import (
+    multi_leg_haul as _multi_leg_haul,
+)
 from edcr.routines.haul_support import (
     HaulMarketSettings,
-    HaulRuntime,
     HaulTravelSettings,
     build_haul_runtime,
     build_haul_timing,
 )
-from edcr.routines.haul_multi_leg import (
-    Phase,
-    _wait_for_arrival_or_approach_event,
-    multi_leg_haul as _multi_leg_haul,
-)
 from edcr.tts import AnnouncementId
 from tests.fakes import FakeShipControls, FakeWatcher
-
 
 _DEFAULTS = default_haul_routine_defaults()
 

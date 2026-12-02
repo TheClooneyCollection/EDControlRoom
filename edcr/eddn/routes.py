@@ -9,10 +9,10 @@ lists a sell price for, even its own exports showing a demand of 1.
 from __future__ import annotations
 
 import math
-from collections import Counter
 import sqlite3
+from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Iterable
 
 PAD_ORDER = {"S": 1, "M": 2, "L": 3}
 # Pad size by station type when no Docked event reported the pads yet.

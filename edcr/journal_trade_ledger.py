@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime, timezone
 import json
-from pathlib import Path
 import re
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 _JOURNAL_NAME = re.compile(r"Journal\.(\d{4}-\d{2}-\d{2}T\d{6})\.\d+\.log$")
@@ -79,7 +79,7 @@ def _timestamp(value: object) -> datetime:
     result = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if result.utcoffset() is None:
         raise ValueError("Missing timestamp timezone")
-    return result.astimezone(timezone.utc)
+    return result.astimezone(UTC)
 
 
 def _amount(value: object) -> int | None:
@@ -110,7 +110,7 @@ def journal_trade_ledger(
             if match:
                 try:
                     stamp = datetime.strptime(match[1], "%Y-%m-%dT%H%M%S").replace(
-                        tzinfo=timezone.utc
+                        tzinfo=UTC
                     )
                 except ValueError:
                     continue

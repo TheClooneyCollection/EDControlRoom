@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, Protocol
+from typing import Protocol
 
 from rich.markup import escape
 
@@ -13,10 +14,9 @@ from edcr.control_room_state import (
     load_control_room_state,
     save_control_room_state,
 )
-
+from edcr.haul_history import abort_run, append_run, snapshot_duration, utc_timestamp
 from edcr.haul_phase_times import PhaseTimes
 from edcr.haul_stats_cache import TodayHaulCache
-from edcr.haul_history import abort_run, append_run, snapshot_duration, utc_timestamp
 
 
 class PersistenceHost(Protocol):

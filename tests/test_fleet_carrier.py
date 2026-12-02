@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from dataclasses import replace
 import json
 import sqlite3
 import unittest
+from dataclasses import replace
 
 from edcr.fleet_carrier import (
     CarrierFuel,

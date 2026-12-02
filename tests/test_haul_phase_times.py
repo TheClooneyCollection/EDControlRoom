@@ -1,5 +1,5 @@
-from copy import deepcopy
 import unittest
+from copy import deepcopy
 
 from edcr.haul_phase_times import PhaseTimes
 

@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import tomllib
+from pathlib import Path
 
 from edcr.config import _load_default_controls_table, _upsert_toml_line
-
 
 FIELDS = (
     ("undock.launch_retry_attempts", "Launch retries after first press (0 disables)"),

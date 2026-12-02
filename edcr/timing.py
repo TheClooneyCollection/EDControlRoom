@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import dataclass
 import math
 import random
+from collections.abc import Callable
+from dataclasses import dataclass
 from time import sleep as _default_sleep
-
 
 VALID_TIMING_DISTRIBUTIONS = {"log_normal"}
 

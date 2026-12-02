@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
 
-from edcr.routines._base import SupportsRoutineControls, SupportsPollEvents
+from edcr.routines._base import SupportsPollEvents, SupportsRoutineControls
 from edcr.routines.callbacks import AnnouncementCallback, ProgressCallback
 
 

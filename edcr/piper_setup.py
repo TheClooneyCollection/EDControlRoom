@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Iterable, Mapping
 
 # Pinned so a piper-tts CLI change cannot silently break `PiperSpeechBackend`.
 PIPER_TTS_PACKAGE = "piper-tts==1.8.0"

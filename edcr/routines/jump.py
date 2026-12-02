@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from time import monotonic
-from typing import Callable
 
 from edcr.actions import ActionDispatchResult
 from edcr.routines._base import (

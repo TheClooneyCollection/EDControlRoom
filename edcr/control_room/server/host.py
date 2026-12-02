@@ -2,12 +2,11 @@ from __future__ import annotations
 
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
 
 from rich.markup import escape
 
-from edcr.control_room import bootstrap as _bootstrap
 from edcr.control_room.app import ControlRoomApp, VersionSource
 from edcr.control_room.history import now_iso
 from edcr.control_room.routine_stop import RoutineStopMode
@@ -18,7 +17,6 @@ from edcr.routing.types import Route
 from edcr.runtime import RuntimeContext
 from edcr.state import JournalWatcher
 from edcr.tts import SpeechBackend, TTSAnnouncer
-
 
 _CLIENT_LOCAL_REMOTE_VERBS = {
     "?",

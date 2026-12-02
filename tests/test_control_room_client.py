@@ -1,9 +1,9 @@
 from __future__ import annotations
 
+import unittest
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
-import unittest
 from unittest.mock import patch
 
 from edcr.config import (
@@ -16,7 +16,6 @@ from edcr.config import (
     TTSConfig,
 )
 from edcr.control_room.app import ControlRoomApp
-from tests.test_control_room import _CachedThemeVariables, _FakeVersionSource
 from edcr.control_room.client.backend import (
     RemoteObserverBackend,
     RemoteObserverDataSource,
@@ -24,39 +23,39 @@ from edcr.control_room.client.backend import (
     _validate_remote_observer_capabilities,
 )
 from edcr.control_room.client.connect import connect_observer_mode
-from edcr.control_room.dependencies import (
-    ActivityLogReadModel,
-    CommandHistoryReadModel,
-    ControlRoomDataReadModel,
-    RoutineReadModel,
-    ServerStatusReadModel,
-    SessionReadModel,
-    ControlRoomDependencies,
-)
-from edcr.control_room_state import CommandHistoryEntry
-from tests.fakes import write_text_plain
-from edcr.control_room import commands as control_room_commands
 from edcr.control_room.client.target import (
     ObserverServerTarget,
     parse_observer_server_target,
 )
+from edcr.control_room.dependencies import (
+    ActivityLogReadModel,
+    CommandHistoryReadModel,
+    ControlRoomDataReadModel,
+    ControlRoomDependencies,
+    RoutineReadModel,
+    ServerStatusReadModel,
+    SessionReadModel,
+)
 from edcr.control_room.models import HaulStats, MarketData, ShipState
 from edcr.control_room.protocol import (
     ACCESS_TOKEN_QUERY_PARAMETER,
-    ActivityLogEntry,
-    ActivityLogAppendedEvent,
     AUTHENTICATION_SCHEME_BEARER_TOKEN,
-    DataUpdatedEvent,
     REQUIRED_AUTHENTICATION_TRANSPORTS,
+    ActivityLogAppendedEvent,
+    ActivityLogEntry,
+    DataUpdatedEvent,
     RemoteObserverWebSocketConnectInfo,
     build_remote_observer_capabilities_payload,
     build_remote_observer_websocket_connect_info,
     event_from_message,
     hydrate_message,
 )
+from edcr.control_room_state import CommandHistoryEntry
 from edcr.inara.trade_routes import TradeRoute, TradeRouteSearchResult
 from edcr.runtime import ResolvedPath, RuntimeContext
 from edcr.timing import TimingChannelConfig, TimingConfig, TimingSampler
+from tests.fakes import write_text_plain
+from tests.test_control_room import _CachedThemeVariables, _FakeVersionSource
 
 
 def _make_timing_config() -> TimingConfig:

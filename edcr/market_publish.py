@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
+import json
+import shutil
+import sqlite3
 from collections.abc import Callable, Mapping
 from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import datetime
-import json
 from pathlib import Path
-import shutil
-import sqlite3
 from typing import Protocol
 
 from edcr.market_snapshot import Manifest, prune_snapshots, write_snapshot

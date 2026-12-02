@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 from edcr.actions import ActionDispatchResult
 from edcr.ship_controls import ShipControls

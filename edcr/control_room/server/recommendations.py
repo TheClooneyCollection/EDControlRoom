@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+import sqlite3
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
-import sqlite3
-from typing import Any, Mapping
-from collections.abc import Callable
+from typing import Any
 
 from edcr.control_room.server.route_inputs import with_ship_laden_range
 from edcr.eddn.route_query import parse_route_query, run_route_query

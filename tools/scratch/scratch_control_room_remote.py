@@ -4,8 +4,8 @@ import argparse
 import asyncio
 import json
 import sys
-from typing import Any
 from pathlib import Path
+from typing import Any
 
 import httpx
 import websockets
@@ -144,7 +144,7 @@ async def _watch_session(
                 break
             try:
                 raw = await asyncio.wait_for(websocket.recv(), timeout=remaining)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 break
             message = json.loads(raw)
             message_type = message.get("message_type", "<unknown>")

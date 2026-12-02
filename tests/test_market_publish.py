@@ -1,21 +1,21 @@
-from contextlib import closing, contextmanager, redirect_stderr, redirect_stdout
-from dataclasses import replace
-from datetime import datetime, timezone
 import io
 import json
 import os
-from pathlib import Path
 import sys
+import unittest
+from contextlib import closing, contextmanager, redirect_stderr, redirect_stdout
+from dataclasses import replace
+from datetime import UTC, datetime
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-import unittest
 
 from edcr.eddn.messages import CommodityPrice, MarketSnapshot
 from edcr.eddn.store import EddnStore
 from edcr.market_publish import PublishSettings, Upload, boto3_uploader, publish
 from tools.market_snapshot import main
 
-NOW = datetime(2026, 11, 15, 12, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 15, 12, tzinfo=UTC)
 ENV = {
     "EDCR_SNAPSHOT_ENDPOINT_URL": "https://placeholder.invalid",
     "EDCR_SNAPSHOT_BUCKET": "test-bucket",

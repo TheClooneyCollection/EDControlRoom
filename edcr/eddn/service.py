@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
-from typing import Any, Callable
+from typing import Any
 
 from edcr.config import EddnConfig
 from edcr.eddn.listener import EddnListener, EddnListenerStats, EddnSocket

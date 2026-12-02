@@ -1,18 +1,18 @@
-from contextlib import redirect_stdout
-from dataclasses import asdict, FrozenInstanceError
-from datetime import datetime, timezone
 import io
 import json
+import unittest
+from contextlib import redirect_stdout
+from dataclasses import FrozenInstanceError, asdict
+from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
-from edcr.journal_trade_ledger import journal_trade_ledger
 from edcr.control_room.rendering import journal_ledger_lines
+from edcr.journal_trade_ledger import journal_trade_ledger
 from tools.haul_stats import main
 
-SINCE = datetime(2026, 11, 9, tzinfo=timezone.utc)
-UNTIL = datetime(2026, 11, 9, 1, tzinfo=timezone.utc)
+SINCE = datetime(2026, 11, 9, tzinfo=UTC)
+UNTIL = datetime(2026, 11, 9, 1, tzinfo=UTC)
 
 
 def event(name, stamp, **values):

@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from tests.fixtures.eddn import unexpected_eddn_start
-
-from datetime import datetime, timezone
 import json
-from pathlib import Path
 import tempfile
 import unittest
 import warnings
+from datetime import UTC, datetime
+from pathlib import Path
+
+from tests.fixtures.eddn import unexpected_eddn_start
 
 warnings.filterwarnings(
     "ignore",
@@ -20,19 +20,19 @@ from edcr.control_room.server.app import build_observer_server_app
 from edcr.control_room.server.auth import SharedAccessTokenAuth
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.eddn.routes import TimeModel
-from tests.shared_loop import TestClient
 from edcr.journal_store import JournalLine, JournalStore
 from edcr.trip_time_fit import (
+    Leg,
+    Stop,
     TripTimeModels,
     connect_read_only,
     fit_legs,
     read_legs,
-    Leg,
-    Stop,
 )
+from tests.shared_loop import TestClient
 
 DAY = 86400.0
-NOW = datetime(2026, 11, 13, 12, tzinfo=timezone.utc).timestamp()
+NOW = datetime(2026, 11, 13, 12, tzinfo=UTC).timestamp()
 # The pilot's real times, which the configured defaults do not match.
 TRUE = TimeModel(
     docked_s=120.0,
@@ -58,9 +58,7 @@ class Journal:
     def event(self, name: str, after_s: float = 0.0, **fields) -> None:
         self.at += after_s
         self.line += 1
-        stamp = datetime.fromtimestamp(self.at, timezone.utc).strftime(
-            "%Y-%m-%dT%H:%M:%SZ"
-        )
+        stamp = datetime.fromtimestamp(self.at, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         text = json.dumps({"timestamp": stamp, "event": name, **fields})
         self.lines.append(JournalLine(self.line, text))
 

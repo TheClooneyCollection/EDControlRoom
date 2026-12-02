@@ -1,7 +1,7 @@
 import json
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
 from tools.probe_gui_focus import JournalTail, probe_lines, read_status_file, run_probe
 

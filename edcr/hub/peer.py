@@ -11,10 +11,11 @@ import json
 import sqlite3
 import threading
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Callable, Protocol
+from typing import Any, Protocol
 from urllib.parse import urlparse
 
 from edcr.eddn.messages import EddnUpdate
@@ -81,7 +82,7 @@ def iso_utc(seconds: float | None) -> str | None:
     if seconds is None:
         return None
     return (
-        datetime.fromtimestamp(seconds, timezone.utc)
+        datetime.fromtimestamp(seconds, UTC)
         .isoformat(timespec="seconds")
         .replace("+00:00", "Z")
     )

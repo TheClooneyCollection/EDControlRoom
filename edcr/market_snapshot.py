@@ -6,24 +6,23 @@ privacy comes from the source database, not from stripping records here.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from contextlib import closing
-from datetime import datetime, timezone
-from dataclasses import dataclass
 import gzip
 import hashlib
 import json
-from pathlib import Path
 import shutil
 import sqlite3
 import zlib
-from tempfile import TemporaryDirectory, NamedTemporaryFile
+from collections.abc import Callable
+from contextlib import closing
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from time import perf_counter
-from urllib.parse import urljoin
 from typing import ContextManager, Protocol, TypedDict, cast
+from urllib.parse import urljoin
 
 from edcr.eddn.store import SCHEMA_VERSION, SnapshotImport, migrate_file
-
 
 MAX_UNCOMPRESSED_BYTES = 4 * 1024**3
 
@@ -40,7 +39,7 @@ class Manifest(TypedDict):
 
 
 def _utc(value: datetime) -> str:
-    return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 def write_snapshot(
@@ -50,7 +49,7 @@ def write_snapshot(
     created = now()
     if created.utcoffset() is None:
         raise ValueError("Snapshot time must include a timezone")
-    filename = f"markets-{created.astimezone(timezone.utc):%Y%m%dT%H%MZ}.sqlite3.gz"
+    filename = f"markets-{created.astimezone(UTC):%Y%m%dT%H%MZ}.sqlite3.gz"
     out_dir.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=".market-snapshot-", dir=out_dir) as tmp:
         frozen = Path(tmp) / "markets.sqlite3"
@@ -88,7 +87,7 @@ def write_snapshot(
             created_at=_utc(created),
             newest_market_at=None
             if newest is None
-            else _utc(datetime.fromtimestamp(newest, timezone.utc)),
+            else _utc(datetime.fromtimestamp(newest, UTC)),
             markets=markets,
             prices=prices,
             bytes=compressed.stat().st_size,

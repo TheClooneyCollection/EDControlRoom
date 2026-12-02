@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
 import sqlite3
 import tempfile
 import threading
-from types import SimpleNamespace
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import httpx

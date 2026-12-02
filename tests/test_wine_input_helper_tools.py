@@ -1,12 +1,12 @@
 """Operator build/install flows, with no Wine launch or real bottle access."""
 
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 
-from tools.build_wine_input_helper import build_helper, ROOT
+from tools.build_wine_input_helper import ROOT, build_helper
 from tools.install_wine_input_helper import install_helper
 
 

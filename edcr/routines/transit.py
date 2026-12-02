@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum, auto
 from pathlib import Path
-from typing import Callable, Protocol
+from typing import Protocol
 
 from edcr.actions import ActionDispatchResult
 from edcr.routines._base import (

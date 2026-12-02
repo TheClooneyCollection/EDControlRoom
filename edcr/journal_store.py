@@ -9,10 +9,10 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Iterable
 
 # Chat and the friends list help no analysis and are the only private content in a journal.
 SKIPPED_EVENTS = frozenset({"ReceiveText", "SendText", "Friends"})
@@ -69,7 +69,7 @@ class JournalStore:
         self._db.commit()
 
     @classmethod
-    def open(cls, path: Path) -> "JournalStore":
+    def open(cls, path: Path) -> JournalStore:
         path.parent.mkdir(parents=True, exist_ok=True)
         # The journal sync thread and the hub link both write.
         connection = sqlite3.connect(path, check_same_thread=False)

@@ -6,7 +6,6 @@ from pathlib import Path
 
 from edcr.control_room.protocol import SUPPORTED_MESSAGE_TYPES
 
-
 _SCHEMA_PATH = (
     Path(__file__).resolve().parent.parent
     / "docs"

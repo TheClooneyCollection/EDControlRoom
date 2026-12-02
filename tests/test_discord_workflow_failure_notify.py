@@ -4,8 +4,8 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from urllib import error
 from unittest.mock import patch
+from urllib import error
 
 from tools.discord_workflow_failure_notify import (
     NotificationContext,

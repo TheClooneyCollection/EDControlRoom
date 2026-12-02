@@ -5,9 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from edcr.cargo_manifest import read_cargo_inventory as read_cargo_inventory_with_retry
 from rich.markup import escape
 
+from edcr.cargo_manifest import read_cargo_inventory as read_cargo_inventory_with_retry
 from edcr.control_room import error_text
 from edcr.control_room.history import now_iso
 from edcr.control_room.interfaces import TradeHost

@@ -1,16 +1,18 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from math import isfinite, log1p
 from pathlib import Path
 from time import monotonic, sleep
-from typing import Callable
 
+from edcr.actions import ActionDispatchResult
 from edcr.cargo_manifest import (
     cargo_item_matches_commodity,
+)
+from edcr.cargo_manifest import (
     read_cargo_inventory as read_cargo_inventory_with_retry,
 )
-from edcr.actions import ActionDispatchResult
 from edcr.config import MarketBuyHoldSegmentConfig
 from edcr.routines._base import (
     RoutineResult,

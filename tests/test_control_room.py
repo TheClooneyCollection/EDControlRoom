@@ -1,21 +1,23 @@
 from __future__ import annotations
 
-import asyncio
-from collections.abc import Callable
-from dataclasses import replace
-from functools import cache
 import io
 import json
 import os
 import shutil
 import tempfile
 import unittest
+from collections.abc import Callable
+from dataclasses import replace
+from datetime import UTC
+from functools import cache
 from pathlib import Path
 from unittest.mock import patch
 
+from rich.text import Text
+
 from control_room import (
-    ControlRoomApp,
     _ALL_ROUTINE_ACTIONS,
+    ControlRoomApp,
     _build_log_text,
     _cargo_summary_lines,
     main,
@@ -32,25 +34,24 @@ from edcr.config import (
     RuntimeConfig,
     TTSConfig,
 )
-from edcr.control_room import error_text
 from edcr.control_room import commands as control_room_commands
+from edcr.control_room import error_text
 from edcr.control_room import prompts as control_room_prompts
+from edcr.control_room import rendering as control_room_rendering
 from edcr.control_room.app import (
+    _JOURNAL_ARTIFACT_LOG_FLUSH_EVERY,
     DEFAULT_OBSERVER_ACCESS_TOKEN,
     ActivityLog,
-    _JOURNAL_ARTIFACT_LOG_FLUSH_EVERY,
     _detect_lan_host,
     _detect_lan_hosts,
     _no_lan_hosts,
 )
 from edcr.control_room.backend import ControlRoomBackendEventHandler
-from edcr.platform.input.wine_helper import FOCUS_FAILED_MESSAGE, FocusFailed
+from edcr.control_room.events import apply_ship_event
 from edcr.control_room.failure_messages import (
     describe_routine_exception,
     describe_routine_failure,
 )
-from edcr.control_room.events import apply_ship_event
-from edcr.control_room import rendering as control_room_rendering
 from edcr.control_room.haul_tracking import parse_credit_amount
 from edcr.control_room.models import (
     HaulStats,
@@ -59,24 +60,22 @@ from edcr.control_room.models import (
     ShipState,
     TradeRoutesData,
 )
-from edcr.control_room.protocol import ActivityLogEntry
-from edcr.control_room_state import CommandHistoryEntry
-from tests.fakes import write_text_plain
-from edcr.routines import RoutineResult
-from edcr.runtime import ResolvedPath, RuntimeContext
-from edcr.timing import TimingChannelConfig, TimingConfig, TimingSampler
-from edcr.tts import AnnouncementId, NullSpeechBackend, PiperSpeechBackend, TTSAnnouncer
 from edcr.control_room.workers import (
     PendingRoutineCancelled,
     RoutineCancelled,
     run_routine_thread,
 )
+from edcr.control_room_state import CommandHistoryEntry
 from edcr.haul_config import DEFAULT_HAUL_CONFIG_PATH
 from edcr.inara.trade_routes import TradeRoute, TradeRouteSearchResult
 from edcr.platform.input.base import InputTargetState
+from edcr.platform.input.wine_helper import FOCUS_FAILED_MESSAGE, FocusFailed
+from edcr.routines import RoutineResult
+from edcr.runtime import ResolvedPath, RuntimeContext
+from edcr.timing import TimingChannelConfig, TimingConfig, TimingSampler
+from edcr.tts import AnnouncementId, NullSpeechBackend, PiperSpeechBackend, TTSAnnouncer
 from edcr.version import GitHubRelease
-from rich.text import Text
-from textual.widgets import Static
+from tests.fakes import write_text_plain
 
 
 def setUpModule() -> None:
@@ -4482,8 +4481,8 @@ class ControlRoomDispatchTests(unittest.TestCase):
     ) -> None:
         from edcr.control_room.dependencies import LocalControlRoomDataSource
         from edcr.control_room.protocol.data_messages import (
-            hydrate_message,
             data_read_model_from_message,
+            hydrate_message,
         )
 
         self._start_timer_test_haul(100.0)
@@ -4524,8 +4523,8 @@ class ControlRoomDispatchTests(unittest.TestCase):
         from edcr.control_room.dependencies import LocalControlRoomDataSource
         from edcr.control_room.haul_tracking import set_routine_haul_phase
         from edcr.control_room.protocol.data_messages import (
-            hydrate_message,
             data_read_model_from_message,
+            hydrate_message,
         )
 
         for tracking in (False, True):
@@ -6356,9 +6355,9 @@ class HaulRunHistoryTests(unittest.TestCase):
         self.assertEqual(len(self.rows()), 1)
 
     def test_appended_run_invalidates_today_cache(self) -> None:
-        from datetime import datetime, timezone
+        from datetime import datetime
 
-        now = datetime(2026, 11, 7, 13, tzinfo=timezone.utc)
+        now = datetime(2026, 11, 7, 13, tzinfo=UTC)
         cache = self.app._haul_history_cache
         self.assertEqual(cache.current(self.path, now=now).count, 0)
         self.complete()
@@ -6449,7 +6448,6 @@ class HaulRunHistoryTests(unittest.TestCase):
         )
 
     def test_reader_skips_torn_invalid_lines_and_deduplicates_retries(self) -> None:
-        import json
         from edcr.haul_history import append_run, load_runs
 
         self.complete()
@@ -6624,7 +6622,8 @@ class HaulStatsCommandTests(unittest.TestCase):
         self.assertIn("no haul runs recorded yet", "\n".join(self.app.logged))
 
     def test_stats_includes_journal_trades_when_no_runs_were_recorded(self):
-        from datetime import datetime, timezone
+        from datetime import datetime
+
         from edcr.control_room.commands import cmd_stats
 
         path = Path(self.directory.name) / "Journal.2026-11-01T100000.01.log"
@@ -6641,14 +6640,14 @@ class HaulStatsCommandTests(unittest.TestCase):
             )
             + "\n"
         )
-        cmd_stats(self.app, "all", now=datetime(2026, 11, 2, tzinfo=timezone.utc))
+        cmd_stats(self.app, "all", now=datetime(2026, 11, 2, tzinfo=UTC))
         output = "\n".join(self.app.logged)
         self.assertIn("no haul runs recorded yet", output)
         self.assertIn("All trading (journal)", output)
         self.assertIn("sell margin 30 CR", output)
         self.app._journal_dir = None
         self.app.logged.clear()
-        cmd_stats(self.app, "all", now=datetime(2026, 11, 2, tzinfo=timezone.utc))
+        cmd_stats(self.app, "all", now=datetime(2026, 11, 2, tzinfo=UTC))
         self.assertIn(
             "[dim]All trading (journal): unavailable", "\n".join(self.app.logged)
         )
@@ -6660,7 +6659,8 @@ class HaulStatsCommandTests(unittest.TestCase):
         self.assertIn("completed runs only", "\n".join(self.app.logged))
 
     def test_populated_summary_keeps_aborted_and_expected_values_separate(self):
-        from datetime import datetime, timezone
+        from datetime import datetime
+
         from edcr.control_room.commands import cmd_stats
 
         rows = [
@@ -6686,7 +6686,7 @@ class HaulStatsCommandTests(unittest.TestCase):
         self.path.write_text(
             "\n".join(json.dumps(row) for row in rows) + "\ninvalid\n", encoding="utf-8"
         )
-        cmd_stats(self.app, "all", now=datetime(2026, 11, 2, tzinfo=timezone.utc))
+        cmd_stats(self.app, "all", now=datetime(2026, 11, 2, tzinfo=UTC))
         output = "\n".join(self.app.logged)
         for expected in (
             "Completed: 1 runs | profit 50 CR",

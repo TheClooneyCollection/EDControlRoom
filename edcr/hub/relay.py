@@ -20,14 +20,15 @@ from __future__ import annotations
 
 import itertools
 import threading
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from typing import Any, Callable
+from typing import Any
 
 from edcr.control_room.server.messages import protocol_message
-from edcr.route_recommend import RouteRecommendations
 from edcr.hub.peer import NodeHello
 from edcr.hub.protocol import LinkReply
 from edcr.hub.voice import CALLOUT_FRAME, VOICE_MUTE_FRAME, callout_text
+from edcr.route_recommend import RouteRecommendations
 
 # The page reads a hub relays to the node a page looks at; everything else the hub answers itself.
 NODE_READS = frozenset(

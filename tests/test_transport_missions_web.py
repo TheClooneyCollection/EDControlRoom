@@ -1,7 +1,7 @@
-from pathlib import Path
 import shutil
 import subprocess
 import unittest
+from pathlib import Path
 
 
 class TransportMissionsWebTests(unittest.TestCase):

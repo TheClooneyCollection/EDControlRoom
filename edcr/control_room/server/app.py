@@ -1,26 +1,27 @@
 from __future__ import annotations
 
-from edcr.control_room.server.route_inputs import with_ship_laden_range
-
 import asyncio
-from contextlib import closing
-from dataclasses import asdict, dataclass, replace
-from datetime import datetime
 import json
 import logging
 import math
-from pathlib import Path
 import shlex
 import shutil
-import tempfile
 import socket
 import sqlite3
+import tempfile
 import threading
 import time
+from collections.abc import Awaitable, Callable, Mapping
+from contextlib import closing
+from dataclasses import asdict, dataclass, replace
+from datetime import datetime
+from pathlib import Path
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any, Awaitable, Callable, Mapping
+from typing import TYPE_CHECKING, Any
 
 import httpx
+
+from edcr.control_room.server.route_inputs import with_ship_laden_range
 
 if TYPE_CHECKING:
     from edcr.market_snapshot import FileImport
@@ -34,13 +35,7 @@ from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Respon
 from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from edcr.eddn.route_query import (
-    RouteQueryError,
-    laden_jump_range,
-    parse_route_query,
-    resolve_route_params,
-    run_route_query,
-)
+from edcr import fleet_carrier
 from edcr.cheapest_markets import (
     CheapestResult,
     UnknownSystemError,
@@ -50,43 +45,61 @@ from edcr.cheapest_markets import (
     parse_cheapest_query,
     query_hub_store,
 )
-from edcr.ship_types import ship_pad_size, ship_type_name
-from edcr.station_services import (
-    SERVICE_LABELS,
-    parse_service_query,
-    query_hub_services,
-    merge_stations,
-    services_payload,
-)
-from edcr.spansh_stations import (
-    PostJson,
-    lookup_system_coordinates,
-    post_json,
-    search_cheapest,
-    search_service,
-)
-from edcr.control_room.server.input_timing import timing_payload, save_input_timing
 from edcr.config import (
     TIME_MODEL_SOURCES,
     ConfigError,
     save_eddn_enabled,
     save_time_model,
 )
-from edcr.eddn.routes import SURFACE_TYPES, TimeModel
-from edcr.trip_time_fit import (
-    FitShip,
-    TripTimeModels,
-    model_from_payload,
-    parse_fit_ship,
+from edcr.control_room.haul_tracking import parse_credit_amount
+from edcr.control_room.protocol import (
+    ACCESS_TOKEN_QUERY_PARAMETER,
+    build_announcement_event,
+    build_remote_observer_capabilities_payload,
+    hydrate_message,
 )
-from edcr.haul_history import load_runs, parse_window, summarize
-from edcr import fleet_carrier
+from edcr.control_room.protocol import (
+    SUPPORTED_COMMAND_MESSAGE_TYPES as SUPPORTED_COMMAND_MESSAGE_TYPES,
+)
+from edcr.control_room.protocol import (
+    SUPPORTED_EVENT_MESSAGE_TYPES as SUPPORTED_EVENT_MESSAGE_TYPES,
+)
+from edcr.control_room.protocol import (
+    SUPPORTED_MESSAGE_TYPES as SUPPORTED_MESSAGE_TYPES,
+)
+from edcr.control_room.protocol import (
+    SUPPORTED_RESPONSE_MESSAGE_TYPES as SUPPORTED_RESPONSE_MESSAGE_TYPES,
+)
+from edcr.control_room.protocol.data_messages import (
+    CONTROL_ROOM_HYDRATE,
+    control_room_data_message,
+)
+from edcr.control_room.routine_stop import normalize_routine_stop_mode
+from edcr.control_room.server.auth import ObserverServerAuth, SharedAccessTokenAuth
+from edcr.control_room.server.broker import InMemoryObserverSessionBroker
+from edcr.control_room.server.commands import (
+    ObserverSessionCommandHandler,
+    trade_route_from_payload,
+)
+from edcr.control_room.server.input_timing import save_input_timing, timing_payload
+from edcr.control_room.server.messages import protocol_message
+from edcr.control_room.server.peer_recommendations import PeerRecommendations
+from edcr.eddn.route_query import (
+    RouteQueryError,
+    laden_jump_range,
+    parse_route_query,
+    resolve_route_params,
+    run_route_query,
+)
+from edcr.eddn.routes import SURFACE_TYPES, TimeModel
 from edcr.fleet_carrier import read_carrier_positions
-from edcr.transport_missions import read_transport_missions
-from edcr.journal_trade_ledger import journal_trade_ledger
-from edcr.market_compare import PricedMarket, compare_markets, pick_prices
-from edcr.market_db import StoredPrices, read_stored_prices
-from edcr.market_snapshot_refresh import _Stopped
+from edcr.haul_history import load_runs, parse_window, summarize
+from edcr.haul_search_config import (
+    GENERATED_HAUL_SEARCH_FIELDS,
+    HaulSearchConfigError,
+    load_haul_search_config,
+    save_haul_search_config,
+)
 from edcr.hub.history import (
     ALL,
     filter_runs,
@@ -96,8 +109,26 @@ from edcr.hub.history import (
 )
 from edcr.hub.nodes import HubLinkSession, HubSide, RequestHandler
 from edcr.hub.peer import PeerLink, hub_unreachable_detail, with_hub_source
-from edcr.control_room.server.peer_recommendations import PeerRecommendations
-from edcr.route_recommend_night import NightMode
+from edcr.hub.protocol import (
+    PEER_LINK_PATH,
+    REQUEST_CARRIER_NAMES,
+    REQUEST_CARRIER_TARGETS,
+    REQUEST_CHEAPEST_MARKETS,
+    REQUEST_EDDN_ROUTES,
+    REQUEST_EDDN_STATUS,
+    REQUEST_FLEET_CARRIERS,
+    REQUEST_HAUL_SEARCH,
+    REQUEST_HAUL_STATS,
+    REQUEST_MARKET_PRICES,
+    REQUEST_MEASURED,
+    REQUEST_NEAREST_SERVICES,
+    REQUEST_STATION_FACTS,
+    REQUEST_STATION_TYPES,
+    REQUEST_TIME_MODEL,
+    REQUEST_TRANSPORT_MISSIONS,
+    HubUnreachable,
+    LinkReply,
+)
 from edcr.hub.relay import (
     NODE_ACTIONS,
     NODE_READS,
@@ -105,31 +136,51 @@ from edcr.hub.relay import (
     node_state,
     relay_error,
 )
-from edcr.hub.protocol import (
-    PEER_LINK_PATH,
-    REQUEST_CARRIER_NAMES,
-    REQUEST_STATION_TYPES,
-    REQUEST_FLEET_CARRIERS,
-    REQUEST_TRANSPORT_MISSIONS,
-    REQUEST_CARRIER_TARGETS,
-    REQUEST_CHEAPEST_MARKETS,
-    REQUEST_NEAREST_SERVICES,
-    REQUEST_MARKET_PRICES,
-    REQUEST_EDDN_ROUTES,
-    REQUEST_EDDN_STATUS,
-    REQUEST_HAUL_SEARCH,
-    REQUEST_HAUL_STATS,
-    REQUEST_MEASURED,
-    REQUEST_STATION_FACTS,
-    REQUEST_TIME_MODEL,
-    HubUnreachable,
-    LinkReply,
+from edcr.inara.trade_routes import (
+    InaraAccessCheck,
+    TradeRoute,
+    TradeRouteSearchResult,
+    build_trade_routes_url,
+    parse_surface_stations,
+    search_trade_routes,
 )
+from edcr.journal_trade_ledger import journal_trade_ledger
+from edcr.market_compare import PricedMarket, compare_markets, pick_prices
+from edcr.market_db import StoredPrices, read_stored_prices
+from edcr.market_snapshot_refresh import _Stopped
+from edcr.platform.local_time import SystemLocalTimezone
 from edcr.recent_markets import (
     MarketItem,
     MarketSnapshot,
     load_recent_markets,
     market_items,
+)
+from edcr.route_recommend_night import NightMode
+from edcr.routing.comparison import RouteComparison
+from edcr.routing.route_cache import RouteRequestKey
+from edcr.routing.types import SpanshMetadata
+from edcr.routing.web import (
+    available_fixtures,
+    build_live_comparison,
+    comparison_to_payload,
+    load_fixture_comparison,
+    route_payload,
+)
+from edcr.ship_types import ship_pad_size, ship_type_name
+from edcr.spansh_router import plot_route
+from edcr.spansh_stations import (
+    PostJson,
+    lookup_system_coordinates,
+    post_json,
+    search_cheapest,
+    search_service,
+)
+from edcr.station_services import (
+    SERVICE_LABELS,
+    merge_stations,
+    parse_service_query,
+    query_hub_services,
+    services_payload,
 )
 from edcr.trade_trip import (
     FactLookup,
@@ -142,56 +193,14 @@ from edcr.trade_trip import (
     store_lookup,
     with_inara_dist_ls,
 )
-from edcr.platform.local_time import SystemLocalTimezone
-from edcr.control_room.server.auth import ObserverServerAuth, SharedAccessTokenAuth
-from edcr.control_room.server.broker import InMemoryObserverSessionBroker
-from edcr.control_room.server.commands import (
-    ObserverSessionCommandHandler,
-    trade_route_from_payload,
+from edcr.transport_missions import read_transport_missions
+from edcr.trip_time_fit import (
+    FitShip,
+    TripTimeModels,
+    model_from_payload,
+    parse_fit_ship,
 )
-from edcr.routing.comparison import RouteComparison
-from edcr.routing.route_cache import RouteRequestKey
-from edcr.routing.types import SpanshMetadata
-from edcr.routing.web import (
-    available_fixtures,
-    build_live_comparison,
-    comparison_to_payload,
-    load_fixture_comparison,
-    route_payload,
-)
-from edcr.spansh_router import plot_route
-from edcr.control_room.protocol import build_announcement_event
 from edcr.tts import AnnouncementId
-from edcr.haul_search_config import (
-    GENERATED_HAUL_SEARCH_FIELDS,
-    HaulSearchConfigError,
-    load_haul_search_config,
-    save_haul_search_config,
-)
-from edcr.inara.trade_routes import (
-    InaraAccessCheck,
-    TradeRoute,
-    TradeRouteSearchResult,
-    build_trade_routes_url,
-    parse_surface_stations,
-    search_trade_routes,
-)
-from edcr.control_room.protocol import (
-    ACCESS_TOKEN_QUERY_PARAMETER,
-    SUPPORTED_COMMAND_MESSAGE_TYPES,
-    SUPPORTED_EVENT_MESSAGE_TYPES,
-    SUPPORTED_MESSAGE_TYPES,
-    SUPPORTED_RESPONSE_MESSAGE_TYPES,
-    build_remote_observer_capabilities_payload,
-    hydrate_message,
-)
-from edcr.control_room.protocol.data_messages import (
-    CONTROL_ROOM_HYDRATE,
-    control_room_data_message,
-)
-from edcr.control_room.haul_tracking import parse_credit_amount
-from edcr.control_room.routine_stop import normalize_routine_stop_mode
-from edcr.control_room.server.messages import protocol_message
 
 MESSAGE_SCHEMA_URL_PATH = "/schema/control_room_message.json"
 BROWSER_PROBE_URL_PATH = "/browser-probe"
@@ -1809,7 +1818,7 @@ def build_observer_server_app(
                         }
                     )
                 except ValueError as exc:
-                    from edcr.market_snapshot import NewerSchema, BadSnapshot
+                    from edcr.market_snapshot import BadSnapshot, NewerSchema
 
                     if isinstance(exc, (NewerSchema, BadSnapshot)):
                         return JSONResponse(

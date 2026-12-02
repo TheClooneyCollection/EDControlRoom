@@ -1,15 +1,14 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from time import sleep
-from typing import Callable
 
-from edcr.actions import ActionDispatchResult, ActionDispatcher
+from edcr.actions import ActionDispatcher, ActionDispatchResult
 from edcr.binding_lookup import BindingLookup, load_binding_lookup
 from edcr.platform.input.base import InputController
-
 
 DEFAULT_SHIP_CONTROL_ACTIONS = [
     "SetSpeedZero",

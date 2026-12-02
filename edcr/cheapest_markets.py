@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
+import math
+import sqlite3
+import statistics
 from collections.abc import Mapping
 from contextlib import closing
 from dataclasses import asdict, dataclass, replace
-import math
 from pathlib import Path
-import sqlite3
-import statistics
 from typing import Any
 
 from edcr.recent_markets import commodity_key

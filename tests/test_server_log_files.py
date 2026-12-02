@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import logging
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
 from edcr.control_room.server.log_files import (
     log_server_to_file,

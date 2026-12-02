@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
+from pathlib import Path
 
 from edcr.journal_store import JournalStore
 from edcr.journal_sync import SyncPosition, load_positions, read_batches, sync_journal

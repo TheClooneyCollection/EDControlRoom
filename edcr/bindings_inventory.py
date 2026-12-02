@@ -1,11 +1,10 @@
 from __future__ import annotations
 
+import shutil
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
-import shutil
-import xml.etree.ElementTree as ET
-
 
 DEFAULT_BACKUP_DIR = Path("backup/bindings")
 

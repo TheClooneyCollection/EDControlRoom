@@ -28,7 +28,6 @@ from edcr.routines.travel import TravelDestination
 from edcr.routing.types import Route, RouteWaypoint
 from edcr.tts import AnnouncementId
 
-
 _ROUTINE_NAME = "spansh_route"
 
 

@@ -27,9 +27,8 @@ if str(REPO_ROOT) not in sys.path:
 from edcr.binding_groups import BindingGroup, BindingRow, group_bindings
 from edcr.binding_lookup import load_binding_lookup
 from edcr.bindings import REQUIRED_BINDINGS
-from edcr.config import ConfigError, DEFAULT_CONFIG_PATH
+from edcr.config import DEFAULT_CONFIG_PATH, ConfigError
 from edcr.runtime import build_runtime_context, load_config_with_fallback
-
 
 TOP_ROW_TITLES = ("Roll & Throttle", "Pitch & Yaw")
 BOTTOM_TITLE = "Unmapped"

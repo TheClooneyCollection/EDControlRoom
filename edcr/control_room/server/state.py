@@ -4,10 +4,9 @@ from dataclasses import asdict
 from threading import RLock
 from typing import Any
 
-from edcr.route_recommend import RouteRecommendations, route_key
-
 from edcr.control_room.protocol.events import ActivityLogEntry, AnnouncementEvent
 from edcr.inara.trade_routes import TradeRoute
+from edcr.route_recommend import RouteRecommendations, route_key
 from edcr.routing.route_cache import RouteCache, RouteRequestKey
 from edcr.routing.types import Route
 

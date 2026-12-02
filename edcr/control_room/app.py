@@ -43,22 +43,22 @@ Other:
 from __future__ import annotations
 
 import argparse
-from datetime import datetime
 import ipaddress
 import json
 import signal
 import socket
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
-from typing import IO, Any, Callable, Protocol
+from typing import IO, Any, Protocol
 
 from rich.markup import escape
 from rich.text import Text
 from textual import work
-from textual.app import App, ComposeResult
-from textual.app import ScreenStackError
+from textual.app import App, ComposeResult, ScreenStackError
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.events import MouseScrollDown, MouseScrollUp
@@ -73,28 +73,50 @@ from textual.widgets import (
     Tabs,
 )
 
-from edcr.haul_phase_times import session_seconds
-from edcr.haul_search_config import HaulSearchConfigError, load_haul_search_config
-from edcr.haul_stats_cache import TodayHaulCache
-from edcr.platform.local_time import SystemLocalTimezone
+from edcr import version as _version
+from edcr.binding_conflicts import read_galaxy_map_binding_conflicts
+from edcr.binding_lookup import load_binding_lookup
+from edcr.binding_names import format_binding_action_hint
 from edcr.config import AppConfig, load_config
+from edcr.control_room import (
+    bootstrap as _bootstrap,
+)
+from edcr.control_room import (
+    error_text,
+)
+from edcr.control_room import (
+    events as _events,
+)
+from edcr.control_room import (
+    facade as _facade,
+)
+from edcr.control_room import (
+    haul_tracking as _haul_tracking,
+)
+from edcr.control_room import (
+    history as _history,
+)
+from edcr.control_room import (
+    persistence as _persistence,
+)
+from edcr.control_room import (
+    prompts as _prompts,
+)
+from edcr.control_room import (
+    rendering as _rendering,
+)
+from edcr.control_room import (
+    replay as _replay,
+)
+from edcr.control_room import view_models as _view_models
+from edcr.control_room import (
+    workers as _workers,
+)
+from edcr.control_room.app_view_actions import build_control_room_app_view_actions
 from edcr.control_room.backend import ControlRoomBackend, LocalControlRoomBackend
 from edcr.control_room.dependencies import (
     ControlRoomDependencies,
     build_local_control_room_dependencies,
-)
-from edcr.control_room import (
-    bootstrap as _bootstrap,
-    error_text,
-    events as _events,
-    facade as _facade,
-    haul_tracking as _haul_tracking,
-    history as _history,
-    persistence as _persistence,
-    prompts as _prompts,
-    replay as _replay,
-    rendering as _rendering,
-    workers as _workers,
 )
 from edcr.control_room.models import (
     HaulStats,
@@ -108,9 +130,6 @@ from edcr.control_room.models import (
     TradeRoutePickerState,
     TradeRoutesData,
 )
-from edcr.control_room import view_models as _view_models
-from edcr.control_room.app_view_actions import build_control_room_app_view_actions
-from edcr.control_room.view_actions import ControlRoomViewActions
 from edcr.control_room.protocol.adapters import (
     build_activity_log_entry,
     build_announcement_event,
@@ -123,18 +142,19 @@ from edcr.control_room.protocol.events import (
 )
 from edcr.control_room.protocol.sink import ControlRoomEventSink
 from edcr.control_room.routine_stop import RoutineStopMode
-from edcr.inara.trade_routes import TradeRoute
-
+from edcr.control_room.view_actions import ControlRoomViewActions
 from edcr.control_room_state import (
     CommandHistoryEntry,
     ControlRoomState,
     write_text_atomically,
 )
-from edcr.binding_conflicts import read_galaxy_map_binding_conflicts
-from edcr.binding_lookup import load_binding_lookup
-from edcr.binding_names import format_binding_action_hint
 from edcr.eddn.messages import EddnUpdate, journal_event_updates
 from edcr.eddn.route_query import DEFAULT_LADEN_JUMP_RANGE_LY, laden_jump_range
+from edcr.haul_phase_times import session_seconds
+from edcr.haul_search_config import HaulSearchConfigError, load_haul_search_config
+from edcr.haul_stats_cache import TodayHaulCache
+from edcr.inara.trade_routes import TradeRoute
+from edcr.platform.local_time import SystemLocalTimezone
 from edcr.runtime import (
     RuntimeContext,
     build_runtime_context,
@@ -147,8 +167,6 @@ from edcr.tts import (
     format_credits_short,
     parse_announcement_id,
 )
-from edcr import version as _version
-
 
 # ── All actions needed across every supported routine ──────────────────────────
 
@@ -2785,10 +2803,11 @@ def main() -> None:
         record_station_facts=station_facts_writer(store, lambda msg: app._log(msg)),
         write_state_file=write_text_atomically,
     )
-    from edcr.market_snapshot_refresh import start_snapshot_refresh
-    from urllib.request import urlopen
     import threading
     import time
+    from urllib.request import urlopen
+
+    from edcr.market_snapshot_refresh import start_snapshot_refresh
 
     def snapshot_log(message: str) -> None:
         # Queue UI work even when the download finishes before app.run mounts widgets.

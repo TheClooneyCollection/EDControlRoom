@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
 from uuid import uuid4
 
+from edcr.control_room.protocol import ActivityLogEntry
 from edcr.control_room.protocol.events import AnnouncementEvent
 from edcr.control_room.protocol.sink import ControlRoomEventSink
-from edcr.control_room.protocol import ActivityLogEntry
 from edcr.control_room.server.messages import protocol_message
 from edcr.control_room.server.state import ControlRoomServerState
 

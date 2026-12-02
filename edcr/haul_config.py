@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-from pathlib import Path
 import tomllib
-
+from pathlib import Path
 
 DEFAULT_HAUL_CONFIG_PATH = Path("haul.toml")
 

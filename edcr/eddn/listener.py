@@ -6,8 +6,9 @@ import json
 import sqlite3
 import threading
 import zlib
+from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import Callable, Protocol
+from typing import Protocol
 
 from edcr.eddn.messages import (
     MarketSnapshot,

@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
-from edcr.eddn.routes import TimeModel
 from edcr.eddn.messages import journal_event_updates, station_type_from_game
+from edcr.eddn.routes import TimeModel
 from edcr.recent_markets import MarketSnapshot
 from edcr.trade_trip import (
     PartialFacts,
@@ -38,7 +38,7 @@ def snapshot(
     )
 
 
-NOW = datetime(2026, 11, 11, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 11, 12, 0, tzinfo=UTC)
 
 
 def run(

@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from pathlib import Path
-import re
 from subprocess import run
 from time import sleep as _default_sleep
 
 from edcr.timing import TimingSampler
+
 from .wine_helper import WineHelperClient
 
 try:
@@ -45,7 +46,6 @@ from .base import (
     InputController,
     InputTargetState,
 )
-
 
 KEY_CODES: dict[str, int] = {
     "a": 0,

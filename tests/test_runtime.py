@@ -1,14 +1,14 @@
 from __future__ import annotations
 
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 from unittest.mock import patch
 
 from edcr.config import load_config
 from edcr.platform.input.uinput import LinuxUinputController
-from edcr.runtime import build_runtime_context, load_config_with_fallback
 from edcr.platform.input.windows import WindowsInputController
+from edcr.runtime import build_runtime_context, load_config_with_fallback
 
 
 class _FakeGamePaths:

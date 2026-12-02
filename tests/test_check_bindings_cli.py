@@ -6,11 +6,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tools import check_bindings
 from edcr.binding_lookup import build_binding_lookup
 from edcr.bindings import Binding
 from edcr.config import load_config
 from edcr.runtime import LoadedConfig
+from tools import check_bindings
 
 
 class CheckBindingsCliTests(unittest.TestCase):

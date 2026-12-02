@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from contextlib import redirect_stdout
 import io
 import json
+import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-import unittest
 from xml.etree.ElementTree import ElementTree, SubElement
 
 from edcr.binding_conflicts import (

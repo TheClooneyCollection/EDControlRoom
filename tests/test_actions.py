@@ -1,14 +1,13 @@
 from __future__ import annotations
 
-from tests.fixtures.wine_helper import helper_client
-
 import unittest
 
-from edcr.actions import ActionDispatchResult, ActionDispatcher
+from edcr.actions import ActionDispatcher, ActionDispatchResult
 from edcr.binding_lookup import build_binding_lookup
 from edcr.bindings import Binding
 from edcr.platform.input.macos import MODIFIER_FLAGS, MacOSInputController
 from edcr.timing import no_jitter_timing_sampler
+from tests.fixtures.wine_helper import helper_client
 
 
 class FakeInputController:

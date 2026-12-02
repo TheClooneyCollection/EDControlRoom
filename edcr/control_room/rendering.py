@@ -1,14 +1,15 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
-from edcr.cargo_manifest import read_cargo_inventory as read_cargo_inventory_with_retry
 from rich.markup import escape
 from rich.text import Text
 
-from edcr.control_room.models import HaulStats, MarketData, ShipState, TradeRoutesData
+from edcr.cargo_manifest import read_cargo_inventory as read_cargo_inventory_with_retry
+from edcr.control_room.models import HaulStats, MarketData, ShipState
 from edcr.control_room.view_models import (
     HaulPanelViewModel,
     MarketPanelViewModel,

@@ -3,8 +3,8 @@ from __future__ import annotations
 import unittest
 
 from edcr.inara.trade_routes import (
-    _extract_key_value_pairs,
     _emit_debug,
+    _extract_key_value_pairs,
     _row_to_route,
     build_trade_route_query_params,
     build_trade_routes_url,

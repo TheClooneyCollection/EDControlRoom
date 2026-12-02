@@ -1,23 +1,23 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
-from functools import lru_cache
 import json
 import math
-from pathlib import Path
 import sys
 import tomllib
+from dataclasses import dataclass, field, replace
+from functools import lru_cache
+from pathlib import Path
+
 import yaml
 
 from edcr.eddn.routes import TimeModel
 from edcr.route_recommend import RouteRecommendSettings
-from edcr.trip_time_fit import FIT_CURRENT, parse_fit_ship
 from edcr.timing import (
+    VALID_TIMING_DISTRIBUTIONS,
     TimingChannelConfig,
     TimingConfig,
-    VALID_TIMING_DISTRIBUTIONS,
 )
-
+from edcr.trip_time_fit import FIT_CURRENT, parse_fit_ship
 
 DEFAULT_CONFIG_PATH = Path("config.toml")
 EXAMPLE_CONFIG_PATH = Path("config.example.toml")
@@ -373,7 +373,7 @@ class AppConfig:
     paths: PathsConfig
     controls: ControlsConfig
     runtime: RuntimeConfig
-    timing: "TimingConfig"
+    timing: TimingConfig
     control_room: ControlRoomConfig
     input: InputConfig = field(default_factory=InputConfig)
     tts: TTSConfig = field(default_factory=TTSConfig)

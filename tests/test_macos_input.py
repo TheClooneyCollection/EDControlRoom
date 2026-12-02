@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from tests.fixtures.wine_helper import helper_client
-
 import unittest
 from unittest.mock import patch
 
@@ -18,6 +16,7 @@ from edcr.timing import (
     TimingSampler,
     no_jitter_timing_sampler,
 )
+from tests.fixtures.wine_helper import helper_client
 
 
 class FakeBackend:

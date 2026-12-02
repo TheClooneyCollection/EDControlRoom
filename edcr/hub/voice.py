@@ -24,8 +24,9 @@ import base64
 import itertools
 import json
 import threading
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 # The broker message carrying one callout (`edcr.control_room.server.broker`).
 ANNOUNCEMENT_MESSAGE = "event.announcement_emitted"

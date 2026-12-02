@@ -12,7 +12,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from edcr.binding_lookup import BindingLookup
-from edcr.config import ConfigError, DEFAULT_CONFIG_PATH
+from edcr.config import DEFAULT_CONFIG_PATH, ConfigError
 from edcr.progress_controls import ProgressShipControls
 from edcr.routines import (
     auto_zero_throttle_on_arrival,
@@ -34,10 +34,9 @@ from edcr.routines.haul_support import (
 from edcr.routines.haul_two_way import StationLeg, TwoWayHaulRoute
 from edcr.runtime import build_runtime_context, load_config_with_fallback
 from edcr.ship_controls import ShipControls
-from edcr.status import read_status
 from edcr.state import JournalWatcher
+from edcr.status import read_status
 from edcr.timing import TimingSampler
-
 
 ROUTINE_AUTO_ZERO_THROTTLE_ON_ARRIVAL = "auto_zero_throttle_on_arrival"
 ROUTINE_JUMP = "jump"

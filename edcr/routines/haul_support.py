@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, fields
 from pathlib import Path
-from typing import Callable
 
 from edcr.cargo_manifest import read_cargo_inventory as read_cargo_inventory_with_retry
 from edcr.config import MarketBuyHoldSegmentConfig

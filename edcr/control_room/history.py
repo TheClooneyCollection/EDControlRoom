@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
-from typing import Mapping, Sequence
 
 from edcr.control_room.models import ReplaySelection
 from edcr.control_room_state import CommandHistoryEntry

@@ -30,7 +30,7 @@ from edcr.bindings_inventory import (
     list_default_preset_files,
     restore_bindings_file,
 )
-from edcr.config import ConfigError, DEFAULT_CONFIG_PATH
+from edcr.config import DEFAULT_CONFIG_PATH, ConfigError
 from edcr.runtime import build_runtime_context, load_config_with_fallback
 
 

@@ -3,9 +3,9 @@ from __future__ import annotations
 import unittest
 from unittest.mock import patch
 
-from tools import speak
 from edcr.config import ConfigError
 from edcr.tts import NullSpeechBackend
+from tools import speak
 
 
 class _FakeBackend:

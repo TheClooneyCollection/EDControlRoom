@@ -3,7 +3,6 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
-
 DEFAULT_AUTO_TARGET_PROCESS_NAME = "EliteDangerous64.exe"
 
 

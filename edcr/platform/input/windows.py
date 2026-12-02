@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from collections.abc import Callable
 import ctypes
+from collections.abc import Callable
 from ctypes import wintypes
 from time import sleep as _default_sleep
 
@@ -12,10 +12,7 @@ from .base import (
     InputController,
     InputTargetState,
 )
-
-
-from .scancodes import KEY_CODES, MODIFIER_KEYCODES, EXTENDED_KEYS
-
+from .scancodes import EXTENDED_KEYS, KEY_CODES, MODIFIER_KEYCODES
 
 KEYEVENTF_EXTENDEDKEY = 0x0001
 KEYEVENTF_KEYUP = 0x0002

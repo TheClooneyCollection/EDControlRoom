@@ -1,7 +1,7 @@
+import unittest
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 
 from edcr.control_room.server.peer_recommendations import PeerRecommendations
 from edcr.hub.voice import HubVoice

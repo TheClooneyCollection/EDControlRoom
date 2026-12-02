@@ -1,6 +1,6 @@
-from dataclasses import replace
 import json
 import unittest
+from dataclasses import replace
 
 from edcr.route_recommend import (
     BaselineEstimate,

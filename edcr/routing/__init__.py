@@ -1,3 +1,4 @@
+from edcr.routing.navroute import parse_navroute_json, read_navroute
 from edcr.routing.types import (
     InGameMetadata,
     Route,
@@ -6,7 +7,6 @@ from edcr.routing.types import (
     RouteWaypoint,
     SpanshMetadata,
 )
-from edcr.routing.navroute import parse_navroute_json, read_navroute
 
 __all__ = [
     "InGameMetadata",

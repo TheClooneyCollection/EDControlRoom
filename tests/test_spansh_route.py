@@ -15,7 +15,6 @@ from edcr.routing.types import Route, RouteWaypoint, SpanshMetadata
 from edcr.tts import AnnouncementId
 from tests.fakes import FakeShipControls, FakeWatcher
 
-
 _TIMING = RoutineTiming(
     step_delay_s=0.0,
     dock_timeout_s=1.0,

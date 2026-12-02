@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from time import monotonic, sleep
-from typing import Callable
 
 from edcr.actions import ActionDispatchResult
 from edcr.routines._base import RoutineResult, SupportsGalaxyMapControls

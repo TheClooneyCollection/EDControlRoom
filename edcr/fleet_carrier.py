@@ -10,9 +10,10 @@ from __future__ import annotations
 import json
 import math
 import sqlite3
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime
-from typing import Any, Iterable
+from typing import Any
 
 JUMP_RANGE_LY = 500.0
 Coords = tuple[float, float, float]

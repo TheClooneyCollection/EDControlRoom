@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from time import sleep
-from typing import Any, Callable
+from typing import Any
 
 from edcr.status import read_status
 

@@ -1,9 +1,9 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum, auto
 from pathlib import Path
-from typing import Callable
 
 from edcr.actions import ActionDispatchResult
 from edcr.cargo_manifest import cargo_item_matches_commodity, commodity_name_key
@@ -20,8 +20,8 @@ from edcr.routines.market import market_buy, market_sell, unaffordable_top_up
 from edcr.routines.transit import (
     depart_system_to_route,
     is_manual_landing_result,
-    read_market_station,
     read_latest_journal_events,
+    read_market_station,
     transit_to_station,
     undock_and_route_to_system,
     wait_for_arrival_or_approach_event,
@@ -29,7 +29,6 @@ from edcr.routines.transit import (
 from edcr.state import get_latest_journal_log, read_ship_state
 from edcr.status import read_status
 from edcr.tts import AnnouncementId
-
 
 _read_cargo_json = read_cargo_json
 _read_last_cargo_capacity = read_last_cargo_capacity

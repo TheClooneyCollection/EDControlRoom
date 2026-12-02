@@ -14,9 +14,8 @@ from edcr.config import (
     RuntimeConfig,
     TTSConfig,
 )
-from edcr.control_room.backend import ControlRoomBackend, LocalControlRoomBackend
 from edcr.control_room.app import ControlRoomApp
-from tests.test_control_room import _CachedThemeVariables, _FakeVersionSource
+from edcr.control_room.backend import ControlRoomBackend, LocalControlRoomBackend
 from edcr.control_room.dependencies import LocalControlRoomDataSource
 from edcr.control_room.models import ReplaySelection
 from edcr.control_room.protocol import (
@@ -29,11 +28,12 @@ from edcr.control_room.protocol.events import (
 )
 from edcr.control_room.protocol.sink import ControlRoomEventSink
 from edcr.control_room_state import CommandHistoryEntry
-from tests.fakes import write_text_plain
 from edcr.inara.trade_routes import TradeRoute
 from edcr.runtime import ResolvedPath, RuntimeContext
 from edcr.timing import TimingChannelConfig, TimingConfig, TimingSampler
 from edcr.tts import AnnouncementId
+from tests.fakes import write_text_plain
+from tests.test_control_room import _CachedThemeVariables, _FakeVersionSource
 
 
 def _make_timing_config() -> TimingConfig:

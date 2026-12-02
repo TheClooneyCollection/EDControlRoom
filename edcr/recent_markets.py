@@ -5,13 +5,14 @@ Only market snapshots live here; station and system facts go to the market store
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import json
 import os
-from pathlib import Path
 import tempfile
 import threading
-from typing import Any, Callable
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
 _SCHEMA = 1
 # One recent-markets file is read, changed and saved under this, so the hub's own captures and its peers'

@@ -1,20 +1,20 @@
+import sqlite3
+import unittest
 from dataclasses import replace
 from pathlib import Path
-import sqlite3
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-import unittest
 
 from edcr.control_room.server.recommendations import (
-    recommendation_inputs,
-    query_recommendations,
     estimate_selected_route,
+    query_recommendations,
+    recommendation_inputs,
 )
 from edcr.eddn.routes import TimeModel
 from edcr.eddn.store import EddnStoreCounts
 from edcr.route_recommend import RouteRecommendSettings
 from edcr.route_recommend_service import RecommendationLoop
-from tests.test_eddn_routes import galaxy, NOW
+from tests.test_eddn_routes import NOW, galaxy
 from tests.test_route_recommend import recommendations, row
 
 

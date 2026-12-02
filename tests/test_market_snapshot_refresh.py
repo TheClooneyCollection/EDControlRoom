@@ -1,14 +1,14 @@
-from contextlib import closing
 import gzip
 import hashlib
 import io
 import json
 import sqlite3
 import threading
-from types import SimpleNamespace
 import unittest
+from contextlib import closing
+from types import SimpleNamespace
 
-from edcr.eddn.store import EddnStore, SnapshotImport, SCHEMA_VERSION
+from edcr.eddn.store import SCHEMA_VERSION, EddnStore, SnapshotImport
 from edcr.market_snapshot_refresh import start_snapshot_refresh
 
 

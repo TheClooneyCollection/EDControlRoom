@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from time import monotonic, sleep
-from typing import Callable
 
 from edcr.actions import ActionDispatchResult
 from edcr.journal_events import (
@@ -26,8 +26,8 @@ from edcr.routines._base import (
     _wait_for_event_with_pending,
 )
 from edcr.routines.callbacks import AnnouncementCallback, ProgressCallback
-from edcr.tts import AnnouncementId
 from edcr.status import ShipStatus
+from edcr.tts import AnnouncementId
 
 # A normal auto-launch clears the mail slot (NoTrack) roughly 37s after Undocked;
 # boosting earlier than this risks hitting the station interior.

@@ -9,8 +9,9 @@ stays the one source of truth for the local node, as a peer's own file is for th
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Any, Callable, Iterable
+from typing import Any
 
 from edcr.haul_history import append_run, load_runs, run_key
 from edcr.hub.peer import NodeHello
@@ -52,7 +53,7 @@ class HubRuns:
         self._lock = threading.Lock()
 
     @classmethod
-    def open(cls, path: Path, log: Callable[[str], None]) -> "HubRuns":
+    def open(cls, path: Path, log: Callable[[str], None]) -> HubRuns:
         rows, _ = load_runs(path)
         return cls(path, {run_key(row) for row in rows}, log)
 

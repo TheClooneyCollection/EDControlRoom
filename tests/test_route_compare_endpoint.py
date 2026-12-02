@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from tests.fixtures.eddn import unexpected_eddn_start
-
 import unittest
 import warnings
 from unittest.mock import patch
@@ -9,6 +7,7 @@ from unittest.mock import patch
 import httpx
 
 from edcr.routing.types import Route, RouteWaypoint, SpanshMetadata
+from tests.fixtures.eddn import unexpected_eddn_start
 
 warnings.filterwarnings(
     "ignore",

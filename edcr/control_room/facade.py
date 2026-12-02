@@ -1,25 +1,36 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Callable
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 from edcr.control_room import (
     commands as _commands,
+)
+from edcr.control_room import (
     persistence as _persistence,
+)
+from edcr.control_room import (
     prompts as _prompts,
+)
+from edcr.control_room import (
     replay as _replay,
+)
+from edcr.control_room import (
     routines_haul,
     routines_movement,
     routines_nav,
+    routines_spansh,
     routines_station,
     routines_trade,
-    routines_spansh,
     routines_travel,
+)
+from edcr.control_room import (
     workers as _workers,
 )
-from edcr.routing.types import Route
 from edcr.control_room_state import CommandHistoryEntry
-from edcr.progress_controls import ProgressShipControls
 from edcr.inara.trade_routes import TradeRoute
+from edcr.progress_controls import ProgressShipControls
+from edcr.routing.types import Route
 
 if TYPE_CHECKING:
     from edcr.control_room.app import ControlRoomApp

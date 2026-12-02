@@ -7,7 +7,6 @@ from typing import Any
 from urllib.parse import urlparse
 from urllib.request import urlopen
 
-
 EXTERNAL_SCHEMA = "edcontrolroom.multi_leg_haul"
 EXTERNAL_SCHEMA_VERSION = 1
 

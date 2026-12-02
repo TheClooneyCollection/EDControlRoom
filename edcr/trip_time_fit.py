@@ -6,12 +6,13 @@ next `Undocked`. Each belongs to the `ShipID` of the latest `Loadout` or `LoadGa
 
 from __future__ import annotations
 
-from collections import Counter
 import sqlite3
 import statistics
 import threading
+from collections import Counter
+from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, replace
-from typing import Any, Callable, Iterable, Union
+from typing import Any, Union
 
 from edcr.eddn.routes import SURFACE_TYPES, TimeModel
 from edcr.ship_types import ship_type_name

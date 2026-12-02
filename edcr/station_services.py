@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
+import math
+import sqlite3
 from collections.abc import Mapping
 from contextlib import closing
 from dataclasses import asdict, dataclass, replace
-import math
 from pathlib import Path
-import sqlite3
 from typing import Any
 
 from edcr.cheapest_markets import PAD_ORDER

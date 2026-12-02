@@ -3,8 +3,8 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
@@ -17,7 +17,7 @@ from edcr.bindings import (
     AUTOPILOT_REQUIRED_BINDINGS,
     REQUIRED_BINDINGS,
 )
-from edcr.config import AppConfig, ConfigError, DEFAULT_CONFIG_PATH
+from edcr.config import DEFAULT_CONFIG_PATH, AppConfig, ConfigError
 from edcr.runtime import (
     RuntimeContext,
     build_runtime_context,

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone, tzinfo
 import time
+from datetime import UTC, datetime, timedelta, tzinfo
 
 
 class SystemLocalTimezone(tzinfo):
@@ -32,6 +32,6 @@ class SystemLocalTimezone(tzinfo):
     def fromutc(self, dt: datetime) -> datetime:
         if dt.tzinfo is not self:
             raise ValueError("fromutc requires this timezone")
-        return datetime.fromtimestamp(
-            dt.replace(tzinfo=timezone.utc).timestamp()
-        ).replace(tzinfo=self)
+        return datetime.fromtimestamp(dt.replace(tzinfo=UTC).timestamp()).replace(
+            tzinfo=self
+        )

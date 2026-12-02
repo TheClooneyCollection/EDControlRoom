@@ -11,17 +11,35 @@ from edcr.binding_lookup import NormalizedBinding
 from edcr.config import MarketBuyHoldSegmentConfig
 from edcr.routines import (
     RoutineResult,
-    auto_zero_throttle_on_arrival as _auto_zero_throttle_on_arrival,
-    dock as _dock,
     docking_request_sequence,
-    escape_mass_lock as _escape_mass_lock,
-    jump as _jump,
-    market_buy as _market_buy,
-    market_sell as _market_sell,
-    set_gal_map_destination as _set_gal_map_destination,
     set_speed_zero_then_wait,
-    station_refuel_menu as _station_refuel_menu,
     station_refuel_menu_sequence,
+)
+from edcr.routines import (
+    auto_zero_throttle_on_arrival as _auto_zero_throttle_on_arrival,
+)
+from edcr.routines import (
+    dock as _dock,
+)
+from edcr.routines import (
+    escape_mass_lock as _escape_mass_lock,
+)
+from edcr.routines import (
+    jump as _jump,
+)
+from edcr.routines import (
+    market_buy as _market_buy,
+)
+from edcr.routines import (
+    market_sell as _market_sell,
+)
+from edcr.routines import (
+    set_gal_map_destination as _set_gal_map_destination,
+)
+from edcr.routines import (
+    station_refuel_menu as _station_refuel_menu,
+)
+from edcr.routines import (
     undock as _undock,
 )
 from edcr.routines.callbacks import noop_announce, noop_progress

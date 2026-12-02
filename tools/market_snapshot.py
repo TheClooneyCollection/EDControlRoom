@@ -3,24 +3,24 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
 import json
 import os
-from dataclasses import replace
-from pathlib import Path
 import sys
-from time import perf_counter, time
 from contextlib import closing
+from dataclasses import replace
+from datetime import UTC, datetime
+from pathlib import Path
+from time import perf_counter, time
 from urllib.request import urlopen
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from edcr.market_snapshot import fetch_and_import, prune_snapshots, write_snapshot
-from edcr.eddn.store import EddnStore
 from edcr.config import EddnConfig
+from edcr.eddn.store import EddnStore
 from edcr.market_publish import PublishSettings, Upload, boto3_uploader, publish
+from edcr.market_snapshot import fetch_and_import, prune_snapshots, write_snapshot
 
 
 def positive_int(value: str) -> int:
@@ -90,7 +90,7 @@ def main(argv: list[str] | None) -> int:
             manifest = write_snapshot(
                 args.db_path,
                 args.out_dir,
-                now=lambda: datetime.now(timezone.utc),
+                now=lambda: datetime.now(UTC),
                 include_services=not args.no_services,
             )
             if args.keep is not None:
@@ -115,7 +115,7 @@ def main(argv: list[str] | None) -> int:
                 settings.work_dir,
                 settings,
                 upload=uploader,
-                now=lambda: datetime.now(timezone.utc),
+                now=lambda: datetime.now(UTC),
             ).manifest
     except Exception as error:
         # CLI boundary includes optional SDK/network errors without importing botocore.

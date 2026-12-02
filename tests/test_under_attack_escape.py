@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import tempfile
 import unittest
-from types import SimpleNamespace
 from pathlib import Path
+from types import SimpleNamespace
 
 from edcr.actions import ActionDispatchResult
-from edcr.routines.callbacks import noop_announce, noop_progress
+from edcr.routines.callbacks import noop_progress
 from edcr.routines.docking import (
     UNDER_ATTACK_FLEE_AFTER_UNDOCK_S,
     _wait_for_clear_of_station,

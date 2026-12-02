@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Mapping
 from copy import deepcopy
 from dataclasses import asdict, dataclass
-import json
 from typing import Any
 
 
@@ -65,10 +65,8 @@ def _name(value: Any) -> str:
 def _pair(route: Mapping[str, Any]) -> tuple[tuple[str, str], ...]:
     return tuple(
         sorted(
-            (
-                (_name(route[f"{end}_system"]), _name(route[f"{end}_station"]))
-                for end in ("from", "to")
-            )
+            (_name(route[f"{end}_system"]), _name(route[f"{end}_station"]))
+            for end in ("from", "to")
         )
     )
 

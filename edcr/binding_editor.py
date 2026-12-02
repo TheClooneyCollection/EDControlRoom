@@ -5,7 +5,6 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
-
 INTERNAL_KEY_TO_XML: dict[str, str] = {
     "space": "Space",
     ",": "Comma",

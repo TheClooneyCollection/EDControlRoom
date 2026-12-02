@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 _EVENTS = (
@@ -105,7 +105,7 @@ def read_transport_missions(
                         ):
                             expires_at = (
                                 (
-                                    datetime.fromtimestamp(row_stamp, timezone.utc)
+                                    datetime.fromtimestamp(row_stamp, UTC)
                                     + timedelta(seconds=expiry)
                                 )
                                 .isoformat()
@@ -184,7 +184,7 @@ def read_transport_missions(
                 elif mission_id in failed_ids_by_node.get(source_node, set()):
                     mission["status"] = "Failed"
                     mission["ended_at"] = mission.get("ended_at") or (
-                        datetime.fromtimestamp(snapshot_stamp, timezone.utc)
+                        datetime.fromtimestamp(snapshot_stamp, UTC)
                         .isoformat()
                         .replace("+00:00", "Z")
                     )

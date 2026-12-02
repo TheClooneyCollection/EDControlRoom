@@ -3,17 +3,17 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol
 
+from edcr.config import PIPER_TUNING_KEYS
 from edcr.control_room.models import HaulStats, MarketData, ShipState
-from edcr.haul_phase_times import session_seconds
 from edcr.control_room.routine_stop import RoutineStopMode
 from edcr.control_room_state import CommandHistoryEntry
+from edcr.haul_phase_times import session_seconds
 from edcr.haul_search_config import HaulSearchConfigError, load_haul_search_config
 from edcr.inara.trade_routes import (
     TradeRoute,
     parse_surface_stations,
     trade_route_search_defaults,
 )
-from edcr.config import PIPER_TUNING_KEYS
 from edcr.routing.types import Route
 from edcr.tts import piper_model_defaults, piper_voice_models
 

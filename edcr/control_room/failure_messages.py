@@ -7,7 +7,6 @@ from edcr.control_room import error_text
 from edcr.platform.input.wine_helper import BurstAborted, HelperError
 from edcr.routines import RoutineResult
 
-
 _STATION_MISMATCH_RE = re.compile(
     r"Market\.json is from (?P<market>.+?) but last Docked event is (?P<docked>.+)"
 )

@@ -10,7 +10,6 @@ from edcr.timing import TimingSampler
 
 from .base import InputController, InputTargetState
 
-
 KEY_NAMES: dict[str, str] = {
     "escape": "Escape",
     "esc": "Escape",

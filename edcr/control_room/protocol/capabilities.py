@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote
-
 
 ACCESS_TOKEN_QUERY_PARAMETER = "access_token"
 AUTHENTICATION_SCHEME_BEARER_TOKEN = "bearer_token"

@@ -6,7 +6,6 @@ from typing import Any
 
 from .events import ActivityLogEntry, AnnouncementEvent
 
-
 _activity_log_counter = count(1)
 
 

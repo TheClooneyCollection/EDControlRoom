@@ -1,12 +1,12 @@
 """Cheapest-market HTTP flows, with in-memory peers and an injected Spansh transport."""
 
+import time
+import unittest
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-import time
-import unittest
 from unittest.mock import patch
 
 from edcr.eddn.messages import (
@@ -16,13 +16,14 @@ from edcr.eddn.messages import (
     SystemPosition,
 )
 from edcr.eddn.store import EddnStore
-from edcr.hub.protocol import HubUnreachable, REQUEST_CHEAPEST_MARKETS
-from edcr.recent_markets import MarketSnapshot as RecentMarket, save_recent_markets
-from edcr.spansh_stations import SYSTEM_SEARCH_URL
+from edcr.hub.protocol import REQUEST_CHEAPEST_MARKETS, HubUnreachable
+from edcr.recent_markets import MarketSnapshot as RecentMarket
+from edcr.recent_markets import save_recent_markets
 from edcr.ship_types import SHIP_PAD_SIZES, SHIP_TYPE_NAMES, ship_pad_size
+from edcr.spansh_stations import SYSTEM_SEARCH_URL
 from tests.shared_loop import TestClient
 from tests.test_control_room_server import _base_data_read_model
-from tests.test_hub import server, TOKEN
+from tests.test_hub import TOKEN, server
 
 
 def unexpected_post(url, body, timeout):
@@ -126,7 +127,7 @@ class CheapestEndpointTests(unittest.TestCase):
                         "has_large_pad": True,
                         "distance": 0,
                         "market_updated_at": datetime.fromtimestamp(
-                            self.now, timezone.utc
+                            self.now, UTC
                         ).isoformat(),
                         "market": [
                             {"commodity": "Tritium", "buy_price": 900, "supply": 1000}

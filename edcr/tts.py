@@ -1,18 +1,19 @@
 from __future__ import annotations
 
-from collections import deque
-from dataclasses import dataclass
 import json
-from enum import Enum
 import logging
 import os
-from pathlib import Path
 import re
-from shutil import which
 import subprocess
 import tempfile
+from collections import deque
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from enum import Enum
+from pathlib import Path
+from shutil import which
 from threading import Condition, Lock, Thread
-from typing import Callable, Mapping, Protocol
+from typing import Protocol
 
 from edcr.config import PIPER_TUNING_KEYS, PiperVoiceConfig, TTSConfig
 

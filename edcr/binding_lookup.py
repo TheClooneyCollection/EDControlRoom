@@ -1,12 +1,11 @@
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Iterable, Mapping
 from xml.etree.ElementTree import Element, parse
 
-from edcr.bindings import Binding, REQUIRED_BINDINGS, read_bindings
-
+from edcr.bindings import REQUIRED_BINDINGS, Binding, read_bindings
 
 KEY_ALIASES = {
     "Space": "space",

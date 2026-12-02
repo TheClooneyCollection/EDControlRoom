@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from edcr.control_room.models import CommandHelp
 
-
 CONTROL_ROOM_COMMANDS: list[CommandHelp] = [
     CommandHelp(
         name="dock",

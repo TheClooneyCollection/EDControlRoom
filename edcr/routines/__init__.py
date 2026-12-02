@@ -3,15 +3,14 @@ from edcr.routines._base import (
     SupportsDockingControls,
     SupportsEscapeControls,
     SupportsGalaxyMapControls,
-    SupportsRoutineControls,
     SupportsJumpControls,
     SupportsMarketControls,
     SupportsPollEvents,
+    SupportsRoutineControls,
     SupportsSetSpeedZero,
     SupportsStationMenuControls,
     SupportsUndockControls,
 )
-from edcr.routines.escape import escape_mass_lock
 from edcr.routines.docking import (
     dock,
     docking_request_sequence,
@@ -19,6 +18,7 @@ from edcr.routines.docking import (
     station_refuel_menu_sequence,
     undock,
 )
+from edcr.routines.escape import escape_mass_lock
 from edcr.routines.galaxy_map import set_gal_map_destination
 from edcr.routines.haul_multi_leg import multi_leg_haul
 from edcr.routines.haul_two_way import haul_loop_two_way

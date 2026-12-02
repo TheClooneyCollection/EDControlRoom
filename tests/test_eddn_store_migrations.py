@@ -1,12 +1,11 @@
+import sqlite3
+import unittest
 from contextlib import closing
 from pathlib import Path
-import sqlite3
 from tempfile import TemporaryDirectory
-import unittest
 from unittest.mock import patch
 
-from edcr.eddn.store import EddnStore, SCHEMA_VERSION, migrate
-
+from edcr.eddn.store import SCHEMA_VERSION, EddnStore, migrate
 
 # Frozen production v1 schema: do not derive migration fixtures from the current schema.
 V1_SCHEMA = """

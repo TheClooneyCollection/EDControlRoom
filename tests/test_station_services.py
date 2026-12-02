@@ -1,9 +1,9 @@
 """Service searches through journal observations and an injected Spansh boundary."""
 
-from dataclasses import replace
-from pathlib import Path
 import tempfile
 import unittest
+from dataclasses import replace
+from pathlib import Path
 
 from edcr.cheapest_markets import hub_system_coordinates
 from edcr.eddn.messages import parse_eddn_message

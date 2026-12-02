@@ -1,18 +1,18 @@
 """Carrier management HTTP and hub-link contract, independent of the model implementation."""
 
-from dataclasses import dataclass
 import os
-from pathlib import Path
 import sqlite3
-from tempfile import TemporaryDirectory
 import unittest
+from dataclasses import dataclass
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from edcr.control_room.server import app as server_app
-from edcr.hub.protocol import HubUnreachable, LinkReply, REQUEST_CARRIER_TARGETS
+from edcr.hub.protocol import REQUEST_CARRIER_TARGETS, HubUnreachable, LinkReply
 from tests.shared_loop import TestClient
-from tests.test_hub import TOKEN, PEER_NODE, server
 from tests.test_control_room_server import _base_data_read_model
+from tests.test_hub import PEER_NODE, TOKEN, server
 
 
 @dataclass(frozen=True)

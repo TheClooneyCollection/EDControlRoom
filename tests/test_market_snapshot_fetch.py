@@ -1,14 +1,14 @@
-from contextlib import closing, redirect_stdout, redirect_stderr
 import gzip
 import hashlib
-from http.server import BaseHTTPRequestHandler, HTTPServer
 import io
 import json
-from pathlib import Path
 import sqlite3
+import unittest
+from contextlib import closing, redirect_stderr, redirect_stdout
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
-import unittest
 from unittest.mock import patch
 from urllib.request import ProxyHandler, build_opener
 
@@ -20,11 +20,10 @@ from edcr.eddn.messages import (
     StationInfo,
     SystemPosition,
 )
-from edcr.eddn.store import EddnStore, SCHEMA_VERSION
+from edcr.eddn.store import SCHEMA_VERSION, EddnStore
 from edcr.market_snapshot import download_snapshot, fetch_and_import
-from tools.market_snapshot import main
 from tests.test_eddn import memory_store
-
+from tools.market_snapshot import main
 
 URL = "https://snapshots.example/data/manifest.json"
 # Loopback requests must not consult the operators system proxy settings.

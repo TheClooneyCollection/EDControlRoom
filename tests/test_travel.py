@@ -21,7 +21,6 @@ from edcr.routines.travel import TravelDestination, travel_to_station
 from edcr.tts import AnnouncementId
 from tests.fakes import FakeShipControls, FakeWatcher
 
-
 _DEFAULTS = default_haul_routine_defaults()
 
 

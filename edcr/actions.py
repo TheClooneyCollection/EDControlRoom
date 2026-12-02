@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from time import sleep
-from typing import Callable
 
 from edcr.binding_lookup import BindingLookup, BindingLookupResult, NormalizedBinding
 from edcr.platform.input.base import InputController

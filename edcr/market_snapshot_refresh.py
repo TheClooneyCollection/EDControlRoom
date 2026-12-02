@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-import threading
 from typing import Any
 
 from edcr.eddn.store import EddnStore, SnapshotImport

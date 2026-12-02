@@ -53,7 +53,7 @@ class Outbox:
         self._db.commit()
 
     @classmethod
-    def open(cls, path: Path, *, now: float) -> "Outbox":
+    def open(cls, path: Path, *, now: float) -> Outbox:
         path.parent.mkdir(parents=True, exist_ok=True)
         # The journal, market watcher and link threads all add or remove items.
         return cls(sqlite3.connect(path, check_same_thread=False), now=now)

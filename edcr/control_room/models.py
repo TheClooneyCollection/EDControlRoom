@@ -4,8 +4,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from edcr.control_room_state import CommandHistoryEntry
-from edcr.inara.trade_routes import TradeRoute
 from edcr.haul_phase_times import PhaseTimes
+from edcr.inara.trade_routes import TradeRoute
 
 
 @dataclass

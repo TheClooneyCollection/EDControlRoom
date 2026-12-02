@@ -1,10 +1,10 @@
-from tests.fixtures.eddn import unexpected_eddn_start
 import shutil
 import unittest
 
 from edcr.control_room.server.app import build_observer_server_app
 from edcr.control_room.server.auth import SharedAccessTokenAuth
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
+from tests.fixtures.eddn import unexpected_eddn_start
 from tests.node_flow import NodeFlow
 from tests.shared_loop import TestClient
 from tests.test_control_room_server import _base_data_read_model

@@ -12,10 +12,11 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Iterable
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from edcr.control_room.models import HaulStats
@@ -44,10 +45,10 @@ def utc_timestamp(value: object) -> str:
     try:
         parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
         if parsed.tzinfo is not None:
-            return parsed.astimezone(timezone.utc).isoformat()
+            return parsed.astimezone(UTC).isoformat()
     except ValueError:
         pass
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def append_run(path: Path, row: dict[str, Any], log: Callable[[str], None]) -> bool:
@@ -388,9 +389,7 @@ def parse_window(text: str, now: datetime) -> tuple[datetime | None, datetime, s
     if label == "today":
         since = midnight
     elif label in _ELAPSED_WINDOWS:
-        since = (now.astimezone(timezone.utc) - _ELAPSED_WINDOWS[label]).astimezone(
-            now.tzinfo
-        )
+        since = (now.astimezone(UTC) - _ELAPSED_WINDOWS[label]).astimezone(now.tzinfo)
     elif label == "week":
         since = midnight - timedelta(days=now.weekday())
     elif label == "month":

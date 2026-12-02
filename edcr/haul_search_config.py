@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Iterable, Mapping
 import tomllib
-
+from collections.abc import Iterable, Mapping
+from pathlib import Path
 
 DEFAULT_HAUL_SEARCH_CONFIG_PATH = Path("haul_search.toml")
 DEFAULT_HAUL_SEARCH_DEFAULTS_PATH = (

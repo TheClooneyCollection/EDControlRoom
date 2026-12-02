@@ -1,13 +1,14 @@
 from __future__ import annotations
 
-from dataclasses import replace
 import json
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
 from edcr.config import default_haul_routine_defaults
+from edcr.routines._base import ActionDispatchResult, RoutineResult
 from edcr.routines.callbacks import noop_announce, noop_progress
 from edcr.routines.haul_support import (
     HaulMarketSettings,
@@ -17,17 +18,18 @@ from edcr.routines.haul_support import (
     build_haul_timing,
 )
 from edcr.routines.haul_two_way import (
-    _HaulCtx,
     Phase,
     StationLeg,
     TwoWayHaulRoute,
     _detect_start_phase,
+    _HaulCtx,
     _run_market_buy,
     _run_market_sell,
     _wait_for_arrival_or_approach_event,
+)
+from edcr.routines.haul_two_way import (
     haul_loop_two_way as _haul_loop_two_way,
 )
-from edcr.routines._base import ActionDispatchResult, RoutineResult
 from edcr.routines.transit import (
     TransitResumeState,
     detect_transit_resume_state,

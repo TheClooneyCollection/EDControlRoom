@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
 from time import sleep
-from typing import Callable, Iterable
 
 from edcr.routines._base import RoutineResult, SupportsSetSpeedZero
 from edcr.routines.callbacks import ProgressCallback

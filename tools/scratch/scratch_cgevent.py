@@ -48,7 +48,6 @@ from Quartz import (
     kCGHIDEventTap,
 )
 
-
 KEY_CODES = {
     "a": 0,
     "s": 1,

@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from .base import InputController
-from edcr.timing import TimingSampler
 from edcr.config import InputConfig
+from edcr.timing import TimingSampler
+
+from .base import InputController
 
 
 def build_input_controller(
@@ -13,7 +14,6 @@ def build_input_controller(
         raise RuntimeError("wine_helper input is only supported on macOS.")
     if normalized == "macos":
         from .macos import MacOSInputController
-
         from .wine_helper import build_wine_helper
 
         controller = MacOSInputController(

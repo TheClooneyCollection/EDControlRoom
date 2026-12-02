@@ -1,9 +1,9 @@
 """Commodity buying flows through the hub store and merged public payload."""
 
-from dataclasses import replace
-from pathlib import Path
 import tempfile
 import unittest
+from dataclasses import replace
+from pathlib import Path
 
 from edcr.cheapest_markets import (
     CheapestQuery,

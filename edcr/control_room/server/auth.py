@@ -3,13 +3,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
+from starlette.requests import Request
+from starlette.websockets import WebSocket
+
 from edcr.control_room.protocol import (
     ACCESS_TOKEN_QUERY_PARAMETER,
     AUTHENTICATION_SCHEME_BEARER_TOKEN,
     REQUIRED_AUTHENTICATION_TRANSPORTS,
 )
-from starlette.requests import Request
-from starlette.websockets import WebSocket
 
 
 @dataclass(frozen=True)

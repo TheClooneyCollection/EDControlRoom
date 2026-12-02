@@ -4,7 +4,6 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from xml.etree.ElementTree import parse
 
-
 REQUIRED_BINDINGS = [
     "YawLeftButton",
     "YawRightButton",

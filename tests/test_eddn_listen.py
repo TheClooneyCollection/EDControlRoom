@@ -1,8 +1,8 @@
+import tomllib
+import unittest
 from contextlib import chdir
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import tomllib
-import unittest
 
 from edcr.config import load_config
 from tools.eddn_listen import main
@@ -90,9 +90,9 @@ class EddnListenTests(unittest.TestCase):
                     load_config(path)
 
     def test_check_reports_missing_current_and_future_versions_without_writes(self):
-        from contextlib import closing, redirect_stdout
         import io
         import sqlite3
+        from contextlib import closing, redirect_stdout
 
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "check.sqlite3"
@@ -121,8 +121,8 @@ class EddnListenTests(unittest.TestCase):
                     )
 
     def test_check_import_failure_returns_failure(self):
-        from contextlib import redirect_stderr
         import io
+        from contextlib import redirect_stderr
         from unittest.mock import patch
 
         with (
@@ -136,9 +136,9 @@ class EddnListenTests(unittest.TestCase):
         self.assertIn("broken import", output.getvalue())
 
     def test_check_wal_database_without_sidecars_creates_no_files(self):
-        from contextlib import closing, redirect_stdout
         import io
         import sqlite3
+        from contextlib import closing, redirect_stdout
 
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "wal.sqlite3"
@@ -155,8 +155,8 @@ class EddnListenTests(unittest.TestCase):
             )
 
     def test_check_reports_invalid_default_config(self):
-        from contextlib import redirect_stderr
         import io
+        from contextlib import redirect_stderr
 
         with TemporaryDirectory() as tmp, chdir(tmp):
             Path("config.toml").write_text("[eddn", encoding="utf-8")
@@ -165,9 +165,9 @@ class EddnListenTests(unittest.TestCase):
             self.assertIn("Smoke check failed:", output.getvalue())
 
     def test_check_reads_uncheckpointed_wal_schema(self):
-        from contextlib import closing, redirect_stdout
         import io
         import sqlite3
+        from contextlib import closing, redirect_stdout
 
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "wal.sqlite3"

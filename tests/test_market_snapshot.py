@@ -1,17 +1,17 @@
-from contextlib import closing, redirect_stderr, redirect_stdout
-from datetime import datetime, timedelta, timezone
 import gzip
 import hashlib
 import io
 import json
-from pathlib import Path
 import sqlite3
-from tempfile import TemporaryDirectory
 import unittest
+from contextlib import closing, redirect_stderr, redirect_stdout
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from edcr.eddn.messages import CarrierSighting, CommodityPrice, MarketSnapshot
-from edcr.eddn.store import EddnStore, SCHEMA_VERSION
 import edcr.market_snapshot as snapshot_module
+from edcr.eddn.messages import CarrierSighting, CommodityPrice, MarketSnapshot
+from edcr.eddn.store import SCHEMA_VERSION, EddnStore
 from edcr.market_snapshot import (
     BadSnapshot,
     NewerSchema,
@@ -19,8 +19,8 @@ from edcr.market_snapshot import (
     write_export_file,
     write_snapshot,
 )
-from tools.market_snapshot import main
 from tests.test_eddn import memory_store
+from tools.market_snapshot import main
 
 NOW = datetime(2026, 11, 15, 13, 30, tzinfo=timezone(timedelta(hours=2)))
 

@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import json
+import sys
 from dataclasses import asdict
 from datetime import datetime
-import json
 from pathlib import Path
-import sys
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
@@ -17,10 +17,10 @@ from rich.console import Console
 
 from edcr.config import load_config
 from edcr.control_room.rendering import haul_history_summary_lines, journal_ledger_lines
-from edcr.journal_trade_ledger import journal_trade_ledger
-from edcr.runtime import build_game_paths, resolve_journal_path
 from edcr.haul_history import load_runs, parse_window, summarize
+from edcr.journal_trade_ledger import journal_trade_ledger
 from edcr.platform.local_time import SystemLocalTimezone
+from edcr.runtime import build_game_paths, resolve_journal_path
 
 
 def main(argv: list[str] | None, *, now: datetime) -> int:

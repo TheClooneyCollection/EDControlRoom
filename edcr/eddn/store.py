@@ -8,13 +8,13 @@ WAL mode lets route queries read from their own connection while the listener wr
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
-from contextlib import closing
 import sqlite3
 import threading
-from tempfile import NamedTemporaryFile
+from collections.abc import Callable, Mapping
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from edcr.eddn.messages import (
     CarrierName,
@@ -200,7 +200,7 @@ class EddnStore:
         self._lock = threading.RLock()
 
     @classmethod
-    def open(cls, path: Path) -> "EddnStore":
+    def open(cls, path: Path) -> EddnStore:
         path.parent.mkdir(parents=True, exist_ok=True)
         # The listener thread owns writes; the connection is created before it starts.
         connection = sqlite3.connect(path, check_same_thread=False)

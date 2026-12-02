@@ -1,14 +1,13 @@
 from __future__ import annotations
 
 import logging
-from typing import Callable, Iterable
+from collections.abc import Callable, Iterable
 
 from rich.text import Text
 
+from edcr.control_room.protocol import ActivityLogEntry, hydrate_message
 from edcr.control_room.protocol.events import AnnouncementEvent
-from edcr.control_room.protocol import hydrate_message
 from edcr.control_room.protocol.sink import ControlRoomEventSink
-from edcr.control_room.protocol import ActivityLogEntry
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 
 

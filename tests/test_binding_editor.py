@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import unittest
 import xml.etree.ElementTree as ET
-from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -15,7 +14,6 @@ from edcr.binding_editor import (
     to_xml_modifier_token,
     write_bindings,
 )
-
 
 SAMPLE = """<?xml version="1.0" encoding="UTF-8" ?>
 <Root PresetName="Custom" MajorVersion="4" MinorVersion="2">
