@@ -55,6 +55,10 @@ Use [docs/iteration-logs/](docs/iteration-logs/) for concise per-iteration notes
 - Before optimizing a test hotspot, confirm it by wall clock: run the file a few times with and without the change (`git stash`) and compare `Ran N tests in`. cProfile inflates pure-Python calls such as JSON encoding several times over.
 - Scripted or headless checks against a live Control Room or hub connect with the shared token as the active operator, so they can change the node's state: opening `/haul#route=…` selects that route and saves it on the viewed node. For a look-only check, open `/haul` without a `#route=` fragment. To view a hub peer, pass `node=<node_id>` (not `view_node`); the IDs come from `/api/nodes`.
 
+### Lint
+
+- Before committing, run `uv run ruff format .` and `uv run ruff check .`.
+
 ### GitHub Actions Checks
 
 - When operating on GitHub for this repo, use `gh` commands by default for PRs, issues, Actions, releases, and other repo interactions rather than browser/manual UI flows.
