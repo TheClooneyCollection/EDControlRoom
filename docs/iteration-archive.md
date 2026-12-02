@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `439`
-- Latest generated iteration number: `572`
+- Generated iteration count: `440`
+- Latest generated iteration number: `573`
 
 ## Iteration 134
 
@@ -12426,6 +12426,34 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 
 ## Iteration 569
 
+- When: `2026-12-02 15:47`
+- Area: `docs`
+- Title: `reconcile-market-status-and-tui-direction`
+- Source: [2026-12-02-15-47_____docs_____reconcile-market-status-and-tui-direction.md](iteration-logs/2026-12-02-15-47_____docs_____reconcile-market-status-and-tui-direction.md)
+
+# Iteration Log
+
+- Area: `docs`
+- Title: `reconcile-market-status-and-tui-direction`
+- Started: `2026-12-02 15:47`
+
+## Summary
+
+- Reconcile stale haul handoff entries with built market features and the approved TUI deletion direction.
+
+## Changes
+
+- Verified main contains cheapest markets (`a09bf8f`) and market export/import progress (`98835d8`), with controls in `79bec82` and endpoints in `a6eebed`.
+- Moved M7 and M16 from Next to Current in `docs/status/haul.md` (20 lines), and clarified both plan statuses as built on main.
+- Marked the research TUI second pass and step 6 slim-down as superseded by plan 0020.
+- Validation: Ruff formatting unchanged, Ruff checks and pyright passed; iteration filenames validated and archive regenerated. Docs only; no runtime code changed.
+
+## Follow-ups
+
+- Retain cheapest-markets live validation and M16 default confirmations as open; this correction does not claim either is complete.
+
+## Iteration 570
+
 - When: `2026-12-02 15:51`
 - Area: `control-room`
 - Title: `rebase-and-status-handoff`
@@ -12452,7 +12480,7 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 
 - Complete remaining implementation work, then run the requested validation before updating the PR.
 
-## Iteration 570
+## Iteration 571
 
 - When: `2026-12-02 16:07`
 - Area: `control-room`
@@ -12483,7 +12511,7 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 
 - Live-check `/missions` after server restart, including completed-list pagination and snapshot `Failed` rows.
 
-## Iteration 571
+## Iteration 572
 
 - When: `2026-12-02 22:13`
 - Area: `control-room`
@@ -12512,7 +12540,7 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 
 - Live-check `/missions` after server restart; screenshots are fixture previews and do not replace a live operator check.
 
-## Iteration 572
+## Iteration 573
 
 - When: `2026-12-02 22:44`
 - Area: `control-room`

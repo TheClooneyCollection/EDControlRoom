@@ -75,6 +75,8 @@ Risks:
 
 ### TUI (second pass)
 
+This section and step 6's TUI slim-down are superseded by [plan 0020](../plans/0020-sunset-tui-textual-free-server.md): delete the TUI and remove Textual from the server.
+
 1. Move LAN-IP detection (:2368-2462) to its own module and `main()` (:2464+) to `cli.py`.
 2. Replace the ~280 lines of forwarding property/setter pairs (:491-770) with a descriptor helper or mixin.
 3. Move interrupt/stop/pause/exit (:1756-2100) into a lifecycle controller.
