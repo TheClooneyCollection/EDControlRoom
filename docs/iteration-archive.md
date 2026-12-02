@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `436`
-- Latest generated iteration number: `569`
+- Generated iteration count: `437`
+- Latest generated iteration number: `570`
 
 ## Iteration 134
 
@@ -12308,6 +12308,34 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 
 ## Iteration 565
 
+- When: `2026-12-02 14:14`
+- Area: `control-room`
+- Title: `m29-land-transport-missions`
+- Source: [2026-12-02-14-14_control-room_m29-land-transport-missions.md](iteration-logs/2026-12-02-14-14_control-room_m29-land-transport-missions.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `m29-land-transport-missions`
+- Started: `2026-12-02 14:14`
+
+## Summary
+
+- Landed PR 27 (courier mission log) after fixes: squashed and rebased onto main.
+
+## Changes
+
+- `/missions` header matches `/fleet-carrier` (Host, Target, Role chips, `/session` socket, token, Save); Missions moved to the Ship nav group.
+- Page uses only `EDCRNode.addTo`; no URL node saved to localStorage; completed-list floor of 5 on regrow.
+- Peer endpoint always asks the hub for its own node; `?node=` only applies on a hub.
+- Removed `docs/pr-screenshots/*.png` from the branch.
+
+## Follow-ups
+
+- Live-check `/missions` after restart and journal backfill.
+
+## Iteration 566
+
 - When: `2026-12-02 15:40`
 - Area: `control-room`
 - Title: `transport-mission-tracker-fixes`
@@ -12335,7 +12363,7 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 
 - Restart the Control Room server before checking the updated `/missions` behavior live.
 
-## Iteration 566
+## Iteration 567
 
 - When: `2026-12-02 15:51`
 - Area: `control-room`
@@ -12363,7 +12391,7 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 
 - Complete remaining implementation work, then run the requested validation before updating the PR.
 
-## Iteration 567
+## Iteration 568
 
 - When: `2026-12-02 16:07`
 - Area: `control-room`
@@ -12394,7 +12422,7 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 
 - Live-check `/missions` after server restart, including completed-list pagination and snapshot `Failed` rows.
 
-## Iteration 568
+## Iteration 569
 
 - When: `2026-12-02 22:13`
 - Area: `control-room`
@@ -12423,7 +12451,7 @@ M16 (plan 0026): `/routes` EDDN listener panel gets Export and Import buttons fo
 
 - Live-check `/missions` after server restart; screenshots are fixture previews and do not replace a live operator check.
 
-## Iteration 569
+## Iteration 570
 
 - When: `2026-12-02 22:44`
 - Area: `control-room`
