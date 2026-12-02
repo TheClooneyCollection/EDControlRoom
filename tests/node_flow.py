@@ -25,13 +25,19 @@ atexit.register(_cleanup)
 class NodeFlow:
     """Run a static Node script concurrently with discovery and other tests."""
 
-    def __init__(self, script: str) -> None:
+    def __init__(self, script: str, *, module: bool = False) -> None:
+        if module:
+            script = (
+                'import {createRequire} from "node:module";\n'
+                'import {pathToFileURL} from "node:url";\n'
+                'const require = createRequire(process.cwd() + "/");\n' + script
+            )
         node = shutil.which("node")
         self._process = (
             None
             if node is None
             else subprocess.Popen(
-                [node, "-e", script],
+                [node, *(["--input-type=module"] if module else []), "-e", script],
                 cwd=Path(__file__).resolve().parents[1],
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,

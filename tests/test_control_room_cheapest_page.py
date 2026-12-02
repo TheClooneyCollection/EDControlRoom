@@ -44,8 +44,6 @@ class CheapestPageTests(unittest.TestCase):
 # Exercise the actual page script with a minimal DOM and a fixture fetch boundary.
 BROWSER_FLOW = r"""
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const vm = require("node:vm");
 const elements = new Map();
 const get = (id) => {
   if (!elements.has(id)) elements.set(id, {value: "", checked: false, textContent: "", innerHTML: "", addEventListener(type, fn) {this[type] = fn;}});
@@ -62,11 +60,11 @@ const fixture = {
 };
 let reply = fixture;
 let ok = true;
-const context = vm.createContext({URL, URLSearchParams, document: {getElementById: get},
+Object.assign(globalThis, {document: {getElementById: get},
   window: {location: {search: "?node=explicit-peer", origin: "http://fixture", host: "fixture"}, localStorage: {getItem() {return "";}, setItem() {}}, EDCRNode: {choose(id) {chosen = id;}, addTo(p) {p.set("node", chosen);}}},
   fetch: async (url) => {requests.push(url); return {ok, status: 502, json: async () => structuredClone(reply)};}
 });
-vm.runInContext(fs.readFileSync("web/cheapest.js", "utf8"), context);
+await import(pathToFileURL("web/cheapest.js"));
 const settle = () => new Promise(resolve => setImmediate(resolve));
 (async () => {
   await settle();
@@ -117,8 +115,7 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
   elements.clear();
   ok = false;
   reply = {detail: "First load failed"};
-  const retryContext = vm.createContext({...context});
-  vm.runInContext(fs.readFileSync("web/cheapest.js", "utf8"), retryContext);
+  await import(pathToFileURL("web/cheapest.js") + "?retry");
   await settle();
   get("system").value = "Edited system";
   get("min_supply").value = "200";
@@ -134,4 +131,4 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
   assert.equal(get("system").value, "Edited system");
 })().catch(error => {console.error(error); process.exitCode = 1;});
 """
-BROWSER_RUN = NodeFlow(BROWSER_FLOW)
+BROWSER_RUN = NodeFlow(BROWSER_FLOW, module=True)
