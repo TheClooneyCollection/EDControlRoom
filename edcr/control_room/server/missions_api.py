@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
+import math
 import sqlite3
 from functools import partial
-from typing import Any
+from pathlib import Path
+from typing import Any, TypedDict
 
 from starlette.requests import Request
 from starlette.responses import JSONResponse
@@ -15,9 +18,18 @@ from edcr.hub.protocol import (
     REQUEST_TRANSPORT_MISSIONS,
     LinkReply,
 )
+from edcr.ship_range import loadout_jump_range_for_cargo
+from edcr.system_coordinates import missing_system_coordinates
 from edcr.transport_missions import read_transport_missions
 
 logger = logging.getLogger(__name__)
+
+
+class MissionRouteEstimate(TypedDict):
+    origin: str | None
+    origin_station: str | None
+    coordinates: dict[str, dict[str, float]]
+    station_distances_ls: dict[str, float]
 
 
 def answer_transport_missions(ctx: ServerContext, body: Any) -> LinkReply:
@@ -27,6 +39,14 @@ def answer_transport_missions(ctx: ServerContext, body: Any) -> LinkReply:
     node_id = body.get("node_id")
     if node_id is not None and (not isinstance(node_id, str) or not node_id.strip()):
         return LinkReply(400, {"detail": "node_id must be a nonempty string"})
+    cargo_tonnes = body.get("cargo_tonnes")
+    if cargo_tonnes is not None and (
+        isinstance(cargo_tonnes, bool)
+        or not isinstance(cargo_tonnes, (int, float))
+        or not math.isfinite(cargo_tonnes)
+        or cargo_tonnes < 0
+    ):
+        return LinkReply(400, {"detail": "cargo_tonnes must be a nonnegative number"})
     if ctx.journal_events_file is None or not ctx.journal_events_file.exists():
         return LinkReply(200, {"missions": []})
     try:
@@ -34,11 +54,199 @@ def answer_transport_missions(ctx: ServerContext, body: Any) -> LinkReply:
     except sqlite3.Error as exc:
         return LinkReply(503, {"detail": f"Cannot read the journal events: {exc}"})
     try:
-        return LinkReply(200, {"missions": read_transport_missions(db, node_id)})
+        missions = read_transport_missions(db, node_id)
+        ship = _mission_ship_estimate(db, node_id, cargo_tonnes=cargo_tonnes)
+        route_estimate = _route_estimate(
+            db, ctx.market_database_file, node_id, missions
+        )
+        if body.get("resolve_coordinates") is True:
+            names = {
+                str(mission.get("destination_system") or "").strip()
+                for mission in missions
+                if str(mission.get("status") or "").startswith("Active")
+            }
+            names.add(str(route_estimate.get("origin") or ""))
+            points = route_estimate["coordinates"]
+            missing = sorted(
+                name for name in names if name and name.casefold() not in points
+            )
+            points.update(missing_system_coordinates(missing))
+        return LinkReply(
+            200,
+            {
+                "missions": missions,
+                "ship_estimate": ship,
+                "route_estimate": route_estimate,
+            },
+        )
     except sqlite3.Error as exc:
         return LinkReply(503, {"detail": f"Cannot read the journal events: {exc}"})
     finally:
         db.close()
+
+
+def _mission_ship_estimate(
+    db: sqlite3.Connection,
+    node_id: str | None,
+    *,
+    cargo_tonnes: float | None = None,
+) -> dict[str, object] | None:
+    if not node_id:
+        return None
+    row = db.execute(
+        "SELECT body FROM journal_event WHERE node_id=? AND event='Loadout' ORDER BY timestamp DESC, file DESC, line DESC LIMIT 1",
+        (node_id,),
+    ).fetchone()
+    try:
+        loadout = json.loads(row[0]) if row else None
+    except (TypeError, ValueError):
+        loadout = None
+    cargo_row = db.execute(
+        "SELECT timestamp, file, line, body FROM journal_event WHERE node_id=? AND event='Cargo' ORDER BY timestamp DESC, file DESC, line DESC LIMIT 1",
+        (node_id,),
+    ).fetchone()
+    cargo_mass = None
+    if cargo_row:
+        try:
+            cargo_event = json.loads(cargo_row[3])
+        except (TypeError, ValueError):
+            cargo_event = {}
+        inventory = cargo_event.get("Inventory")
+        if isinstance(inventory, list):
+            cargo_mass = sum(
+                float(item["Count"])
+                for item in inventory
+                if isinstance(item, dict)
+                and isinstance(item.get("Count"), (int, float))
+                and not isinstance(item.get("Count"), bool)
+                and item["Count"] > 0
+            )
+        elif isinstance(cargo_event.get("Count"), (int, float)) and not isinstance(
+            cargo_event.get("Count"), bool
+        ):
+            cargo_mass = max(0.0, float(cargo_event["Count"]))
+        # Market trades after the last Cargo snapshot update the aggregate mass
+        # incrementally; fold those journal deltas into the baseline.
+        trades = db.execute(
+            "SELECT timestamp, file, line, event, body FROM journal_event WHERE node_id=? AND event IN ('MarketBuy','MarketSell') AND timestamp>=? ORDER BY timestamp, file, line",
+            (node_id, cargo_row[0]),
+        ).fetchall()
+        baseline_key = (cargo_row[0], cargo_row[1], cargo_row[2])
+        for timestamp, source_file, line_number, event_name, body in trades:
+            if (timestamp, source_file, line_number) <= baseline_key:
+                continue
+            try:
+                count = json.loads(body).get("Count")
+            except (TypeError, ValueError):
+                continue
+            if (
+                cargo_mass is not None
+                and isinstance(count, (int, float))
+                and not isinstance(count, bool)
+            ):
+                delta = max(0.0, float(count))
+                cargo_mass = max(
+                    0.0, cargo_mass + (delta if event_name == "MarketBuy" else -delta)
+                )
+    if not isinstance(loadout, dict):
+        return None
+    manifest_mass = cargo_tonnes is not None
+    if manifest_mass:
+        cargo_mass = float(cargo_tonnes)
+    estimate = loadout_jump_range_for_cargo(loadout, cargo_tonnes=cargo_mass)
+    return {
+        "cargo_tonnes": cargo_mass,
+        "cargo_mass_source": "live Cargo.json manifest"
+        if manifest_mass
+        else "latest Cargo journal manifest"
+        if cargo_mass is not None
+        else None,
+        "laden_jump_range_ly": estimate,
+        "range_basis": "current cargo mass, full main fuel tank"
+        if cargo_mass is not None
+        else "full cargo hold, full main fuel tank",
+    }
+
+
+def _route_estimate(
+    journal_db: sqlite3.Connection,
+    market_path: Any,
+    node_id: str | None,
+    missions: list[dict[str, Any]],
+) -> MissionRouteEstimate:
+    """Return locally cached coordinates and star-relative station distances."""
+    system_names = {
+        str(mission.get("destination_system") or "").strip()
+        for mission in missions
+        if str(mission.get("status") or "").startswith("Active")
+    }
+    origin = ""
+    origin_station = ""
+    if node_id:
+        row = journal_db.execute(
+            "SELECT body FROM journal_event WHERE node_id=? AND event IN ('Location','FSDJump','CarrierJump') ORDER BY timestamp DESC, file DESC, line DESC LIMIT 1",
+            (node_id,),
+        ).fetchone()
+        if row:
+            try:
+                location = json.loads(row[0])
+                origin = str(location.get("StarSystem") or "").strip()
+                origin_station = str(location.get("StationName") or "").strip()
+            except (TypeError, ValueError):
+                origin = ""
+    if origin:
+        system_names.add(origin)
+    points: dict[str, dict[str, float]] = {}
+    station_distances: dict[str, float] = {}
+    if market_path is not None and Path(market_path).exists():
+        try:
+            # This connection issues SELECTs only. A direct path works for Windows
+            # paths that the SQLite `file:` URI parser fails to open in some builds.
+            coords_db = sqlite3.connect(market_path)
+            for system in system_names:
+                row = coords_db.execute(
+                    "SELECT x,y,z FROM system WHERE name=? COLLATE NOCASE ORDER BY updated_at DESC LIMIT 1",
+                    (system,),
+                ).fetchone()
+                if row and all(isinstance(value, (int, float)) for value in row):
+                    points[system.casefold()] = {
+                        "x": float(row[0]),
+                        "y": float(row[1]),
+                        "z": float(row[2]),
+                    }
+            station_pairs = {
+                (
+                    str(mission.get("destination_system") or "").strip(),
+                    str(mission.get("destination_station") or "").strip(),
+                )
+                for mission in missions
+                if str(mission.get("status") or "").startswith("Active")
+                and mission.get("destination_system")
+                and mission.get("destination_station")
+            }
+            if origin and origin_station:
+                station_pairs.add((origin, origin_station))
+            for system, station in station_pairs:
+                row = coords_db.execute(
+                    "SELECT dist_ls FROM station WHERE system_name=? COLLATE NOCASE AND name=? COLLATE NOCASE ORDER BY updated_at DESC LIMIT 1",
+                    (system, station),
+                ).fetchone()
+                if row and isinstance(row[0], (int, float)):
+                    station_distances[
+                        f"{system.casefold()}\u0000{station.casefold()}"
+                    ] = float(row[0])
+            coords_db.close()
+        except sqlite3.Error:
+            try:
+                coords_db.close()
+            except (UnboundLocalError, sqlite3.Error):
+                pass
+    return {
+        "origin": origin or None,
+        "origin_station": origin_station or None,
+        "coordinates": points,
+        "station_distances_ls": station_distances,
+    }
 
 
 async def transport_missions_endpoint(
@@ -47,14 +255,45 @@ async def transport_missions_endpoint(
     auth_failure = ctx.require_http_auth(request)
     if auth_failure is not None:
         return auth_failure
-    node_id = ctx.own_node.node_id if ctx.own_node is not None else None
+    cargo_tonnes: float | None = None
+    cargo_tonnes_raw = request.query_params.get("cargo_tonnes")
+    if cargo_tonnes_raw is not None:
+        try:
+            cargo_tonnes = float(cargo_tonnes_raw)
+        except ValueError:
+            return JSONResponse(
+                {"detail": "cargo_tonnes must be a nonnegative number"},
+                status_code=400,
+            )
+        if not math.isfinite(cargo_tonnes) or cargo_tonnes < 0:
+            return JSONResponse(
+                {"detail": "cargo_tonnes must be a nonnegative number"},
+                status_code=400,
+            )
+    node_id = (
+        ctx.own_node.node_id if ctx.own_node is not None else ctx.local_journal_node_id
+    )
+    resolve_coordinates = request.query_params.get("resolve_coordinates") == "1"
     if ctx.peer_link is not None:
-        return await ctx.ask_hub(REQUEST_TRANSPORT_MISSIONS, {"node_id": node_id})
+        body: dict[str, Any] = {"node_id": node_id}
+        if resolve_coordinates:
+            body["resolve_coordinates"] = True
+        if cargo_tonnes is not None:
+            body["cargo_tonnes"] = cargo_tonnes
+        return await ctx.ask_hub(REQUEST_TRANSPORT_MISSIONS, body)
     if ctx.hub_side is not None:
         node_id = (request.query_params.get("node") or "").strip() or node_id
     return link_reply_response(
         await asyncio.to_thread(
-            partial(answer_transport_missions, ctx), {"node_id": node_id}
+            partial(
+                answer_transport_missions,
+                ctx,
+            ),
+            {
+                "node_id": node_id,
+                "cargo_tonnes": cargo_tonnes,
+                "resolve_coordinates": resolve_coordinates,
+            },
         )
     )
 

@@ -948,6 +948,76 @@ def _handle_session_message(
             correlation_message_id=correlation_message_id,
         )
 
+    if message_type == "command.dispatch_mission_route":
+        if command_handler is None:
+            return _transport_unavailable_error(correlation_message_id)
+        raw_stops = payload.get("stops")
+        if not isinstance(raw_stops, list) or not raw_stops:
+            return protocol_message(
+                "response.error",
+                {
+                    "error_code": "invalid_command",
+                    "error_message": "Mission route needs a non-empty stops list.",
+                    "retryable": True,
+                },
+                correlation_message_id=correlation_message_id,
+            )
+        stops: list[dict[str, object]] = []
+        for raw_stop in raw_stops:
+            if not isinstance(raw_stop, dict):
+                return protocol_message(
+                    "response.error",
+                    {
+                        "error_code": "invalid_command",
+                        "error_message": "Every mission route stop must be an object.",
+                        "retryable": True,
+                    },
+                    correlation_message_id=correlation_message_id,
+                )
+            system = raw_stop.get("system")
+            station = raw_stop.get("station", "")
+            manual = raw_stop.get("manual_landing", False)
+            if (
+                not isinstance(system, str)
+                or not system.strip()
+                or not isinstance(station, str)
+                or not isinstance(manual, bool)
+            ):
+                return protocol_message(
+                    "response.error",
+                    {
+                        "error_code": "invalid_command",
+                        "error_message": "Stops require a system, optional station, and manual_landing boolean.",
+                        "retryable": True,
+                    },
+                    correlation_message_id=correlation_message_id,
+                )
+            stops.append(
+                {
+                    "system": system.strip(),
+                    "station": station.strip(),
+                    "manual_landing": manual,
+                }
+            )
+        try:
+            command_handler.dispatch_mission_route(
+                stops=stops,
+                skip_delay=bool(payload.get("skip_delay", False)),
+                raw_command=str(payload.get("raw_command") or "web mission route"),
+            )
+        except Exception as exc:
+            logger.exception("dispatch_mission_route failed")
+            return _command_execution_failed_error(exc, correlation_message_id)
+        return protocol_message(
+            "response.success",
+            {
+                "accepted": True,
+                "message_text": "Mission route accepted.",
+                "result": {"stop_count": len(stops)},
+            },
+            correlation_message_id=correlation_message_id,
+        )
+
     if message_type == "command.dispatch_spansh_route":
         if command_handler is None:
             return _transport_unavailable_error(correlation_message_id)

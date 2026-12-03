@@ -9,7 +9,7 @@
 - `InGameRoute`/`SpanshRoute` consolidated into one `Route` with discriminated `metadata`; the `/api/route-compare` JSON nests source-specific fields under `metadata` and returns a `route_id`.
 - The route-compare endpoint publishes an `AnnouncementEvent(spansh_route_ready)` through the broker so all connected observers speak the phrase via the existing TTS pipeline. Panel now has an optional Final station field for trade-route hand-off.
 - Ship state exposes `fsd_type` (`standard`/`sco`/`overcharge_mkii`) and `supercharge_multiplier` (4 or 6) from Loadout, detected by FSD module Item marker `overchargebooster_mkii`.
-- `travel <system> [/ <station>]` starts server-first assistive travel; station optional. Supports docked, normal-space, and supercruise start states, plus other-system targets via galaxy-map route.
+- `travel <system> [/ <station>]` starts server-first assistive travel; station optional. Supports docked, normal-space, and supercruise start states, plus other-system targets via galaxy-map route. Wayfinder mission stops use this same launch and route path; `DestinationSettlement` (or body without a station) marks planetary stops for haul-style manual landing handoff.
 - The `/haul` web Travel Assist fields autofill from the selected route.
 - Shared station transit, route retry/unconfirmed-route handling, manual surface handoff, and interdiction abort behavior live in `edcr.routines.transit` for travel, two-way haul, multi-leg haul, and now spansh route.
 ## Caveats

@@ -802,32 +802,52 @@ class ControlRoomCore:
         self._cancel_active_routine(source, stop_mode=stop_mode)
 
     def _request_haul_pause(self, source: str) -> None:
-        if self._active_routine_name != "haul" or not self._routine_active:
+        if (
+            self._active_routine_name not in {"haul", "mission_route"}
+            or not self._routine_active
+        ):
+            routine_label = (
+                "mission route"
+                if self._active_routine_name == "mission_route"
+                else "haul"
+            )
             self._log(
-                f"[yellow]{escape(source)} received — no active haul to pause.[/]"
+                f"[yellow]{escape(source)} received — no active {routine_label} to pause.[/]"
             )
             return
         if self._haul_paused:
             self._log(
-                f"[yellow]{escape(source)} received — haul is already paused at station.[/]"
+                f"[yellow]{escape(source)} received — {self._active_routine_name or 'routine'} is already paused at station.[/]"
             )
             return
         if self._haul_pause_requested:
             self._log(
-                f"[yellow]{escape(source)} received — haul pause is already pending.[/]"
+                f"[yellow]{escape(source)} received — {self._active_routine_name or 'routine'} pause is already pending.[/]"
             )
             return
         self._haul_pause_requested = True
-        self._log(
-            f"[yellow]{escape(source)} received — haul will pause at the next station.[/]"
+        routine_label = (
+            "mission route" if self._active_routine_name == "mission_route" else "haul"
         )
-        self._announce_tts(AnnouncementId.HAUL_PAUSE_REQUESTED)
+        self._log(
+            f"[yellow]{escape(source)} received — {routine_label} will pause at the next station.[/]"
+        )
+        if self._active_routine_name == "haul":
+            self._announce_tts(AnnouncementId.HAUL_PAUSE_REQUESTED)
         self._publish_protocol_data_refresh()
 
     def _resume_haul(self, source: str) -> None:
-        if self._active_routine_name != "haul" or not self._routine_active:
+        if (
+            self._active_routine_name not in {"haul", "mission_route"}
+            or not self._routine_active
+        ):
+            routine_label = (
+                "mission route"
+                if self._active_routine_name == "mission_route"
+                else "haul"
+            )
             self._log(
-                f"[yellow]{escape(source)} received — no active haul to resume.[/]"
+                f"[yellow]{escape(source)} received — no active {routine_label} to resume.[/]"
             )
             return
         if not self._haul_pause_requested and not self._haul_paused:
@@ -835,12 +855,17 @@ class ControlRoomCore:
             return
         was_paused = self._haul_paused
         self._haul_pause_requested = False
+        routine_label = (
+            "mission route" if self._active_routine_name == "mission_route" else "haul"
+        )
         if not was_paused:
             self._log(
-                f"[yellow]{escape(source)} received — pending haul pause cancelled.[/]"
+                f"[yellow]{escape(source)} received — pending {routine_label} pause cancelled.[/]"
             )
         else:
-            self._log(f"[yellow]{escape(source)} received — resuming haul.[/]")
+            self._log(
+                f"[green]{escape(source)} received — resuming {routine_label}.[/]"
+            )
         self._publish_protocol_data_refresh()
 
     def _enter_haul_pause(self, station_index: int) -> None:
@@ -869,6 +894,19 @@ class ControlRoomCore:
         while self._haul_pause_requested:
             sleeper(0.5)
         self._exit_haul_pause(station_index)
+
+    def _wait_for_mission_route_resume(self, station_index: int) -> None:
+        self._haul_pause_requested = True
+        self._haul_paused = True
+        self._log(
+            f"[yellow]Mission route paused at stop {station_index}; complete mission actions, then resume.[/]"
+        )
+        self._publish_protocol_data_refresh()
+        sleeper = self._make_sleeper()
+        while self._haul_pause_requested:
+            sleeper(0.5)
+        self._haul_paused = False
+        self._publish_protocol_data_refresh()
 
     def _cancel_active_routine(
         self, source: str, *, stop_mode: RoutineStopMode = "toggle"
@@ -960,6 +998,18 @@ class ControlRoomCore:
             self._log(
                 f"[yellow]{escape(source)} received — multi-leg haul will stop at the next station boundary before departure.[/]"
             )
+            return
+        if self._active_routine_name == "mission_route":
+            if self._haul_stop_requested:
+                self._log(
+                    f"[yellow]{escape(source)} received — mission route stop is already pending.[/]"
+                )
+                return
+            self._haul_stop_requested = True
+            self._log(
+                f"[yellow]{escape(source)} received — mission route will stop after the current stop.[/]"
+            )
+            self._publish_protocol_data_refresh()
             return
         self._log(
             f"[yellow]{escape(source)} received — deferred stop is only available for haul routines; cancelling active routine now.[/]"
@@ -1141,4 +1191,15 @@ class ControlRoomCore:
             manual_landing=manual_landing,
             skip_delay=skip_delay,
             raw_command=raw_command,
+        )
+
+    def _dispatch_mission_route(
+        self,
+        *,
+        stops: list[dict[str, object]],
+        skip_delay: bool = False,
+        raw_command: str | None = None,
+    ) -> None:
+        self._dependencies.execution.dispatch_mission_route(
+            stops=stops, skip_delay=skip_delay, raw_command=raw_command
         )

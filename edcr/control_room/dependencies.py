@@ -147,6 +147,14 @@ class ControlRoomExecution(Protocol):
         raw_command: str | None = None,
     ) -> None: ...
 
+    def dispatch_mission_route(
+        self,
+        *,
+        stops: list[dict[str, object]],
+        skip_delay: bool = False,
+        raw_command: str | None = None,
+    ) -> None: ...
+
     def dispatch_spansh_route(
         self,
         *,
@@ -401,6 +409,17 @@ class LocalControlRoomExecution:
             manual_landing=manual_landing,
             skip_delay=skip_delay,
             raw_command=raw_command,
+        )
+
+    def dispatch_mission_route(
+        self,
+        *,
+        stops: list[dict[str, object]],
+        skip_delay: bool = False,
+        raw_command: str | None = None,
+    ) -> None:
+        self._app._facade.dispatch_mission_route(
+            stops=stops, skip_delay=skip_delay, raw_command=raw_command
         )
 
     def dispatch_spansh_route(

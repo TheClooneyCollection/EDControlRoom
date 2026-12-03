@@ -9,6 +9,7 @@ from edcr.control_room.interfaces import TravelHost
 from edcr.control_room.routine_runtime_builder import build_routine_runtime
 from edcr.control_room_state import CommandHistoryEntry
 from edcr.routines import travel_to_station
+from edcr.routines.mission_route import mission_route
 from edcr.routines.travel import TravelDestination
 
 
@@ -109,6 +110,61 @@ def dispatch_travel(
         skip_delay=skip_delay,
         fn=lambda: travel_to_station(runtime, destination=destination),
         active_routine_name="travel",
+    )
+
+
+def dispatch_mission_route(
+    app: TravelHost,
+    *,
+    stops: list[dict[str, object]],
+    skip_delay: bool = False,
+    raw_command: str | None = None,
+) -> None:
+    if not app._check_routine_ready():
+        return
+    destinations = tuple(
+        TravelDestination(
+            system=str(stop["system"]).strip(),
+            station=str(stop.get("station") or "").strip(),
+            manual_landing=bool(stop.get("manual_landing", False)),
+        )
+        for stop in stops
+    )
+    if not destinations or any(not destination.system for destination in destinations):
+        app._log("[red]Mission route needs at least one destination system.[/]")
+        return
+    progress = app._make_progress()
+    runtime = build_routine_runtime(
+        app,
+        controls=app._make_controls(progress),
+        watcher=app._make_watcher(),
+        sleeper=app._make_sleeper(),
+        time_fn=app._time_fn,
+        progress_fn=progress,
+        dock_timeout_s=app._config.controls.haul_dock_timeout_seconds,
+        galaxy_map_settle_s=app._config.controls.galaxy_map_settle_seconds,
+    )
+    app._record_history_entry(
+        CommandHistoryEntry(
+            raw=raw_command or f"web mission route ({len(destinations)} stops)",
+            command="mission_route",
+            params={"stops": len(destinations)},
+            timestamp=now_iso(),
+        )
+    )
+    app._clear_pending_haul_stop()
+    app._start_delayed_routine(
+        description=f"mission route ({len(destinations)} stops)",
+        start_message="Starting mission route with manual station and planetary handoffs.",
+        skip_delay=skip_delay,
+        fn=lambda: mission_route(
+            runtime,
+            stops=destinations,
+            pause_requested_fn=lambda: app._haul_pause_requested,
+            pause_fn=app._wait_for_mission_route_resume,
+            stop_requested_fn=lambda: app._haul_stop_requested,
+        ),
+        active_routine_name="mission_route",
     )
 
 

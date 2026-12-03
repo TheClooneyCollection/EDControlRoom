@@ -1,4 +1,4 @@
-"""Read the courier and data-courier mission log from stored Elite journal events."""
+"""Read transport mission history from stored Elite journal events."""
 
 from __future__ import annotations
 
@@ -25,11 +25,15 @@ _TERMINAL = {
 def _is_transport(event: dict[str, Any]) -> bool:
     name = str(event.get("Name") or "").casefold()
     title = str(event.get("LocalisedName") or "").casefold()
-    return "courier" in name or "courier" in title
+    if "courier" in name or "courier" in title:
+        return True
+    # Delivery mission templates use Mission_Delivery_* names. Avoid matching
+    # unrelated objectives that merely mention cargo in localized text.
+    return name.startswith("mission_delivery") or name.startswith("mission_transport")
 
 
 def _snapshot_name(name: object) -> str:
-    value = str(name or "Courier mission")
+    value = str(name or "Transport mission")
     if value.startswith("Mission_"):
         value = value[len("Mission_") :]
     if value.endswith("_name"):
@@ -115,14 +119,21 @@ def read_transport_missions(
                             "mission_id": active_id,
                             "node_id": source_node,
                             "name": _snapshot_name(item.get("Name")),
-                            "destination_system": None,
-                            "destination_station": None,
+                            "destination_system": item.get("DestinationSystem"),
+                            "destination_station": item.get("DestinationStation"),
+                            "destination_settlement": item.get("DestinationSettlement"),
+                            "destination_body": item.get("DestinationBody"),
                             "faction": None,
                             "target_faction": None,
                             "expiry": expires_at,
                             "reward": None,
                             "accepted_at": None,
                             "status": "Active (accept not in history)",
+                            "mission_type": "delivery"
+                            if "delivery" in str(item.get("Name") or "").casefold()
+                            else "courier",
+                            "cargo_tonnes": None,
+                            "commodity": None,
                         }
                         missions[active_id] = mission
             continue
@@ -134,11 +145,21 @@ def read_transport_missions(
                 "node_id": source_node,
                 "name": event.get("LocalisedName")
                 or event.get("Name")
-                or "Courier mission",
+                or "Transport mission",
+                "mission_type": "delivery"
+                if "delivery" in str(event.get("Name") or "").casefold()
+                else "courier",
+                # Don't infer requested mass from reward or total ship cargo.
+                "cargo_tonnes": _positive_number(
+                    event.get("Count") or event.get("Amount")
+                ),
+                "commodity": event.get("Commodity_Localised") or event.get("Commodity"),
                 "faction": event.get("Faction"),
                 "target_faction": event.get("TargetFaction"),
                 "destination_system": event.get("DestinationSystem"),
                 "destination_station": event.get("DestinationStation"),
+                "destination_settlement": event.get("DestinationSettlement"),
+                "destination_body": event.get("DestinationBody"),
                 "expiry": event.get("Expiry"),
                 "reward": event.get("Reward"),
                 "accepted_at": event.get("timestamp"),
@@ -155,6 +176,16 @@ def read_transport_missions(
                 event.get("NewDestinationStation")
                 or event.get("DestinationStation")
                 or missions[mission_id]["destination_station"]
+            )
+            missions[mission_id]["destination_settlement"] = (
+                event.get("NewDestinationSettlement")
+                or event.get("DestinationSettlement")
+                or missions[mission_id].get("destination_settlement")
+            )
+            missions[mission_id]["destination_body"] = (
+                event.get("NewDestinationBody")
+                or event.get("DestinationBody")
+                or missions[mission_id].get("destination_body")
             )
         elif event_name in _TERMINAL and mission_id in missions:
             mission = missions[mission_id]
@@ -210,3 +241,9 @@ def read_transport_missions(
         reverse=True,
     )
     return active + history
+
+
+def _positive_number(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+        return None
+    return float(value)

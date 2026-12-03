@@ -186,11 +186,18 @@ class TravelRoutineTests(unittest.TestCase):
                     destination=TravelDestination(
                         system="Sol", station="Abraham Lincoln"
                     ),
+                    wait_for_manual_landing=True,
                 )
 
         self.assertEqual(result.dispatch.status, "ok")
         set_route_mock.assert_called_once()
-        transit_mock.assert_called_once()
+        transit_mock.assert_called_once_with(
+            runtime,
+            TravelDestination(system="Sol", station="Abraham Lincoln"),
+            assume_arrived=False,
+            wait_for_manual_landing=True,
+            routine_name="travel",
+        )
 
     def test_system_only_travel_completes_after_arrival_without_station_docking(
         self,

@@ -39,6 +39,14 @@ class ObserverSessionCommandHandler(Protocol):
         raw_command: str | None = None,
     ) -> None: ...
 
+    def dispatch_mission_route(
+        self,
+        *,
+        stops: list[dict[str, object]],
+        skip_delay: bool = False,
+        raw_command: str | None = None,
+    ) -> None: ...
+
     def dispatch_spansh_route(
         self,
         *,

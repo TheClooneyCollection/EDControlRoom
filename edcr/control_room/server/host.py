@@ -136,6 +136,18 @@ class HeadlessControlRoomHost(ControlRoomCore):
         )
         self._publish_protocol_data_refresh()
 
+    def dispatch_mission_route(
+        self,
+        *,
+        stops: list[dict[str, object]],
+        skip_delay: bool = False,
+        raw_command: str | None = None,
+    ) -> None:
+        self._backend.dispatch_mission_route(
+            stops=stops, skip_delay=skip_delay, raw_command=raw_command
+        )
+        self._publish_protocol_data_refresh()
+
     def dispatch_spansh_route(
         self,
         *,

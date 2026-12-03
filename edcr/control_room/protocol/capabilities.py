@@ -15,6 +15,7 @@ SUPPORTED_COMMAND_MESSAGE_TYPES = [
     "command.dispatch_destination",
     "command.dispatch_haul_loop",
     "command.dispatch_travel",
+    "command.dispatch_mission_route",
     "command.dispatch_spansh_route",
     "command.dispatch_route_all_in_one",
     "command.search_haul_routes",
