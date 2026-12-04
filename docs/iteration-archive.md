@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `465`
-- Latest generated iteration number: `598`
+- Generated iteration count: `466`
+- Latest generated iteration number: `599`
 
 ## Iteration 134
 
@@ -13290,3 +13290,29 @@ Single noisy unittest runs reported by each step worker (after = final reviewed 
 ## Follow-ups
 
 - Validate live behavior for missions whose objective and turn-in locations differ, especially sourcing, battle, and sightseeing.
+
+## Iteration 599
+
+- When: `2026-12-05 00:06`
+- Area: `control-room`
+- Title: `defer-complex-mission-families`
+- Source: [2026-12-05-00-06_control-room_defer-complex-mission-families.md](iteration-logs/2026-12-05-00-06_control-room_defer-complex-mission-families.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `defer-complex-mission-families`
+- Started: `2026-12-05 00:06`
+
+## Summary
+
+- Deferred Sourcing, Battle, and Sightseeing missions from Overview and Wayfinder pending objective and route handling.
+
+## Changes
+
+- Commented out their family classifications and updated the mission family test and Wayfinder guide.
+- Full suite passed with 1473 tests and 7 skips in 7.283 seconds. Lint and type checks passed; the suite remains above the repository timing target, with EDDN store and market snapshot tests among the slowest.
+
+## Follow-ups
+
+- Model sourcing and combat objective locations separately from turn-in destinations, and sightseeing's possible multiple waypoints before enabling these families.

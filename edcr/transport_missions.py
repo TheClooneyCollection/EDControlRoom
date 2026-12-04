@@ -30,14 +30,14 @@ def _mission_type(event: dict[str, Any]) -> str | None:
     families = (
         ("mission_delivery", "Delivery"),
         ("mission_transport", "Delivery"),
-        ("mission_collect", "Sourcing"),
+        # ("mission_collect", "Sourcing"),  # Source and turn-in locations differ.
         ("mission_assassinate", "Assassination"),
-        ("mission_massacre", "Battle"),
+        # ("mission_massacre", "Battle"),  # Combat and turn-in locations differ.
         ("mission_mining", "Mining"),
         ("mission_onfoot", "On-foot"),
         ("mission_passengerbulk", "Commute"),
         ("mission_passengervip", "Passenger VIP"),
-        ("mission_sightseeing", "Sightseeing"),
+        # ("mission_sightseeing", "Sightseeing"),  # May have several waypoints.
     )
     return next((label for prefix, label in families if name.startswith(prefix)), None)
 
