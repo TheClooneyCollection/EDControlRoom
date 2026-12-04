@@ -6,6 +6,7 @@ from rich.markup import escape
 
 from edcr.control_room.history import now_iso
 from edcr.control_room.interfaces import TravelHost
+from edcr.control_room.routine_runner import current_token
 from edcr.control_room.routine_runtime_builder import build_routine_runtime
 from edcr.control_room_state import CommandHistoryEntry
 from edcr.routines import travel_to_station
@@ -139,7 +140,7 @@ def dispatch_mission_route(
         controls=app._make_controls(progress),
         watcher=app._make_watcher(),
         sleeper=app._make_sleeper(),
-        time_fn=app._time_fn,
+        time_fn=lambda: app._time_fn() - current_token().paused_seconds,
         progress_fn=progress,
         dock_timeout_s=app._config.controls.haul_dock_timeout_seconds,
         galaxy_map_settle_s=app._config.controls.galaxy_map_settle_seconds,

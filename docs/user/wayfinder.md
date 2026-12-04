@@ -26,7 +26,7 @@ Start route submits the displayed order and uses the shared travel and haul depa
 
 The pilot handles required alignment and supercruise-assist interaction. Planetary settlement destinations, or body-only destinations, show Manual land and wait for a Docked event. Surface approach and landing need pilot input.
 
-At intermediate stops, the route pauses for mission hand-in and accepting further work. Resume continues the submitted order. Pause at next stop requests a pause at the stop boundary. Stop after current stop ends the route at that boundary. Stop cancels the mission routine immediately.
+At intermediate stops, the route pauses for mission hand-in and accepting further work. Pause suspends automation immediately at the next control/poll checkpoint, without changing the ship's flight state. Resume continues the submitted order; paused time is excluded from routine timeouts. Stop after landing resumes a suspended approach if needed and ends the route at its current destination; when already paused at a stop, it ends without departing. The separate Stop button cancels the mission routine immediately, including while paused.
 
 To include newly accepted missions or change the submitted order, stop while docked, refresh the preview and start the updated route. The running routine keeps its submitted stop list even if the page's preview refreshes.
 

@@ -826,6 +826,15 @@ class ControlRoomCore:
             )
             return
         self._haul_pause_requested = True
+        if (
+            self._active_routine_name == "mission_route"
+            and self._routine_worker is not None
+        ):
+            self._routine_worker.token.pause()
+            self._haul_paused = True
+            self._log("[yellow]Mission route automation paused; resume to continue.[/]")
+            self._publish_protocol_data_refresh()
+            return
         routine_label = (
             "mission route" if self._active_routine_name == "mission_route" else "haul"
         )
@@ -855,6 +864,12 @@ class ControlRoomCore:
             return
         was_paused = self._haul_paused
         self._haul_pause_requested = False
+        if (
+            self._active_routine_name == "mission_route"
+            and self._routine_worker is not None
+        ):
+            self._haul_paused = False
+            self._routine_worker.token.resume()
         routine_label = (
             "mission route" if self._active_routine_name == "mission_route" else "haul"
         )
@@ -896,6 +911,8 @@ class ControlRoomCore:
         self._exit_haul_pause(station_index)
 
     def _wait_for_mission_route_resume(self, station_index: int) -> None:
+        if self._haul_stop_requested:
+            return
         self._haul_pause_requested = True
         self._haul_paused = True
         self._log(
@@ -903,7 +920,7 @@ class ControlRoomCore:
         )
         self._publish_protocol_data_refresh()
         sleeper = self._make_sleeper()
-        while self._haul_pause_requested:
+        while self._haul_pause_requested and not self._haul_stop_requested:
             sleeper(0.5)
         self._haul_paused = False
         self._publish_protocol_data_refresh()
@@ -1006,6 +1023,9 @@ class ControlRoomCore:
                 )
                 return
             self._haul_stop_requested = True
+            self._haul_pause_requested = False
+            self._haul_paused = False
+            self._routine_worker.token.resume()
             self._log(
                 f"[yellow]{escape(source)} received — mission route will stop after the current stop.[/]"
             )

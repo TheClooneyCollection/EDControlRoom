@@ -12,6 +12,25 @@ from edcr.routines.travel import TravelDestination
 
 
 class MissionRouteTests(unittest.TestCase):
+    def test_stop_during_station_pause_never_departs(self) -> None:
+        runtime = SimpleNamespace(progress_fn=lambda _: None, journal_dir=Path("."))
+        stop = False
+
+        def pause(index: int) -> None:
+            nonlocal stop
+            stop = True
+
+        with patch("edcr.routines.mission_route.travel_to_station") as travel:
+            result = mission_route(
+                runtime,
+                stops=(TravelDestination("Sol", "Mars High"),),
+                pause_requested_fn=lambda: True,
+                pause_fn=pause,
+                stop_requested_fn=lambda: stop,
+            )
+        travel.assert_not_called()
+        self.assertEqual(result.dispatch.status, "ok")
+
     def test_route_uses_manual_landing_transit_and_pauses_at_intermediate_stop(
         self,
     ) -> None:

@@ -13,9 +13,10 @@
     .mission-table th { color: var(--text-2); font-weight: 500; white-space: nowrap; }
     .mission-table .numeric { text-align: right; font-family: var(--mono); white-space: nowrap; }
     .mission-layout { display: grid; grid-template-columns: minmax(280px, .85fr) minmax(360px, 1.15fr); gap: 18px; align-items: start; }
-    .cargo-console { grid-column: 1; grid-row: 2; }
-    .route-control-panel { grid-column: 1; grid-row: 1; }
-    .ordered-route-panel { grid-column: 2; grid-row: 1 / span 2; }
+    .mission-controls { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+    .cargo-console { order: 2; }
+    .route-control-panel { order: 1; }
+    .ordered-route-panel { min-width: 0; }
     .cargo-console-grid { display: grid; grid-template-columns: repeat(3, minmax(100px, 1fr)) minmax(145px, 1.25fr); gap: 1px; margin: 0 0 12px; overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--border); }
     .cargo-metric { min-width: 0; padding: 10px 8px; background: var(--bg-1); }
     .cargo-metric .summary-label { font-size: 10px; white-space: nowrap; }
@@ -37,6 +38,7 @@
     .route-missions { grid-column: 2 / -1; margin: 6px 0 0; padding-left: 18px; color: var(--text-1); }
     .route-missions li { padding: 3px 0; }
     .route-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .route-actions .btn { flex: 1 1 130px; min-width: 0; white-space: normal; }
     .mission-note { margin-top: 12px; color: var(--text-2); font-size: 12px; line-height: 1.5; }
     @media (max-width: 900px) { .mission-layout { grid-template-columns: 1fr; } .cargo-console, .route-control-panel, .ordered-route-panel { grid-column: 1; grid-row: auto; } .route-missions { grid-column: 2 / -1; } }
   </style>
@@ -73,6 +75,7 @@
       </header>
       <main>
         <div class="mission-layout">
+        <div class="mission-controls">
         <section class="panel cargo-console" aria-labelledby="cargo-title">
           <div class="panel-head"><div class="summary-label" id="cargo-title">Cargo manifest</div></div>
           <div class="panel-body">
@@ -96,14 +99,15 @@
             <p class="field-hint">Fastest breaks jump-count ties by distance. Fuel economy prioritises distance, without an exact fuel estimate. Galaxy-map routing settings remain under your control; choose Economical routes there for shorter fuel-saving hops.</p>
             <div class="route-actions">
               <button class="btn primary" id="route-start" type="button" disabled>Start route</button>
-              <button class="btn" id="route-pause" type="button" disabled>Pause at next stop</button>
+              <button class="btn" id="route-pause" type="button" title="Pause automation immediately; the ship continues its current flight state." disabled>Pause</button>
               <button class="btn" id="route-resume" type="button" disabled>Resume</button>
-              <button class="btn" id="route-stop" type="button" disabled>Stop after current stop</button>
+              <button class="btn" id="route-stop" type="button" disabled>Stop after landing</button>
               <button class="btn danger" id="route-hard-stop" type="button" title="Immediately stop the mission route. Control Room and Elite Dangerous stay open." disabled>Stop</button>
             </div>
             <p class="mission-note">Planetary destinations are marked Manual land and wait for you to dock. The route pauses at intermediate stops for mission actions. Resume continues the submitted order; to include new missions or cargo changes, stop while docked and start a refreshed route.</p>
           </div>
         </section>
+        </div>
         <section class="panel ordered-route-panel" aria-labelledby="missions-title">
           <div class="panel-head"><div class="panel-title" id="missions-title">Active mission route</div></div>
           <div class="panel-body" aria-live="polite">

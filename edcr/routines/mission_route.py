@@ -32,6 +32,8 @@ def mission_route(
             return result
         if pause_requested_fn():
             pause_fn(index - 1)
+            if stop_requested_fn():
+                return result
         label = destination.label or destination.system
         runtime.progress_fn(f"Mission route {index}/{len(stops)}: {label}")
         position = read_ship_position(runtime.journal_dir)

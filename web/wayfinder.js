@@ -80,7 +80,7 @@ function renderRoute() {
     ? `${modeLabel} · ${routePlan.distance} Ly${routePlan.jumps != null ? ` · ≥${routePlan.jumps} jumps` : " · laden range unavailable; using distance"} · ${routePlan.exact ? "complete route comparison" : "approximate route search"}`
     : `Using mission expiry order; coordinates unavailable for ${routePlan.missing.join(", ")}`;
   const status = currentRoutine.active_routine_name === "mission_route"
-    ? (currentRoutine.haul_stop_requested ? "Route will stop after the current stop." : currentRoutine.haul_paused ? "Route paused at a stop. Complete mission actions, then resume the submitted order." : currentRoutine.haul_pause_requested ? "Pause requested; it will take effect at the next stop." : "Route running its submitted stop order. Manual landing/alignment may be needed at marked stops.")
+    ? (currentRoutine.haul_stop_requested ? "Route will stop after landing at the current destination." : currentRoutine.haul_paused ? "Automation paused. Resume continues the submitted route." : currentRoutine.haul_pause_requested ? "Pausing automation…" : "Route running its submitted stop order. Manual landing/alignment may be needed at marked stops.")
     : `${stops.length} unique destination stop${stops.length === 1 ? "" : "s"} · ${planSummary}. Jump counts are lower bounds; station approaches add time.`;
   text("route-status", status);
   const active = currentRoutine.routine_active && currentRoutine.active_routine_name === "mission_route";
@@ -90,7 +90,7 @@ function renderRoute() {
   field("route-pause").disabled = !active || !operator || currentRoutine.haul_pause_requested || currentRoutine.haul_paused;
   field("route-resume").disabled = !active || !operator || (!currentRoutine.haul_pause_requested && !currentRoutine.haul_paused);
   field("route-stop").disabled = !active || !operator || currentRoutine.haul_stop_requested;
-  field("route-stop").textContent = currentRoutine.haul_paused ? "Stop now" : "Stop after current stop";
+  field("route-stop").textContent = "Stop after landing";
   field("route-hard-stop").disabled = !active || !operator;
 }
 
@@ -209,7 +209,7 @@ field("route-start").addEventListener("click", async () => {
 });
 field("route-pause").addEventListener("click", () => sendCommand("command.submit_input", { raw_input: "pause", skip_delay: true }).catch((error) => text("route-status", error.message)));
 field("route-resume").addEventListener("click", () => sendCommand("command.submit_input", { raw_input: "resume", skip_delay: true }).catch((error) => text("route-status", error.message)));
-field("route-stop").addEventListener("click", () => sendCommand("command.cancel_active_routine", { mode: currentRoutine.haul_paused ? "now" : "after_run" }).catch((error) => text("route-status", error.message)));
+field("route-stop").addEventListener("click", () => sendCommand("command.cancel_active_routine", { mode: "after_run" }).catch((error) => text("route-status", error.message)));
 field("route-hard-stop").addEventListener("click", () => sendCommand("command.cancel_active_routine", { mode: "now" }).catch((error) => text("route-status", error.message)));
 text("host-label", WEB_CONFIG.hostLabel || window.location.host || "-");
 text("target-label", WEB_CONFIG.inputTargetSummary || "-");

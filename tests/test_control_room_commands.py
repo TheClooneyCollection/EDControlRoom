@@ -5,9 +5,11 @@ import tempfile
 import unittest
 from datetime import UTC
 from pathlib import Path
+from types import SimpleNamespace
 
 from edcr.control_room import rendering as control_room_rendering
 from edcr.control_room.haul_tracking import parse_credit_amount
+from edcr.control_room.routine_runner import CancelToken
 from edcr.tts import AnnouncementId
 from tests.builders import (
     make_runtime_context as _make_context,
@@ -27,6 +29,26 @@ from tests.control_room_harness import (
 
 
 class ControlRoomCommandTests(unittest.TestCase):
+    def test_mission_pause_resumes_for_stop_after_landing(self) -> None:
+        token = CancelToken()
+        self.app._routine_worker = SimpleNamespace(token=token)
+        self.app._routine_active = True
+        self.app._active_routine_name = "mission_route"
+        self.app._request_haul_pause("test")
+        self.assertTrue(self.app._haul_paused)
+        self.assertTrue(self.app._haul_pause_requested)
+        self.app._resume_haul("test")
+        self.assertFalse(self.app._haul_paused)
+        self.assertFalse(self.app._haul_pause_requested)
+        self.app._request_haul_pause("test")
+        self.app._request_deferred_haul_stop("test")
+        self.assertTrue(self.app._haul_stop_requested)
+        self.assertFalse(self.app._haul_paused)
+        token.wait_until_resumed()
+        self.assertFalse(token.is_cancelled)
+        self.app._wait_for_mission_route_resume(1)
+        self.assertFalse(self.app._haul_paused)
+
     def setUp(self) -> None:
         self.tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmpdir.cleanup)
