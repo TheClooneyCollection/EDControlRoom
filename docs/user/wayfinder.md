@@ -10,6 +10,8 @@ The planner compares complete routes for up to 12 destination systems. Larger se
 
 System coordinates come from the local market database, with cached EDSM lookups for missing systems. On a hub, the hub resolves coordinates for the selected node. Unresolved coordinates are named in the banner and the missions remain visible in expiry order.
 
+Missing destination distances are also looked up automatically during each Wayfinder mission refresh, including newly accepted missions. EDSM station lists cover stations and settlements; body-only destinations use its bodies endpoint. Exact system and destination names are matched. Known local distances take priority. Results are cached for an hour, with failed or empty lookups retried after five minutes. Destinations absent from the data still display an unknown distance.
+
 Each stop shows its destination system, mission count, incoming distance and estimated jumps. The first leg starts at the current system. Mission rows show the job title, destination and distance from the host star when available.
 
 ## Cargo information

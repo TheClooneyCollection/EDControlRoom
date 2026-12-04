@@ -536,6 +536,109 @@ class TransportMissionTests(unittest.TestCase):
                 [m["destination_system"] for m in payload["missions"]], ["Oto"]
             )
 
+    def test_wayfinder_refresh_resolves_new_mission_distances(self) -> None:
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "journal.db"
+            store = JournalStore.open(path)
+            try:
+                store.add(
+                    "local",
+                    "Journal.log",
+                    [
+                        line(
+                            1,
+                            "MissionAccepted",
+                            MissionID=1,
+                            Name="Mission_Courier",
+                            DestinationSystem="Erne",
+                            DestinationStation="Fisher Orbital",
+                        ),
+                        line(
+                            2,
+                            "MissionAccepted",
+                            MissionID=2,
+                            Name="Mission_Courier",
+                            DestinationSystem="Borr",
+                            DestinationStation="Armstrong City",
+                        ),
+                    ],
+                )
+
+                def estimate(*args):
+                    return {
+                        "origin": "Erne",
+                        "origin_station": None,
+                        "coordinates": {},
+                        "station_distances_ls": {"erne\u0000fisher orbital": 19.15},
+                    }
+
+                with (
+                    patch(
+                        "edcr.control_room.server.missions_api._route_estimate",
+                        side_effect=estimate,
+                    ),
+                    patch(
+                        "edcr.control_room.server.missions_api.missing_system_coordinates",
+                        return_value={},
+                    ),
+                    patch(
+                        "edcr.control_room.server.missions_api.missing_destination_distances",
+                        side_effect=[
+                            {"borr\u0000armstrong city": 1271},
+                            {
+                                "borr\u0000armstrong city": 1271,
+                                "lhs 1617\u0000behring station": 3405.4,
+                            },
+                        ],
+                    ) as lookup,
+                    TestClient(
+                        server(journal_events_file=path, local_journal_node_id="local")
+                    ) as client,
+                ):
+                    params = {"access_token": TOKEN}
+                    client.get("/api/transport-missions", params=params)
+                    lookup.assert_not_called()
+                    params["resolve_coordinates"] = "1"
+                    first = client.get("/api/transport-missions", params=params).json()
+                    self.assertEqual(
+                        first["route_estimate"]["station_distances_ls"],
+                        {
+                            "erne\u0000fisher orbital": 19.15,
+                            "borr\u0000armstrong city": 1271,
+                        },
+                    )
+                    self.assertEqual(
+                        lookup.call_args.args[0],
+                        [("Borr", "Armstrong City", "stations")],
+                    )
+                    store.add(
+                        "local",
+                        "Journal.log",
+                        [
+                            line(
+                                3,
+                                "MissionAccepted",
+                                MissionID=3,
+                                Name="Mission_Courier",
+                                DestinationSystem="LHS 1617",
+                                DestinationStation="Behring Station",
+                            )
+                        ],
+                    )
+                    second = client.get("/api/transport-missions", params=params).json()
+                    self.assertEqual(
+                        second["route_estimate"]["station_distances_ls"][
+                            "lhs 1617\u0000behring station"
+                        ],
+                        3405.4,
+                    )
+                    self.assertIn(
+                        ("LHS 1617", "Behring Station", "stations"),
+                        lookup.call_args.args[0],
+                    )
+            finally:
+                store.close()
+
     def test_peer_ignores_selected_node_and_page_is_served(self) -> None:
         class Peer:
             hub_label = "Home"

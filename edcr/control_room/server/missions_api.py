@@ -14,6 +14,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import BaseRoute, Route
 
 from edcr.control_room.server.context import ServerContext, link_reply_response
+from edcr.destination_distances import DestinationKind, missing_destination_distances
 from edcr.hub.protocol import (
     REQUEST_TRANSPORT_MISSIONS,
     LinkReply,
@@ -71,6 +72,26 @@ def answer_transport_missions(ctx: ServerContext, body: Any) -> LinkReply:
                 name for name in names if name and name.casefold() not in points
             )
             points.update(missing_system_coordinates(missing))
+            distances = route_estimate["station_distances_ls"]
+            destinations: list[tuple[str, str, DestinationKind]] = []
+            for mission in missions:
+                if not str(mission.get("status") or "").startswith("Active"):
+                    continue
+                system = str(mission.get("destination_system") or "").strip()
+                station = str(
+                    mission.get("destination_station")
+                    or mission.get("destination_settlement")
+                    or ""
+                ).strip()
+                destination = (
+                    station or str(mission.get("destination_body") or "").strip()
+                )
+                key = f"{system.casefold()}\u0000{destination.casefold()}"
+                if system and destination and key not in distances:
+                    destinations.append(
+                        (system, destination, "stations" if station else "bodies")
+                    )
+            distances.update(missing_destination_distances(destinations))
         return LinkReply(
             200,
             {
@@ -217,12 +238,19 @@ def _route_estimate(
             station_pairs = {
                 (
                     str(mission.get("destination_system") or "").strip(),
-                    str(mission.get("destination_station") or "").strip(),
+                    str(
+                        mission.get("destination_station")
+                        or mission.get("destination_settlement")
+                        or ""
+                    ).strip(),
                 )
                 for mission in missions
                 if str(mission.get("status") or "").startswith("Active")
                 and mission.get("destination_system")
-                and mission.get("destination_station")
+                and (
+                    mission.get("destination_station")
+                    or mission.get("destination_settlement")
+                )
             }
             if origin and origin_station:
                 station_pairs.add((origin, origin_station))
@@ -231,7 +259,12 @@ def _route_estimate(
                     "SELECT dist_ls FROM station WHERE system_name=? COLLATE NOCASE AND name=? COLLATE NOCASE ORDER BY updated_at DESC LIMIT 1",
                     (system, station),
                 ).fetchone()
-                if row and isinstance(row[0], (int, float)):
+                if (
+                    row
+                    and isinstance(row[0], (int, float))
+                    and math.isfinite(row[0])
+                    and row[0] >= 0
+                ):
                     station_distances[
                         f"{system.casefold()}\u0000{station.casefold()}"
                     ] = float(row[0])

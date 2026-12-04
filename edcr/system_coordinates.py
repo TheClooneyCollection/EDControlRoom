@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import ssl
 import threading
 import time
 from collections import OrderedDict
@@ -33,10 +34,11 @@ def missing_system_coordinates(names: list[str]) -> dict[str, dict[str, float]]:
             try:
                 response = httpx.get(
                     "https://www.edsm.net/api-v1/systems",
-                    params=[("showCoordinates", "1")]
-                    + [("systemName[]", name) for name in pending],
+                    params=(("showCoordinates", "1"),)
+                    + tuple(("systemName[]", name) for name in pending),
                     headers={"User-Agent": "EDControlRoom/Wayfinder"},
                     timeout=5.0,
+                    verify=ssl.create_default_context(),
                 )
                 response.raise_for_status()
                 payload = response.json()
