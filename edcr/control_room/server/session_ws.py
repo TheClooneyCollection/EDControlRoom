@@ -952,12 +952,12 @@ def _handle_session_message(
         if command_handler is None:
             return _transport_unavailable_error(correlation_message_id)
         raw_stops = payload.get("stops")
-        if not isinstance(raw_stops, list) or not raw_stops:
+        if not isinstance(raw_stops, list):
             return protocol_message(
                 "response.error",
                 {
                     "error_code": "invalid_command",
-                    "error_message": "Mission route needs a non-empty stops list.",
+                    "error_message": "Mission route needs a stops list.",
                     "retryable": True,
                 },
                 correlation_message_id=correlation_message_id,

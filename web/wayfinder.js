@@ -1,6 +1,7 @@
 import { createSessionConnection, sessionUrl } from "./lib/socket.js";
 import { escapeHtml } from "./lib/dom.js";
 import { planMissionStops } from "./lib/mission-planner.js";
+import { executingStops, stopKey } from "./lib/mission-route-view.js";
 
 const WEB_CONFIG = window.EDCR_WEB_CONFIG || {};
 const TOKEN_KEY = "edcr.haul.accessToken";
@@ -10,8 +11,8 @@ let token = query.get(AUTH_PARAM) || query.get("access_token") || WEB_CONFIG.def
 try { token = query.get(AUTH_PARAM) || query.get("access_token") || window.localStorage.getItem(TOKEN_KEY) || WEB_CONFIG.defaultAccessToken || ""; } catch (error) { /* Private window. */ }
 const field = (id) => document.getElementById(id);
 const text = (id, value) => { field(id).textContent = value; };
-let refreshing = false;
-let refreshAgain = false;
+let refreshTask = null;
+let resuming = false;
 const connection = createSessionConnection({
   openSocket: url => new WebSocket(url),
   schedule: (callback, delay) => window.setTimeout(callback, delay),
@@ -54,7 +55,12 @@ function missionStops() {
 }
 
 function renderRoute() {
-  const stops = missionStops();
+  const planned = missionStops();
+  const active = currentRoutine.routine_active && currentRoutine.active_routine_name === "mission_route";
+  const stops = active ? executingStops(currentRoutine.mission_route_stops || [], planned,
+    routeEstimate, Number(shipEstimate?.laden_jump_range_ly)) : planned;
+  const included = new Set(stops.map(stopKey));
+  const pending = active ? planned.filter(stop => !included.has(stopKey(stop))).length : 0;
   const list = field("route-stops");
   list.innerHTML = stops.map((stop, index) => `<li class="route-stop">
     <span class="route-stop-number">${index + 1}</span>
@@ -68,7 +74,7 @@ function renderRoute() {
           ? `${distance.toLocaleString(undefined, { maximumFractionDigits: 2 })} ls from host star`
           : "Distance from host star unknown";
         return `<li>${escapeHtml(mission.name || "Transport mission")} - ${escapeHtml(destination)} - <span class="route-stop-sub">${distanceLabel}</span></li>`;
-      }).join("")}</ul>
+      }).join("")}${!stop.missions.length ? '<li>No matching active missions; destination remains in the running route until replanned at landing.</li>' : ''}</ul>
     </div>
     ${stop.manual_landing ? '<span class="route-manual-status">Manual land</span>' : ""}
   </li>`).join("");
@@ -80,15 +86,14 @@ function renderRoute() {
     ? `${modeLabel} · ${routePlan.distance} Ly${routePlan.jumps != null ? ` · ≥${routePlan.jumps} jumps` : " · laden range unavailable; using distance"} · ${routePlan.exact ? "complete route comparison" : "approximate route search"}`
     : `Using mission expiry order; coordinates unavailable for ${routePlan.missing.join(", ")}`;
   const status = currentRoutine.active_routine_name === "mission_route"
-    ? (currentRoutine.haul_stop_requested ? "Route will stop after landing at the current destination." : currentRoutine.haul_paused ? "Automation paused. Resume continues the submitted route." : currentRoutine.haul_pause_requested ? "Pausing automation…" : "Route running its submitted stop order. Manual landing/alignment may be needed at marked stops.")
+    ? (currentRoutine.haul_stop_requested ? "Route will stop after landing at the current destination." : currentRoutine.haul_paused ? (currentRoutine.mission_route_at_stop ? "Landed. Resume refreshes missions and replans the remaining route before departure." : "Automation paused in flight. Resume continues to the current destination.") : currentRoutine.haul_pause_requested ? "Pausing automation…" : "Showing the executing route. Manual landing/alignment may be needed at marked stops.")
     : `${stops.length} unique destination stop${stops.length === 1 ? "" : "s"} · ${planSummary}. Jump counts are lower bounds; station approaches add time.`;
-  text("route-status", status);
-  const active = currentRoutine.routine_active && currentRoutine.active_routine_name === "mission_route";
+  text("route-status", status + (pending ? ` ${pending} additional destination${pending === 1 ? '' : 's'} will be included when you resume after landing.` : ""));
   field("route-mode").disabled = active;
   const operator = window.missionClientRole === "active_operator";
   field("route-start").disabled = active || !stops.length || !operator;
   field("route-pause").disabled = !active || !operator || currentRoutine.haul_pause_requested || currentRoutine.haul_paused;
-  field("route-resume").disabled = !active || !operator || (!currentRoutine.haul_pause_requested && !currentRoutine.haul_paused);
+  field("route-resume").disabled = resuming || !active || !operator || (!currentRoutine.haul_pause_requested && !currentRoutine.haul_paused);
   field("route-stop").disabled = !active || !operator || currentRoutine.haul_stop_requested;
   field("route-stop").textContent = "Stop after landing";
   field("route-hard-stop").disabled = !active || !operator;
@@ -125,9 +130,12 @@ function sendCommand(messageType, payload) {
 }
 const pendingCommands = new Map();
 
-async function refresh() {
-  if (refreshing) { refreshAgain = true; return; }
-  refreshing = true;
+function refresh() {
+  if (!refreshTask) refreshTask = loadMissionData().finally(() => { refreshTask = null; });
+  return refreshTask;
+}
+
+async function loadMissionData() {
   const params = new URLSearchParams();
   params.set("resolve_coordinates", "1");
   window.EDCRNode.addTo(params);
@@ -143,11 +151,10 @@ async function refresh() {
     text("cargo-current-range", shipEstimate?.laden_jump_range_ly == null ? "—" : `${shipEstimate.laden_jump_range_ly} Ly`);
     activeMissions = missions.filter((mission) => String(mission.status || "").startsWith("Active"));
     renderRoute();
+    return true;
   } catch (error) {
     text("route-status", `Mission data unavailable: ${error.message}.`);
-  } finally {
-    refreshing = false;
-    if (refreshAgain) { refreshAgain = false; refresh(); }
+    return false;
   }
 }
 
@@ -208,7 +215,22 @@ field("route-start").addEventListener("click", async () => {
   catch (error) { text("route-status", `Route could not start: ${error.message}`); }
 });
 field("route-pause").addEventListener("click", () => sendCommand("command.submit_input", { raw_input: "pause", skip_delay: true }).catch((error) => text("route-status", error.message)));
-field("route-resume").addEventListener("click", () => sendCommand("command.submit_input", { raw_input: "resume", skip_delay: true }).catch((error) => text("route-status", error.message)));
+field("route-resume").addEventListener("click", async () => {
+  if (resuming) return;
+  resuming = true;
+  renderRoute();
+  try {
+    if (currentRoutine.mission_route_at_stop) {
+      if (refreshTask) await refreshTask;
+      if (!await refresh()) throw new Error("Could not refresh missions; the route remains paused.");
+      const stops = missionStops().map(({system, station, manual_landing}) => ({system, station, manual_landing}));
+      await sendCommand("command.dispatch_mission_route", {stops, skip_delay: true, raw_command: "web replan and resume mission route"});
+    } else {
+      await sendCommand("command.submit_input", {raw_input: "resume", skip_delay: true});
+    }
+  } catch (error) { text("route-status", error.message); }
+  finally { resuming = false; field("route-resume").disabled = !currentRoutine.haul_paused; }
+});
 field("route-stop").addEventListener("click", () => sendCommand("command.cancel_active_routine", { mode: "after_run" }).catch((error) => text("route-status", error.message)));
 field("route-hard-stop").addEventListener("click", () => sendCommand("command.cancel_active_routine", { mode: "now" }).catch((error) => text("route-status", error.message)));
 text("host-label", WEB_CONFIG.hostLabel || window.location.host || "-");

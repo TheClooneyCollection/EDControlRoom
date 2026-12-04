@@ -6,10 +6,14 @@ import unittest
 from datetime import UTC
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from edcr.control_room import rendering as control_room_rendering
 from edcr.control_room.haul_tracking import parse_credit_amount
 from edcr.control_room.routine_runner import CancelToken
+from edcr.control_room.routines_travel import dispatch_mission_route
+from edcr.routines.mission_route import MissionRoutePlan
+from edcr.routines.travel import TravelDestination
 from edcr.tts import AnnouncementId
 from tests.builders import (
     make_runtime_context as _make_context,
@@ -29,6 +33,38 @@ from tests.control_room_harness import (
 
 
 class ControlRoomCommandTests(unittest.TestCase):
+    def test_landed_mission_resume_requires_replan_and_accepts_updated_order(
+        self,
+    ) -> None:
+        plan = MissionRoutePlan((TravelDestination("A"), TravelDestination("Oduduro")))
+        plan.next_stop()
+        plan.landed()
+        self.app._runtime_state.mission_route_plan = plan
+        self.app._routine_worker = SimpleNamespace(token=CancelToken())
+        self.app._routine_active = True
+        self.app._active_routine_name = "mission_route"
+        self.app._haul_paused = self.app._haul_pause_requested = True
+        self.app._resume_haul("test")
+        self.assertTrue(self.app._haul_paused)
+        with patch(
+            "edcr.control_room.routines_travel.read_ship_position",
+            return_value=SimpleNamespace(status="normal_space"),
+        ):
+            with self.assertRaises(ValueError):
+                dispatch_mission_route(self.app, stops=[{"system": "Tascheter"}])
+        self.assertEqual(plan.snapshot()[0][0]["system"], "Oduduro")
+        with patch(
+            "edcr.control_room.routines_travel.read_ship_position",
+            return_value=SimpleNamespace(status="docked"),
+        ):
+            dispatch_mission_route(
+                self.app, stops=[{"system": "Tascheter"}, {"system": "Oduduro"}]
+            )
+        self.assertFalse(self.app._haul_paused)
+        self.assertEqual(
+            [s["system"] for s in plan.snapshot()[0]], ["Tascheter", "Oduduro"]
+        )
+
     def test_mission_pause_resumes_for_stop_after_landing(self) -> None:
         token = CancelToken()
         self.app._routine_worker = SimpleNamespace(token=token)

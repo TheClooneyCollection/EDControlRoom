@@ -12,6 +12,16 @@ FLOW = NodeFlow(
     r"""
 const assert = require("node:assert/strict");
 const {planMissionStops} = await import(pathToFileURL("web/lib/mission-planner.js"));
+const {executingStops} = await import(pathToFileURL("web/lib/mission-route-view.js"));
+const live = executingStops([{system:'B', station:'Port'}, {system:'A', station:'Port'}],
+  [{system:'C',station:'Port',missions:[{name:'New'}]}, {system:'A',station:'Port',missions:[{name:'A'}]},
+   {system:'B',station:'Port',missions:[{name:'B'}]}],
+  {origin:'O', coordinates:{o:{x:0,y:0,z:0}, b:{x:3,y:0,z:0}, a:{x:7,y:0,z:0}}}, 2);
+assert.deepEqual(live.map(s=>s.system), ['B','A']);
+assert.deepEqual(live.map(s=>s.estimated_leg_ly), [3,4]);
+assert.deepEqual(live.map(s=>s.estimated_jumps), [2,2]);
+assert.equal(live[0].missions[0].name, 'B');
+assert.equal(executingStops([{system:'B',station:'Port'}], [], {}, 2)[0].missions.length, 0);
 const stops = ["A", "B", "C"].map(system => ({system, station: system}));
 const estimate = {origin: "O", coordinates: {
   o: {x:0,y:0,z:0}, a: {x:10,y:0,z:0}, b: {x:1,y:12,z:0}, c: {x:0,y:8,z:0}

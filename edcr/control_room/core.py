@@ -845,7 +845,18 @@ class ControlRoomCore:
             self._announce_tts(AnnouncementId.HAUL_PAUSE_REQUESTED)
         self._publish_protocol_data_refresh()
 
-    def _resume_haul(self, source: str) -> None:
+    def _resume_haul(self, source: str, *, mission_plan_updated: bool = False) -> None:
+        plan = self._runtime_state.mission_route_plan
+        if (
+            self._active_routine_name == "mission_route"
+            and plan is not None
+            and plan.snapshot()[1]
+            and not mission_plan_updated
+        ):
+            self._log(
+                "[yellow]Use Resume in Wayfinder to refresh missions and replan before departure.[/]"
+            )
+            return
         if (
             self._active_routine_name not in {"haul", "mission_route"}
             or not self._routine_active

@@ -7,11 +7,63 @@ from unittest.mock import call, patch
 
 from edcr.actions import ActionDispatchResult
 from edcr.routines._base import RoutineResult
-from edcr.routines.mission_route import mission_route
+from edcr.routines.mission_route import MissionRoutePlan, mission_route
 from edcr.routines.travel import TravelDestination
 
 
 class MissionRouteTests(unittest.TestCase):
+    def test_landed_replan_replaces_old_order_and_visits_new_missions(self) -> None:
+        runtime = SimpleNamespace(progress_fn=lambda _: None, journal_dir=Path("."))
+        a, b, c = (
+            TravelDestination(name, "Port") for name in ("A", "Oduduro", "Tascheter")
+        )
+        plan = MissionRoutePlan((a, b))
+        snapshots = []
+
+        def pause(index: int) -> None:
+            if index == 1:
+                plan.replace_remaining((c, b))
+
+        with (
+            patch(
+                "edcr.routines.mission_route.read_ship_position",
+                return_value=SimpleNamespace(status="unknown"),
+            ),
+            patch(
+                "edcr.routines.mission_route.travel_to_station",
+                return_value=RoutineResult(
+                    action="transit",
+                    dispatch=ActionDispatchResult(action="transit", status="ok"),
+                ),
+            ) as travel,
+        ):
+            result = mission_route(
+                runtime,
+                plan=plan,
+                pause_requested_fn=lambda: False,
+                pause_fn=pause,
+                stop_requested_fn=lambda: False,
+                publish_fn=lambda: snapshots.append(plan.snapshot()),
+            )
+        self.assertEqual(
+            [c.kwargs["destination"] for c in travel.call_args_list], [a, c, b]
+        )
+        self.assertEqual(result.details["stops_completed"], 3)
+        self.assertEqual(snapshots[2][0][0]["system"], "Tascheter")
+        self.assertEqual(plan.snapshot()[0], [])
+
+    def test_replan_is_rejected_in_flight_and_can_clear_remaining_at_landing(
+        self,
+    ) -> None:
+        plan = MissionRoutePlan((TravelDestination("A"), TravelDestination("B")))
+        plan.next_stop()
+        with self.assertRaises(ValueError):
+            plan.replace_remaining((TravelDestination("C"),))
+        self.assertEqual(plan.snapshot()[0][0]["system"], "A")
+        plan.landed()
+        plan.replace_remaining(())
+        self.assertIsNone(plan.next_stop())
+
     def test_stop_during_station_pause_never_departs(self) -> None:
         runtime = SimpleNamespace(progress_fn=lambda _: None, journal_dir=Path("."))
         stop = False
@@ -23,7 +75,8 @@ class MissionRouteTests(unittest.TestCase):
         with patch("edcr.routines.mission_route.travel_to_station") as travel:
             result = mission_route(
                 runtime,
-                stops=(TravelDestination("Sol", "Mars High"),),
+                plan=MissionRoutePlan((TravelDestination("Sol", "Mars High"),)),
+                publish_fn=lambda: None,
                 pause_requested_fn=lambda: True,
                 pause_fn=pause,
                 stop_requested_fn=lambda: stop,
@@ -56,7 +109,8 @@ class MissionRouteTests(unittest.TestCase):
         ):
             route_result = mission_route(
                 runtime,
-                stops=destinations,
+                plan=MissionRoutePlan(destinations),
+                publish_fn=lambda: None,
                 pause_requested_fn=lambda: False,
                 pause_fn=pauses.append,
                 stop_requested_fn=lambda: False,
@@ -102,7 +156,8 @@ class MissionRouteTests(unittest.TestCase):
         ):
             route_result = mission_route(
                 runtime,
-                stops=destinations,
+                plan=MissionRoutePlan(destinations),
+                publish_fn=lambda: None,
                 pause_requested_fn=lambda: False,
                 pause_fn=lambda _: None,
                 stop_requested_fn=lambda: next(stop_checks),
@@ -124,7 +179,8 @@ class MissionRouteTests(unittest.TestCase):
         ):
             result = mission_route(
                 runtime,
-                stops=(destination,),
+                plan=MissionRoutePlan((destination,)),
+                publish_fn=lambda: None,
                 pause_requested_fn=lambda: False,
                 pause_fn=lambda _: None,
                 stop_requested_fn=lambda: False,

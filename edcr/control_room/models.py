@@ -5,6 +5,7 @@ from typing import Any
 
 from edcr.haul_phase_times import PhaseTimes
 from edcr.inara.trade_routes import TradeRoute
+from edcr.routines.mission_route import MissionRoutePlan
 
 
 @dataclass
@@ -112,6 +113,7 @@ class PromptState:
 
 @dataclass
 class RuntimeUIState:
+    mission_route_plan: MissionRoutePlan | None = None
     routine_active: bool = False
     active_routine_name: str | None = None
     # Counts commands refused because a routine was already running, so callers can tell a refusal apart.

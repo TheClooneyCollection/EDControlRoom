@@ -52,6 +52,8 @@ class RoutineReadModel:
     instant_mode: bool
     shutdown_requested: bool
     shutdown_finalized: bool
+    mission_route_stops: list[dict[str, object]] = field(default_factory=list)
+    mission_route_at_stop: bool = False
     haul_phase: str | None = None
     haul_phase_station_index: int | None = None
     haul_phase_timings: dict[str, dict[str, float | int | None]] = field(
@@ -190,6 +192,12 @@ class LocalControlRoomDataSource:
         app = self._app
         time_fn = getattr(app, "_time_fn", None)
         now = time_fn() if callable(time_fn) else None
+        mission_stops, mission_at_stop = (
+            app._runtime_state.mission_route_plan.snapshot()
+            if app._runtime_state.mission_route_plan is not None
+            and app._active_routine_name == "mission_route"
+            else ([], False)
+        )
         return ControlRoomDataReadModel(
             ship=_copy_ship_state(app._ship),
             market=_copy_market_data(app._market),
@@ -211,6 +219,8 @@ class LocalControlRoomDataSource:
                 )
             ),
             routine=RoutineReadModel(
+                mission_route_stops=mission_stops,
+                mission_route_at_stop=mission_at_stop,
                 haul_phase_timings=app._haul_stats.phase_times.snapshot(
                     session_seconds(app._haul_stats, now)
                 ),

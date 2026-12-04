@@ -26,9 +26,11 @@ Start route submits the displayed order and uses the shared travel and haul depa
 
 The pilot handles required alignment and supercruise-assist interaction. Planetary settlement destinations, or body-only destinations, show Manual land and wait for a Docked event. Surface approach and landing need pilot input.
 
-At intermediate stops, the route pauses for mission hand-in and accepting further work. Pause suspends automation immediately at the next control/poll checkpoint, without changing the ship's flight state. Resume continues the submitted order; paused time is excluded from routine timeouts. Stop after landing resumes a suspended approach if needed and ends the route at its current destination; when already paused at a stop, it ends without departing. The separate Stop button cancels the mission routine immediately, including while paused.
+At intermediate stops, the route pauses for mission hand-in and accepting further work. Wayfinder's Resume refreshes active missions and cargo estimates, recalculates the remaining order from your current location, and replaces the remaining route before departure. A failed refresh leaves it paused. If no missions remain, Resume ends the route. Use the Wayfinder button for landed replanning; a plain text resume at that handoff keeps the route paused and directs you to the page.
 
-To include newly accepted missions or change the submitted order, stop while docked, refresh the preview and start the updated route. The running routine keeps its submitted stop list even if the page's preview refreshes.
+The active list follows the backend's executing order, including after browser reconnection or when viewing a peer. New destinations are counted as pending until the landed replan; they cannot silently reorder the flight already in progress. Stops without matching active missions stay visible with an explanation until replanning removes them.
+
+Pause suspends automation at the next control/poll checkpoint without changing the ship's flight state; paused time is excluded from routine timeouts. Resume in flight keeps the current destination. Stop after landing resumes a suspended approach if needed and ends the route at its current destination; when already paused at a stop, it ends without departing. The separate Stop button cancels immediately, including while paused.
 
 ## Estimate limits
 
