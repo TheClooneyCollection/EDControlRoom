@@ -73,7 +73,7 @@ function renderRoute() {
         const distanceLabel = Number.isFinite(distance)
           ? `${distance.toLocaleString(undefined, { maximumFractionDigits: 2 })} ls from host star`
           : "Distance from host star unknown";
-        return `<li>${escapeHtml(mission.name || "Transport mission")} - ${escapeHtml(destination)} - <span class="route-stop-sub">${distanceLabel}</span></li>`;
+        return `<li>${escapeHtml(mission.name || "Mission")} - ${escapeHtml(destination)} - <span class="route-stop-sub">${distanceLabel}</span> - ${escapeHtml(mission.mission_type || "Mission")}</li>`;
       }).join("")}${!stop.missions.length ? '<li>No matching active missions; destination remains in the running route until replanned at landing.</li>' : ''}</ul>
     </div>
     ${stop.manual_landing ? '<span class="route-manual-status">Manual land</span>' : ""}

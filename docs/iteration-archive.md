@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `464`
-- Latest generated iteration number: `597`
+- Generated iteration count: `465`
+- Latest generated iteration number: `598`
 
 ## Iteration 134
 
@@ -13263,3 +13263,30 @@ Single noisy unittest runs reported by each step worker (after = final reviewed 
 ## Follow-ups
 
 - Restart Control Room and refresh Wayfinder; live-test accepting missions at a stop and resuming. No live game inputs or server restart during this fix. Docking denial response ordering is a separate known issue.
+
+## Iteration 598
+
+- When: `2026-12-04 23:24`
+- Area: `control-room`
+- Title: `expand-mission-families`
+- Source: [2026-12-04-23-24_control-room_expand-mission-families.md](iteration-logs/2026-12-04-23-24_control-room_expand-mission-families.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `expand-mission-families`
+- Started: `2026-12-04 23:24`
+
+## Summary
+
+- Expanded journal mission tracking and Wayfinder route input to all destination-bearing families observed in local journals, excluding donations.
+
+## Changes
+
+- Classified courier, delivery, sourcing, assassination, battle, mining, on-foot, commute, passenger VIP, and sightseeing missions. Displayed family at the end of mission rows.
+- System-only destinations participate in ordering; the routine travels to their system and pauses at intermediate stops.
+- Full suite passed with 1473 tests and 7 skips in 9.008 seconds. The suite exceeds the repository timing target; the timing report found EDDN store and market snapshot tests among the slowest.
+
+## Follow-ups
+
+- Validate live behavior for missions whose objective and turn-in locations differ, especially sourcing, battle, and sightseeing.

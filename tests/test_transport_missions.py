@@ -110,7 +110,44 @@ class TransportMissionTests(unittest.TestCase):
             [mission["status"] for mission in missions],
             ["Active", "Not active", "Not active"],
         )
-        self.assertEqual(missions[2]["mission_type"], "delivery")
+        self.assertEqual(missions[2]["mission_type"], "Delivery")
+
+    def test_destination_families_are_included_but_donations_are_excluded(self) -> None:
+        families = {
+            "Mission_Collect_RankFed": "Sourcing",
+            "Mission_Assassinate": "Assassination",
+            "Mission_MassacreWing": "Battle",
+            "Mission_Mining_Expansion": "Mining",
+            "Mission_OnFoot_Collect_MB": "On-foot",
+            "Mission_PassengerBulk": "Commute",
+            "Mission_PassengerVIP": "Passenger VIP",
+            "Mission_Sightseeing": "Sightseeing",
+        }
+        events = [
+            line(
+                index,
+                "MissionAccepted",
+                MissionID=index,
+                Name=name,
+                DestinationSystem="Sol",
+            )
+            for index, name in enumerate(families, 1)
+        ]
+        events.append(
+            line(
+                9,
+                "MissionAccepted",
+                MissionID=9,
+                Name="Mission_Altruism",
+                DestinationSystem="Sol",
+            )
+        )
+        self.store.add("node-a", "Journal.log", events)
+        missions = read_transport_missions(self.db, "node-a")
+        self.assertEqual(len(missions), len(families))
+        self.assertEqual(
+            {mission["mission_type"] for mission in missions}, set(families.values())
+        )
 
     def test_item_delivery_cargo_mass_is_reported_only_when_journal_has_it(
         self,

@@ -13,7 +13,7 @@ class TransportMissionsWebTests(unittest.TestCase):
         self.assertIn('class="banner"', html)
         self.assertIn("<title>ED Control Room - Missions Overview</title>", html)
         self.assertIn('class="topbar-title">Missions Overview', html)
-        self.assertIn("Active and completed transport mission history.", html)
+        self.assertIn("Active and completed mission history.", html)
         self.assertNotIn(
             "Enter and save an access token to view mission history.", html + script
         )
@@ -169,8 +169,8 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
   assert.doesNotMatch(get("active-missions").innerHTML, /<img src=x/);
   mode = "empty";
   await get("refresh").click(); await settle();
-  assert.match(get("mission-status").textContent, /No active transport mission history found/);
-  assert.match(get("active-missions").innerHTML, /No active transport missions/);
+  assert.match(get("mission-status").textContent, /No mission history found/);
+  assert.match(get("active-missions").innerHTML, /No active missions/);
   mode = "many";
   await get("refresh").click(); await settle();
   assert.equal((get("completed-mission-rows").innerHTML.match(/<tr>/g) || []).length, 5);

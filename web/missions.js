@@ -21,7 +21,7 @@ const pendingCommands = new Map();
 function credit(value) { return value == null ? "—" : `${Number(value).toLocaleString()} Cr`; }
 function expiry(value) { if (!value) return "—"; const date = new Date(value); return Number.isNaN(date.getTime()) ? value : date.toLocaleString(); }
 function missionRows(missions) {
-  return missions.map((mission) => `<tr><td>${escapeHtml(mission.status || "Unknown")}</td><td>${escapeHtml(mission.name)}</td><td>${escapeHtml(mission.destination_system || "—")}</td><td>${escapeHtml(mission.destination_station || mission.destination_settlement || mission.destination_body || "—")}</td><td>${escapeHtml(mission.target_faction || mission.faction || "—")}</td><td>${escapeHtml(expiry(mission.expiry))}</td><td class="numeric">${escapeHtml(credit(mission.completion_reward ?? mission.reward))}</td></tr>`).join("");
+  return missions.map((mission) => `<tr><td>${escapeHtml(mission.status || "Unknown")}</td><td>${escapeHtml(mission.name)} - ${escapeHtml(mission.mission_type || "Mission")}</td><td>${escapeHtml(mission.destination_system || "—")}</td><td>${escapeHtml(mission.destination_station || mission.destination_settlement || mission.destination_body || "—")}</td><td>${escapeHtml(mission.target_faction || mission.faction || "—")}</td><td>${escapeHtml(expiry(mission.expiry))}</td><td class="numeric">${escapeHtml(credit(mission.completion_reward ?? mission.reward))}</td></tr>`).join("");
 }
 function missionTable(missions) { return `<div class="mission-table-scroll"><table class="mission-table"><thead><tr><th>Status</th><th>Mission</th><th>System</th><th>Station / Body</th><th>Faction</th><th>Expires</th><th>Reward</th></tr></thead><tbody>${missionRows(missions)}</tbody></table></div>`; }
 function renderMore() {
@@ -35,10 +35,10 @@ function render(missions) {
   const active = missions.filter((mission) => String(mission.status || "").startsWith("Active"));
   completedMissions = missions.filter((mission) => !String(mission.status || "").startsWith("Active"));
   shownCompleted = Math.min(Math.max(shownCompleted, INITIAL_COMPLETED), completedMissions.length);
-  field("active-missions").innerHTML = active.length ? missionTable(active) : '<p class="field-hint">No active transport missions.</p>';
-  field("completed-missions").innerHTML = completedMissions.length ? '<div class="mission-table-scroll"><table class="mission-table"><thead><tr><th>Status</th><th>Mission</th><th>System</th><th>Station / Body</th><th>Faction</th><th>Expires</th><th>Reward</th></tr></thead><tbody id="completed-mission-rows"></tbody></table></div>' : '<p class="field-hint">No completed transport missions.</p>';
+  field("active-missions").innerHTML = active.length ? missionTable(active) : '<p class="field-hint">No active missions.</p>';
+  field("completed-missions").innerHTML = completedMissions.length ? '<div class="mission-table-scroll"><table class="mission-table"><thead><tr><th>Status</th><th>Mission</th><th>System</th><th>Station / Body</th><th>Faction</th><th>Expires</th><th>Reward</th></tr></thead><tbody id="completed-mission-rows"></tbody></table></div>' : '<p class="field-hint">No completed missions.</p>';
   if (completedMissions.length) { field("completed-mission-rows").innerHTML = missionRows(completedMissions.slice(0, shownCompleted)); field("completed-more").hidden = shownCompleted >= completedMissions.length; field("completed-more").textContent = `Show 10 more (${completedMissions.length - shownCompleted} remaining)`; } else field("completed-more").hidden = true;
-  text("mission-status", missions.length ? `${missions.length} transport mission${missions.length === 1 ? "" : "s"} in history · ${active.length} active · refreshes every 30 seconds.` : "No active transport mission history found.");
+  text("mission-status", missions.length ? `${missions.length} mission${missions.length === 1 ? "" : "s"} in history · ${active.length} active · refreshes every 30 seconds.` : "No mission history found.");
 }
 async function refresh() {
   if (refreshing) return;

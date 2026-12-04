@@ -1,6 +1,6 @@
 # Missions and Wayfinder
 
-The Missions sidebar section has two pages. Overview shows active and completed transport missions. Wayfinder plans and runs an ordered route for active courier and item-delivery missions.
+The Missions sidebar section has two pages. Overview shows active and completed missions with a family label. Wayfinder plans and runs an ordered route for active courier, delivery, sourcing, assassination, battle, mining, on-foot, commute, passenger VIP, and sightseeing missions. Donations are excluded. Missions with only a destination system create a system stop; complete the objective manually before resuming.
 
 ## Plan a route
 

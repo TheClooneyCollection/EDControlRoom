@@ -22,14 +22,24 @@ _TERMINAL = {
 }
 
 
-def _is_transport(event: dict[str, Any]) -> bool:
+def _mission_type(event: dict[str, Any]) -> str | None:
     name = str(event.get("Name") or "").casefold()
     title = str(event.get("LocalisedName") or "").casefold()
     if "courier" in name or "courier" in title:
-        return True
-    # Delivery mission templates use Mission_Delivery_* names. Avoid matching
-    # unrelated objectives that merely mention cargo in localized text.
-    return name.startswith("mission_delivery") or name.startswith("mission_transport")
+        return "Courier"
+    families = (
+        ("mission_delivery", "Delivery"),
+        ("mission_transport", "Delivery"),
+        ("mission_collect", "Sourcing"),
+        ("mission_assassinate", "Assassination"),
+        ("mission_massacre", "Battle"),
+        ("mission_mining", "Mining"),
+        ("mission_onfoot", "On-foot"),
+        ("mission_passengerbulk", "Commute"),
+        ("mission_passengervip", "Passenger VIP"),
+        ("mission_sightseeing", "Sightseeing"),
+    )
+    return next((label for prefix, label in families if name.startswith(prefix)), None)
 
 
 def _snapshot_name(name: object) -> str:
@@ -101,7 +111,8 @@ def read_transport_missions(
                         continue
                     active_id = item["MissionID"]
                     mission = missions.get(active_id)
-                    if mission is None and _is_transport(item):
+                    mission_type = _mission_type(item)
+                    if mission is None and mission_type:
                         expiry = item.get("Expires")
                         expires_at = None
                         if isinstance(expiry, (int, float)) and not isinstance(
@@ -129,9 +140,7 @@ def read_transport_missions(
                             "reward": None,
                             "accepted_at": None,
                             "status": "Active (accept not in history)",
-                            "mission_type": "delivery"
-                            if "delivery" in str(item.get("Name") or "").casefold()
-                            else "courier",
+                            "mission_type": mission_type,
                             "cargo_tonnes": None,
                             "commodity": None,
                         }
@@ -139,16 +148,15 @@ def read_transport_missions(
             continue
         if not isinstance(mission_id, int):
             continue
-        if event_name == "MissionAccepted" and _is_transport(event):
+        mission_type = _mission_type(event)
+        if event_name == "MissionAccepted" and mission_type:
             missions[mission_id] = {
                 "mission_id": mission_id,
                 "node_id": source_node,
                 "name": event.get("LocalisedName")
                 or event.get("Name")
                 or "Transport mission",
-                "mission_type": "delivery"
-                if "delivery" in str(event.get("Name") or "").casefold()
-                else "courier",
+                "mission_type": mission_type,
                 # Don't infer requested mass from reward or total ship cargo.
                 "cargo_tonnes": _positive_number(
                     event.get("Count") or event.get("Amount")

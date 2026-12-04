@@ -34,7 +34,7 @@ class MissionRouteEstimate(TypedDict):
 
 
 def answer_transport_missions(ctx: ServerContext, body: Any) -> LinkReply:
-    """Courier mission history from the stored journal events."""
+    """Mission history from the stored journal events."""
     if not isinstance(body, dict):
         return LinkReply(400, {"detail": "body must be an object"})
     node_id = body.get("node_id")
