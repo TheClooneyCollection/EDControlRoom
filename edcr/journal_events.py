@@ -23,12 +23,16 @@ def is_manual_launch_control_resumed_event(
     station_name: object = None,
     station_type: object = None,
 ) -> bool:
-    # Stronghold/Fleet Carrier launches can hand control back with Exploration
-    # instead of the usual NoTrack station-clear cue after Undocked.
+    # Outpost and Stronghold/Fleet Carrier launches hand control back with
+    # Exploration instead of NoTrack. Keep enclosed stations on their clearance
+    # cues so throttle/boost cannot start while still inside the station.
     return (
         event.get("event") == "Music"
         and event.get("MusicTrack") == "Exploration"
-        and is_carrier_station(station_name=station_name, station_type=station_type)
+        and (
+            str(station_type or "").strip().lower() == "outpost"
+            or is_carrier_station(station_name=station_name, station_type=station_type)
+        )
     )
 
 

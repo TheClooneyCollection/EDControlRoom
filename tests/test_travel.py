@@ -17,6 +17,7 @@ from edcr.routines.haul_support import (
     build_haul_runtime,
     build_haul_timing,
 )
+from edcr.routines.transit import undock_and_route_to_system
 from edcr.routines.travel import TravelDestination, travel_to_station
 from edcr.tts import AnnouncementId
 from tests.fakes import FakeShipControls, FakeWatcher
@@ -96,6 +97,68 @@ def _ticking_clock(start: float = 0.0, step: float = 1.0):
 
 
 class TravelRoutineTests(unittest.TestCase):
+    def test_outpost_control_handoff_throttles_boosts_then_engages(self) -> None:
+        for station_type, expected in (
+            ("Outpost", "ok"),
+            ("Coriolis", "error"),
+            ("", "error"),
+        ):
+            with (
+                self.subTest(station_type=station_type),
+                tempfile.TemporaryDirectory() as tmp,
+            ):
+                controls = FakeShipControls()
+                runtime = _runtime(Path(tmp), controls=controls)
+                undocked = RoutineResult(
+                    action="Undocked",
+                    dispatch=ActionDispatchResult(action="Undocked", status="ok"),
+                    trigger_event={
+                        "event": "Undocked",
+                        "StationName": "Dobrovolski Terminal",
+                        "StationType": station_type,
+                    },
+                    details={"undocked_at": 0.0},
+                )
+                with (
+                    patch(
+                        "edcr.routines.transit._undock_until_undocked",
+                        return_value=(
+                            undocked,
+                            [
+                                {"event": "Music", "MusicTrack": "DockingComputer"},
+                                {"event": "Music", "MusicTrack": "Exploration"},
+                            ],
+                        ),
+                    ),
+                    patch(
+                        "edcr.routines.transit.set_galaxy_map_destination_for_transit",
+                        return_value=True,
+                    ),
+                    patch(
+                        "edcr.routines.escape.read_mass_locked",
+                        side_effect=[True, False, False],
+                    ),
+                    patch(
+                        "edcr.routines.transit.engage_hyperspace_after_escape",
+                        return_value=None,
+                    ) as engage,
+                ):
+                    result = undock_and_route_to_system(
+                        runtime,
+                        current_label="Dobrovolski Terminal",
+                        current_system="Oduduro",
+                        destination_system="LHS 1326",
+                        routine_name="mission route",
+                    )
+                self.assertEqual(result.dispatch.status, expected)
+                actions = [call["action"] for call in controls.calls]
+                if expected == "ok":
+                    self.assertEqual(actions, ["SetSpeed100", "UseBoostJuice"])
+                    engage.assert_called_once()
+                else:
+                    self.assertEqual(actions, [])
+                    engage.assert_not_called()
+
     def test_parse_travel_command_accepts_optional_station(self) -> None:
         self.assertEqual(parse_travel_command("Sol"), ("Sol", ""))
         self.assertEqual(
