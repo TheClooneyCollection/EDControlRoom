@@ -137,6 +137,11 @@ function refresh() {
   return refreshTask;
 }
 
+async function refreshNow() {
+  if (refreshTask) await refreshTask;
+  return refresh();
+}
+
 async function loadMissionData() {
   const params = new URLSearchParams();
   params.set("resolve_coordinates", "1");
@@ -144,7 +149,7 @@ async function loadMissionData() {
   if (token) params.set(AUTH_PARAM, token);
   if (cargoTonnes !== null) params.set("cargo_tonnes", String(cargoTonnes));
   try {
-    const response = await fetch(`/api/transport-missions?${params}`);
+    const response = await fetch(`/api/transport-missions?${params}`, { cache: "no-store" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
     const missions = payload.missions || [];
@@ -205,9 +210,9 @@ field("save-token").addEventListener("click", () => {
   token = field("access-token").value.trim();
   try { window.localStorage.setItem(TOKEN_KEY, token); } catch (error) { /* This tab still works. */ }
   connect();
-  refresh();
+  refreshNow();
 });
-field("refresh").addEventListener("click", refresh);
+field("refresh").addEventListener("click", refreshNow);
 field("route-mode").value = "fastest";
 field("route-mode").addEventListener("change", renderRoute);
 field("route-start").addEventListener("click", async () => {
@@ -223,8 +228,7 @@ field("route-resume").addEventListener("click", async () => {
   renderRoute();
   try {
     if (currentRoutine.mission_route_at_stop) {
-      if (refreshTask) await refreshTask;
-      if (!await refresh()) throw new Error("Could not refresh missions; the route remains paused.");
+      if (!await refreshNow()) throw new Error("Could not refresh missions; the route remains paused.");
       const stops = missionStops().map(({system, station, manual_landing}) => ({system, station, manual_landing}));
       await sendCommand("command.dispatch_mission_route", {stops, skip_delay: true, raw_command: "web replan and resume mission route"});
     } else {

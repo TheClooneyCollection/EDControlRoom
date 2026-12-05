@@ -30,6 +30,8 @@ At intermediate stops, the route pauses for mission hand-in and accepting furthe
 
 While the ship is in flight, the active list follows the backend's executing order, including after browser reconnection or when viewing a peer. Newly accepted destinations appear below those stops as Pending replan after landing. At a landed pause, Wayfinder shows the fully recalculated remaining order with current missions. Resume refreshes again and applies that order before departure. Stops without matching active missions stay visible during flight until replanning removes them.
 
+Refresh requests a new mission read even if a previous read is still in progress. The journal writer normally updates the mission database within five seconds, so a refresh made immediately after accepting a mission may need another refresh once that update arrives.
+
 Pause suspends automation at the next control/poll checkpoint without changing the ship's flight state; paused time is excluded from routine timeouts. Resume in flight keeps the current destination. Stop after landing resumes a suspended approach if needed and ends the route at its current destination; when already paused at a stop, it ends without departing. The separate Stop button cancels immediately, including while paused.
 
 ## Estimate limits
