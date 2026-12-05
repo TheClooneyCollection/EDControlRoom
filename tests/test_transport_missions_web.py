@@ -54,6 +54,13 @@ class TransportMissionsWebTests(unittest.TestCase):
         )
         self.assertNotIn('id="completed-missions"', html)
         self.assertIn("stop.missions.map((mission)", script)
+        self.assertIn("[...stops, ...pendingStops].map", script)
+        self.assertIn("Pending replan after landing", script)
+        self.assertIn(
+            "active && currentRoutine.haul_paused && currentRoutine.mission_route_at_stop",
+            script,
+        )
+        self.assertIn("active && !landedPreview ? executingStops", script)
         self.assertLess(
             html.index('aria-labelledby="cargo-title"'),
             html.index('aria-labelledby="route-title"'),

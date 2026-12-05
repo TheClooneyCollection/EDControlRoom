@@ -57,15 +57,17 @@ function missionStops() {
 function renderRoute() {
   const planned = missionStops();
   const active = currentRoutine.routine_active && currentRoutine.active_routine_name === "mission_route";
-  const stops = active ? executingStops(currentRoutine.mission_route_stops || [], planned,
+  const landedPreview = active && currentRoutine.haul_paused && currentRoutine.mission_route_at_stop;
+  const stops = active && !landedPreview ? executingStops(currentRoutine.mission_route_stops || [], planned,
     routeEstimate, Number(shipEstimate?.laden_jump_range_ly)) : planned;
   const included = new Set(stops.map(stopKey));
-  const pending = active ? planned.filter(stop => !included.has(stopKey(stop))).length : 0;
+  const pendingStops = active && !landedPreview ? planned.filter(stop => !included.has(stopKey(stop))) : [];
+  const pending = pendingStops.length;
   const list = field("route-stops");
-  list.innerHTML = stops.map((stop, index) => `<li class="route-stop">
-    <span class="route-stop-number">${index + 1}</span>
+  list.innerHTML = [...stops, ...pendingStops].map((stop, index) => `<li class="route-stop">
+    <span class="route-stop-number">${index < stops.length ? index + 1 : "+"}</span>
     <div>
-      <div><span class="route-stop-title">${escapeHtml(stop.system)}</span> <span class="route-stop-sub">- ${stop.missions.length} mission${stop.missions.length === 1 ? "" : "s"} - <span title="Distance from the previous stop, or your current system for the first stop">${stop.estimated_leg_ly != null ? `${stop.estimated_leg_ly} Ly away` : "Distance unknown"}</span> - <span title="Estimated minimum jumps using the current cargo-adjusted range">${stop.estimated_jumps != null ? `${stop.estimated_jumps} jump${stop.estimated_jumps === 1 ? "" : "s"}` : "Jumps unknown"}</span></span></div>
+      <div><span class="route-stop-title">${escapeHtml(stop.system)}</span> <span class="route-stop-sub">${index < stops.length ? `- ${stop.missions.length} mission${stop.missions.length === 1 ? "" : "s"} - <span title="Distance from the previous stop, or your current system for the first stop">${stop.estimated_leg_ly != null ? `${stop.estimated_leg_ly} Ly away` : "Distance unknown"}</span> - <span title="Estimated minimum jumps using the current cargo-adjusted range">${stop.estimated_jumps != null ? `${stop.estimated_jumps} jump${stop.estimated_jumps === 1 ? "" : "s"}` : "Jumps unknown"}</span>` : "- Pending replan after landing"}</span></div>
       <ul class="route-missions">${stop.missions.map((mission) => {
         const destination = mission.destination_station || mission.destination_settlement || mission.destination_body || "Destination unknown";
         const key = `${stop.system.toLowerCase()}\u0000${destination.toLowerCase()}`;
@@ -78,7 +80,7 @@ function renderRoute() {
     </div>
     ${stop.manual_landing ? '<span class="route-manual-status">Manual land</span>' : ""}
   </li>`).join("");
-  if (!stops.length) {
+  if (!stops.length && !pending) {
     list.innerHTML = '<li class="field-hint">No active mission destinations with a known system.</li>';
   }
   const modeLabel = field("route-mode").value === "economical" ? "Fuel economy (shortest distance estimate)" : "Fastest (fewest estimated jumps, then distance)";
@@ -86,7 +88,7 @@ function renderRoute() {
     ? `${modeLabel} · ${routePlan.distance} Ly${routePlan.jumps != null ? ` · ≥${routePlan.jumps} jumps` : " · laden range unavailable; using distance"} · ${routePlan.exact ? "complete route comparison" : "approximate route search"}`
     : `Using mission expiry order; coordinates unavailable for ${routePlan.missing.join(", ")}`;
   const status = currentRoutine.active_routine_name === "mission_route"
-    ? (currentRoutine.haul_stop_requested ? "Route will stop after landing at the current destination." : currentRoutine.haul_paused ? (currentRoutine.mission_route_at_stop ? "Landed. Resume refreshes missions and replans the remaining route before departure." : "Automation paused in flight. Resume continues to the current destination.") : currentRoutine.haul_pause_requested ? "Pausing automation…" : "Showing the executing route. Manual landing/alignment may be needed at marked stops.")
+    ? (currentRoutine.haul_stop_requested ? "Route will stop after landing at the current destination." : currentRoutine.haul_paused ? (currentRoutine.mission_route_at_stop ? `Landed. Previewing the recalculated remaining route with current missions. Resume refreshes once more and applies it before departure. ${planSummary}.` : "Automation paused in flight. Resume continues to the current destination.") : currentRoutine.haul_pause_requested ? "Pausing automation…" : "Showing the executing route. Manual landing/alignment may be needed at marked stops.")
     : `${stops.length} unique destination stop${stops.length === 1 ? "" : "s"} · ${planSummary}. Jump counts are lower bounds; station approaches add time.`;
   text("route-status", status + (pending ? ` ${pending} additional destination${pending === 1 ? '' : 's'} will be included when you resume after landing.` : ""));
   field("route-mode").disabled = active;
