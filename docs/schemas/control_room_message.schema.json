@@ -23,6 +23,7 @@
         "command.dispatch_destination",
         "command.dispatch_haul_loop",
         "command.dispatch_travel",
+        "command.dispatch_mission_route",
         "command.dispatch_spansh_route",
         "command.dispatch_route_all_in_one",
         "command.search_haul_routes",
@@ -108,6 +109,18 @@
       "then": {
         "properties": {
           "payload": { "$ref": "#/$defs/command_dispatch_travel_payload" }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "message_type": { "const": "command.dispatch_mission_route" }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": { "$ref": "#/$defs/command_dispatch_mission_route_payload" }
         }
       }
     },
@@ -336,6 +349,29 @@
         "system": { "type": "string", "minLength": 1 },
         "station": { "type": "string", "minLength": 1 },
         "on_land": { "type": "boolean" },
+        "skip_delay": { "type": "boolean" },
+        "raw_command": { "type": ["string", "null"] }
+      }
+    },
+    "command_dispatch_mission_route_payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stops"],
+      "properties": {
+        "stops": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["system", "station", "manual_landing"],
+            "properties": {
+              "system": { "type": "string", "minLength": 1 },
+              "station": { "type": "string" },
+              "manual_landing": { "type": "boolean" }
+            }
+          }
+        },
         "skip_delay": { "type": "boolean" },
         "raw_command": { "type": ["string", "null"] }
       }

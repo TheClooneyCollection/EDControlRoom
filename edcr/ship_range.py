@@ -45,10 +45,18 @@ def fsd_max_fuel_per_jump(item: str) -> float:
 
 
 def loadout_laden_jump_range(loadout: dict[str, Any]) -> float | None:
-    """Laden range (full hold, full main tank) in Ly, rounded to 2 places; None when an input is missing."""
+    """Conservative full-hold, full-main-tank range in Ly."""
+    return loadout_jump_range_for_cargo(loadout, cargo_tonnes=None)
+
+
+def loadout_jump_range_for_cargo(
+    loadout: dict[str, Any], *, cargo_tonnes: float | None
+) -> float | None:
+    """Estimate range at the supplied cargo mass (None means full hold), with a full main tank."""
     max_range = _number(loadout.get("MaxJumpRange"))
     unladen = _number(loadout.get("UnladenMass"))
-    cargo = _number(loadout.get("CargoCapacity"))
+    capacity = _number(loadout.get("CargoCapacity"))
+    cargo = capacity if cargo_tonnes is None else _number(cargo_tonnes)
     fuel_capacity = loadout.get("FuelCapacity")
     tank = (
         _number(fuel_capacity.get("Main")) if isinstance(fuel_capacity, dict) else None
@@ -56,6 +64,7 @@ def loadout_laden_jump_range(loadout: dict[str, Any]) -> float | None:
     if (
         max_range is None
         or unladen is None
+        or capacity is None
         or cargo is None
         or tank is None
         or max_range <= 0
@@ -70,5 +79,6 @@ def loadout_laden_jump_range(loadout: dict[str, Any]) -> float | None:
         ),
         "",
     )
+    cargo = min(max(0.0, cargo), capacity)
     one_jump_fuel = min(tank, fsd_max_fuel_per_jump(fsd))
     return round(max_range * (unladen + one_jump_fuel) / (unladen + tank + cargo), 2)

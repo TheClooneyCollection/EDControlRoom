@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ED Control Room - Wayfinder</title>
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/tokens.css">
+  <link rel="stylesheet" href="/assets/components.css">
+  <style>
+    .mission-table th, .mission-table td { padding: 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    .mission-table th { color: var(--text-2); font-weight: 500; white-space: nowrap; }
+    .mission-table .numeric { text-align: right; font-family: var(--mono); white-space: nowrap; }
+    .mission-layout { display: grid; grid-template-columns: minmax(280px, .85fr) minmax(360px, 1.15fr); gap: 18px; align-items: start; }
+    .mission-controls { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+    .cargo-console { order: 2; }
+    .route-control-panel { order: 1; }
+    .ordered-route-panel { min-width: 0; }
+    .cargo-console-grid { display: grid; grid-template-columns: repeat(3, minmax(100px, 1fr)) minmax(145px, 1.25fr); gap: 1px; margin: 0 0 12px; overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--border); }
+    .cargo-metric { min-width: 0; padding: 10px 8px; background: var(--bg-1); }
+    .cargo-metric .summary-label { font-size: 10px; white-space: nowrap; }
+    .cargo-metric .summary-value { font-size: 18px; white-space: nowrap; }
+    .cargo-manifest { display: grid; grid-auto-rows: 38px; height: 152px; box-sizing: content-box; overflow-y: auto; margin: 0; padding: 0 12px; list-style: none; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-1); }
+    .cargo-manifest li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-width: 0; border-bottom: 1px solid var(--border); }
+    .cargo-manifest .summary-label, .cargo-manifest .summary-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cargo-manifest .summary-value { text-align: right; }
+    .cargo-manifest-empty { grid-column: 1 / -1; color: var(--text-3); font-size: 13px; }
+    .mission-section { margin-top: 20px; }
+    .mission-section h2 { font-size: 16px; margin: 0 0 10px; }
+    .mission-more { margin-top: 12px; }
+    .route-stops { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+    .route-stop { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+    .route-stop-number { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--border); border-radius: 50%; color: var(--text-2); font-family: var(--mono); }
+    .route-stop-title { font-weight: 600; }
+    .route-stop-sub { margin-top: 3px; color: var(--text-2); font-size: 12px; }
+    .route-manual-status { align-self: center; padding: 4px 8px; border: 1px solid var(--amber); border-radius: 999px; color: var(--amber); font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .route-missions { grid-column: 2 / -1; margin: 6px 0 0; padding-left: 18px; color: var(--text-1); }
+    .route-missions li { padding: 3px 0; }
+    .route-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .route-actions .btn { flex: 1 1 130px; min-width: 0; white-space: normal; }
+    .mission-note { margin-top: 12px; color: var(--text-2); font-size: 12px; line-height: 1.5; }
+    @media (max-width: 900px) { .mission-layout { grid-template-columns: 1fr; } .cargo-console, .route-control-panel, .ordered-route-panel { grid-column: 1; grid-row: auto; } .route-missions { grid-column: 2 / -1; } }
+  </style>
+</head>
+<body class="page-missions">
+  <div class="shell">
+    <aside class="sidebar" aria-label="Navigation">
+      <div class="brand"><div class="brand-mark">ED</div><div><div class="brand-name">Control Room</div><div class="brand-sub">haul control</div></div></div>
+      <nav class="site-nav" id="site-nav" aria-label="Pages"></nav>
+      <script src="/assets/nav.js"></script>
+      <div class="chip hub-chip" id="hub-chip" hidden>Hub <strong>-</strong></div>
+      <div class="sidebar-foot">
+        <div class="status-row"><span><span class="dot"></span>Runtime</span><span id="status-runtime">-</span></div>
+        <div class="status-row"><span><span class="dot"></span>Journal</span><span id="status-journal">-</span></div>
+        <div class="status-row"><span><span class="dot"></span>Input target</span><span id="status-input-target">-</span></div>
+        <div class="status-row"><span><span class="dot"></span>Version</span><span id="status-version">-</span></div>
+      </div>
+    </aside>
+    <div>
+      <header class="topbar">
+        <div>
+          <div class="topbar-title">Wayfinder</div>
+          <div class="topbar-sub">Plan and run an ordered route for active mission destinations.</div>
+        </div>
+        <div class="chips" aria-label="Session status">
+          <div class="chip">Host <strong id="host-label">-</strong></div>
+          <div class="chip">Target <strong id="target-label">-</strong></div>
+          <div class="chip">Role <strong id="role-label">-</strong></div>
+          <div class="token-control">
+            <input class="token-input" id="access-token" type="password" placeholder="Access token" autocomplete="off" aria-label="Access token">
+            <button class="token-button" id="save-token" type="button">Save</button>
+          </div>
+        </div>
+      </header>
+      <main>
+        <div class="mission-layout">
+        <div class="mission-controls">
+        <section class="panel cargo-console" aria-labelledby="cargo-title">
+          <div class="panel-head"><div class="summary-label" id="cargo-title">Cargo manifest</div></div>
+          <div class="panel-body">
+            <div class="cargo-console-grid" aria-live="polite">
+              <div class="cargo-metric"><div class="summary-label">Cargo weight</div><div class="summary-value mono" id="cargo-weight">—</div></div>
+              <div class="cargo-metric"><div class="summary-label">Hold capacity</div><div class="summary-value mono" id="cargo-capacity">—</div></div>
+              <div class="cargo-metric"><div class="summary-label">Max laden jump</div><div class="summary-value mono" id="cargo-range">—</div></div>
+              <div class="cargo-metric"><div class="summary-label">Current jump distance</div><div class="summary-value mono" id="cargo-current-range" title="Estimated with current cargo and a full main fuel tank">—</div></div>
+            </div>
+            <ul class="cargo-manifest" id="cargo-items" aria-label="Items in cargo hold"><li class="cargo-manifest-empty">Waiting for current cargo manifest…</li></ul>
+          </div>
+        </section>
+        <section class="panel route-control-panel" aria-labelledby="route-title">
+          <div class="panel-head"><div class="panel-title" id="route-title">Route control</div><button class="btn" id="refresh" type="button">Refresh</button></div>
+          <div class="panel-body">
+            <label class="summary-label" for="route-mode">Route priority</label>
+            <select class="select" id="route-mode">
+              <option value="fastest" selected>Fastest — fewest estimated jumps</option>
+              <option value="economical">Fuel economy — shortest distance estimate</option>
+            </select>
+            <p class="field-hint">Fastest breaks jump-count ties by distance. Fuel economy prioritises distance, without an exact fuel estimate. Galaxy-map routing settings remain under your control; choose Economical routes there for shorter fuel-saving hops.</p>
+            <div class="route-actions">
+              <button class="btn primary" id="route-start" type="button" disabled>Start route</button>
+              <button class="btn" id="route-pause" type="button" title="Pause automation immediately; the ship continues its current flight state." disabled>Pause</button>
+              <button class="btn" id="route-resume" type="button" disabled>Resume</button>
+              <button class="btn" id="route-stop" type="button" disabled>Stop after landing</button>
+              <button class="btn danger" id="route-hard-stop" type="button" title="Immediately stop the mission route. Control Room and Elite Dangerous stay open." disabled>Stop</button>
+            </div>
+            <p class="mission-note">Planetary destinations are marked Manual land and wait for you to dock. The route pauses at intermediate stops for mission actions. Resume after landing refreshes missions and cargo and replans before departure. Resume in flight keeps the current destination. The list shows the executing order; new destinations are counted until the next landed replan.</p>
+          </div>
+        </section>
+        </div>
+        <section class="panel ordered-route-panel" aria-labelledby="missions-title">
+          <div class="panel-head"><div class="panel-title" id="missions-title">Active mission route</div></div>
+          <div class="panel-body" aria-live="polite">
+            <div class="banner" role="status" aria-live="polite"><div class="banner-title">Ordered mission stops</div><div id="route-status" class="banner-text">Loading active destinations…</div></div>
+            <ol class="route-stops" id="route-stops"></ol>
+          </div>
+        </section>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script>window.EDCR_WEB_CONFIG = {};</script>
+  <script type="module" src="/assets/wayfinder.js"></script>
+  <script src="/assets/hub-status.js" defer></script>
+</body>
+</html>

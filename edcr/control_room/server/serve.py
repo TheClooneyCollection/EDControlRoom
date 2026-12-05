@@ -602,6 +602,7 @@ def serve_observer_mode(
         journal_events_file=hub_config.journal_events_file
         if journal_store is not None
         else None,
+        local_journal_node_id=own_node_id if journal_store is not None else None,
         # Never save into the example config a server without config.toml runs on.
         config_file=None
         if loaded.used_example_config_fallback

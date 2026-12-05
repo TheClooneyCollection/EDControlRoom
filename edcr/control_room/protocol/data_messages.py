@@ -241,6 +241,8 @@ def _routine(payload: dict[str, Any]) -> RoutineReadModel:
         haul_stop_requested=bool(payload.get("haul_stop_requested", False)),
         haul_pause_requested=bool(payload.get("haul_pause_requested", False)),
         haul_paused=bool(payload.get("haul_paused", False)),
+        mission_route_stops=list(payload.get("mission_route_stops", [])),
+        mission_route_at_stop=bool(payload.get("mission_route_at_stop", False)),
         verbose_controls=bool(payload.get("verbose_controls", False)),
         instant_mode=bool(payload.get("instant_mode", False)),
         shutdown_requested=bool(payload.get("shutdown_requested", False)),

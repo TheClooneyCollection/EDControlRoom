@@ -92,6 +92,7 @@ _ROUTE_ORDER = (
     "/travel",
     "/fleet-carrier",
     "/missions",
+    "/wayfinder",
     "/config",
     "/api/route-compare",
     "/api/route-compare/config",
@@ -147,6 +148,7 @@ def build_observer_server_app(
     market_database_file: Path | None = None,
     # Hub and standalone: every node's journal events (`edcr.journal_store`); None on a peer.
     journal_events_file: Path | None = None,
+    local_journal_node_id: str | None = None,
     # The trip time model: configured, or fitted per ship from the journal store. None keeps the defaults.
     time_models: TripTimeModels | None = None,
     # Where `POST /api/time-model` saves the trip time settings; None cannot save them.
@@ -189,6 +191,7 @@ def build_observer_server_app(
         eddn_status=eddn_status,
         market_database_file=market_database_file,
         journal_events_file=journal_events_file,
+        local_journal_node_id=local_journal_node_id,
         time_models=time_models,
         config_file=config_file,
         ardent_lookup=ardent_lookup,

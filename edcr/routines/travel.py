@@ -35,7 +35,11 @@ class TravelDestination:
 
 
 def travel_to_station(
-    runtime: RoutineRuntime, *, destination: TravelDestination
+    runtime: RoutineRuntime,
+    *,
+    destination: TravelDestination,
+    wait_for_manual_landing: bool = False,
+    routine_name: str = "travel",
 ) -> RoutineResult:
     if not destination.system.strip():
         raise ValueError("travel destination system is required")
@@ -58,7 +62,7 @@ def travel_to_station(
             current_label=current_label,
             current_system=position.system,
             destination_system=destination.system,
-            routine_name="travel",
+            routine_name=routine_name,
         )
         if result.dispatch.status != "ok":
             return result
@@ -68,7 +72,13 @@ def travel_to_station(
                 destination,
                 assume_arrived=_same_system(position.system, destination.system),
             )
-        return _travel_transit(runtime, destination, assume_arrived=False)
+        return _travel_transit(
+            runtime,
+            destination,
+            assume_arrived=False,
+            wait_for_manual_landing=wait_for_manual_landing,
+            routine_name=routine_name,
+        )
 
     if position.status == "normal_space":
         result = depart_system_to_route(
@@ -76,7 +86,7 @@ def travel_to_station(
             current_label=current_label,
             current_system=position.system,
             destination_system=destination.system,
-            routine_name="travel",
+            routine_name=routine_name,
         )
         if result.dispatch.status != "ok":
             return result
@@ -90,6 +100,8 @@ def travel_to_station(
             runtime,
             destination,
             assume_arrived=_same_system(position.system, destination.system),
+            wait_for_manual_landing=wait_for_manual_landing,
+            routine_name=routine_name,
         )
 
     if position.status == "supercruise":
@@ -97,7 +109,9 @@ def travel_to_station(
             current_system=position.system,
             destination_system=destination.system,
         ):
-            route_confirmed = _set_route_from_supercruise(runtime, destination.system)
+            route_confirmed = _set_route_from_supercruise(
+                runtime, destination.system, routine_name=routine_name
+            )
             if route_confirmed:
                 failure = guard_hardpoints(runtime)
                 if failure is not None:
@@ -120,6 +134,8 @@ def travel_to_station(
             runtime,
             destination,
             assume_arrived=_same_system(position.system, destination.system),
+            wait_for_manual_landing=wait_for_manual_landing,
+            routine_name=routine_name,
         )
 
     runtime.progress_fn(
@@ -127,7 +143,13 @@ def travel_to_station(
     )
     if not destination.station.strip():
         return _travel_system_arrival(runtime, destination, assume_arrived=False)
-    return _travel_transit(runtime, destination, assume_arrived=False)
+    return _travel_transit(
+        runtime,
+        destination,
+        assume_arrived=False,
+        wait_for_manual_landing=wait_for_manual_landing,
+        routine_name=routine_name,
+    )
 
 
 def _travel_system_arrival(
@@ -171,13 +193,15 @@ def _travel_transit(
     destination: TravelDestination,
     *,
     assume_arrived: bool,
+    wait_for_manual_landing: bool,
+    routine_name: str,
 ) -> RoutineResult:
     result = transit_to_station(
         runtime,
         destination=destination,
         destination_label=destination.label,
-        routine_name="travel",
-        wait_for_manual_landing=False,
+        routine_name=routine_name,
+        wait_for_manual_landing=wait_for_manual_landing,
         assume_arrived_in_destination_system=assume_arrived,
     )
     if is_manual_landing_result(result):
@@ -198,13 +222,13 @@ def _travel_transit(
 
 
 def _set_route_from_supercruise(
-    runtime: RoutineRuntime, destination_system: str
+    runtime: RoutineRuntime, destination_system: str, *, routine_name: str
 ) -> bool:
     runtime.progress_fn(f"Setting galaxy map destination: {destination_system}...")
     return set_galaxy_map_destination_for_transit(
         runtime=runtime,
         destination_system=destination_system,
-        routine_name="travel",
+        routine_name=routine_name,
     )
 
 

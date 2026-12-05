@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import unittest
 
-from edcr.ship_range import fsd_max_fuel_per_jump, loadout_laden_jump_range
+from edcr.ship_range import (
+    fsd_max_fuel_per_jump,
+    loadout_jump_range_for_cargo,
+    loadout_laden_jump_range,
+)
 
 # A real Loadout (Panther Mk II, 7A SCO drive), cut to the fields the formula reads.
 PANTHER = {
@@ -44,6 +48,12 @@ class LadenJumpRangeTests(unittest.TestCase):
                         {k: v for k, v in PANTHER.items() if k != field}
                     )
                 )
+
+    def test_actual_cargo_mass_produces_a_higher_range_than_a_full_hold(self) -> None:
+        current = loadout_jump_range_for_cargo(PANTHER, cargo_tonnes=18)
+        full_hold = loadout_laden_jump_range(PANTHER)
+        self.assertGreater(current, full_hold)
+        self.assertEqual(current, 27.33)
 
 
 if __name__ == "__main__":

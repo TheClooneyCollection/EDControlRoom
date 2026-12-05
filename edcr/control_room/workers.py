@@ -95,6 +95,7 @@ def check_routine_ready(app: WorkerHost) -> bool:
 
 def raise_if_worker_cancelled() -> None:
     worker = current_token()
+    worker.wait_until_resumed()
     if worker.is_cancelled:
         raise RoutineCancelled()
 
@@ -124,10 +125,14 @@ def make_watcher(app: WorkerHost) -> Any:
 def make_sleeper(timing_sampler: TimingSampler) -> Callable[[float], None]:
     def sleeper(delay_s: float) -> None:
         sampled_delay_s = timing_sampler.sample_delay(delay_s)
-        deadline = time.monotonic() + max(0.0, sampled_delay_s)
+        deadline = (
+            time.monotonic()
+            - current_token().paused_seconds
+            + max(0.0, sampled_delay_s)
+        )
         while True:
             raise_if_worker_cancelled()
-            remaining = deadline - time.monotonic()
+            remaining = deadline - (time.monotonic() - current_token().paused_seconds)
             if remaining <= 0:
                 return
             current_token().event.wait(min(0.1, remaining))

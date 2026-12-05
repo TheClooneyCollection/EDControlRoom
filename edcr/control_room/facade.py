@@ -205,6 +205,17 @@ class ControlRoomFacade:
             raw_command=raw_command,
         )
 
+    def dispatch_mission_route(
+        self,
+        *,
+        stops: list[dict[str, object]],
+        skip_delay: bool = False,
+        raw_command: str | None = None,
+    ) -> None:
+        routines_travel.dispatch_mission_route(
+            self._app, stops=stops, skip_delay=skip_delay, raw_command=raw_command
+        )
+
     def dispatch_spansh_route(
         self,
         *,

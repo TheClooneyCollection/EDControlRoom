@@ -8,6 +8,10 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from edcr.control_room.server import pages as server_pages
+from edcr.control_room.server.missions_api import (
+    _mission_ship_estimate,
+    _route_estimate,
+)
 from edcr.hub.protocol import REQUEST_TRANSPORT_MISSIONS, LinkReply
 from edcr.journal_store import JournalLine, JournalStore
 from edcr.transport_missions import read_transport_missions
@@ -69,7 +73,7 @@ class TransportMissionTests(unittest.TestCase):
         self.assertEqual(mission["destination_station"], "Bacon Station")
         self.assertEqual(mission["reward"], 29923)
 
-    def test_only_courier_missions_are_included_and_snapshots_mark_inactive(
+    def test_courier_and_delivery_missions_are_included_and_snapshots_mark_inactive(
         self,
     ) -> None:
         self.store.add(
@@ -101,9 +105,177 @@ class TransportMissionTests(unittest.TestCase):
             ],
         )
         missions = read_transport_missions(self.db)
-        self.assertEqual([mission["mission_id"] for mission in missions], [1, 3])
+        self.assertEqual([mission["mission_id"] for mission in missions], [1, 3, 2])
         self.assertEqual(
-            [mission["status"] for mission in missions], ["Active", "Not active"]
+            [mission["status"] for mission in missions],
+            ["Active", "Not active", "Not active"],
+        )
+        self.assertEqual(missions[2]["mission_type"], "Delivery")
+
+    def test_destination_families_exclude_tricky_and_donation_missions(self) -> None:
+        families = {
+            "Mission_Assassinate": "Assassination",
+            "Mission_Mining_Expansion": "Mining",
+            "Mission_OnFoot_Collect_MB": "On-foot",
+            "Mission_PassengerBulk": "Commute",
+            "Mission_PassengerVIP": "Passenger VIP",
+        }
+        events = [
+            line(
+                index,
+                "MissionAccepted",
+                MissionID=index,
+                Name=name,
+                DestinationSystem="Sol",
+            )
+            for index, name in enumerate(families, 1)
+        ]
+        for index, name in enumerate(
+            (
+                "Mission_Collect_RankFed",
+                "Mission_MassacreWing",
+                "Mission_Sightseeing",
+                "Mission_Altruism",
+            ),
+            len(families) + 1,
+        ):
+            events.append(
+                line(
+                    index,
+                    "MissionAccepted",
+                    MissionID=index,
+                    Name=name,
+                    DestinationSystem="Sol",
+                )
+            )
+        self.store.add("node-a", "Journal.log", events)
+        missions = read_transport_missions(self.db, "node-a")
+        self.assertEqual(len(missions), len(families))
+        self.assertEqual(
+            {mission["mission_type"] for mission in missions}, set(families.values())
+        )
+
+    def test_item_delivery_cargo_mass_is_reported_only_when_journal_has_it(
+        self,
+    ) -> None:
+        self.store.add(
+            "node-a",
+            "Journal.log",
+            [
+                line(
+                    1,
+                    "MissionAccepted",
+                    MissionID=22,
+                    Name="Mission_Delivery",
+                    Count=18,
+                    Commodity="FoodCartridges",
+                    DestinationSystem="Sol",
+                    DestinationStation="Mars High",
+                    DestinationSettlement="Al-Din Prospect",
+                )
+            ],
+        )
+        [mission] = read_transport_missions(self.db, "node-a")
+        self.assertEqual(mission["cargo_tonnes"], 18.0)
+        self.assertEqual(mission["commodity"], "FoodCartridges")
+        self.assertEqual(mission["destination_settlement"], "Al-Din Prospect")
+
+    def test_ship_estimate_applies_market_cargo_deltas_after_manifest(self) -> None:
+        self.store.add(
+            "node-a",
+            "Journal.log",
+            [
+                line(
+                    1,
+                    "Loadout",
+                    UnladenMass=100,
+                    CargoCapacity=100,
+                    MaxJumpRange=40,
+                    FuelCapacity={"Main": 16},
+                    Modules=[
+                        {
+                            "Slot": "FrameShiftDrive",
+                            "Item": "int_hyperdrive_size5_class5",
+                        }
+                    ],
+                ),
+                line(
+                    2,
+                    "Cargo",
+                    Count=18,
+                    Inventory=[{"Name": "FoodCartridges", "Count": 18}],
+                ),
+                line(3, "MarketBuy", Count=12),
+                line(4, "MarketSell", Count=5),
+            ],
+        )
+        estimate = _mission_ship_estimate(self.db, "node-a")
+        self.assertIsNotNone(estimate)
+        assert estimate is not None
+        self.assertEqual(estimate["cargo_tonnes"], 25)
+        self.assertEqual(estimate["laden_jump_range_ly"], 29.79)
+        live_manifest_estimate = _mission_ship_estimate(
+            self.db, "node-a", cargo_tonnes=40
+        )
+        self.assertIsNotNone(live_manifest_estimate)
+        assert live_manifest_estimate is not None
+        self.assertEqual(live_manifest_estimate["cargo_tonnes"], 40)
+        self.assertEqual(
+            live_manifest_estimate["cargo_mass_source"], "live Cargo.json manifest"
+        )
+        self.assertLess(
+            live_manifest_estimate["laden_jump_range_ly"],
+            estimate["laden_jump_range_ly"],
+        )
+
+    def test_route_estimate_includes_current_and_destination_station_distances(
+        self,
+    ) -> None:
+        self.store.add(
+            "node-a",
+            "Journal.log",
+            [line(1, "Location", StarSystem="Sol", StationName="Mars High")],
+        )
+        with TemporaryDirectory() as tmp:
+            market_path = Path(tmp) / "market.sqlite"
+            facts = sqlite3.connect(market_path)
+            facts.executescript(
+                "CREATE TABLE system (name TEXT, x REAL, y REAL, z REAL, updated_at REAL);"
+                "CREATE TABLE station (system_name TEXT, name TEXT, dist_ls REAL, updated_at REAL);"
+            )
+            facts.executemany(
+                "INSERT INTO system VALUES (?, ?, ?, ?, ?)",
+                [("Sol", 0, 0, 0, 1), ("Alpha Centauri", 4, 0, 0, 1)],
+            )
+            facts.executemany(
+                "INSERT INTO station VALUES (?, ?, ?, ?)",
+                [
+                    ("Sol", "Mars High", 1200, 1),
+                    ("Alpha Centauri", "Al-Din Prospect", 400, 1),
+                ],
+            )
+            facts.commit()
+            facts.close()
+            estimate = _route_estimate(
+                self.db,
+                market_path,
+                "node-a",
+                [
+                    {
+                        "status": "Active",
+                        "destination_system": "Alpha Centauri",
+                        "destination_station": "Al-Din Prospect",
+                    }
+                ],
+            )
+        self.assertEqual(estimate["origin"], "Sol")
+        self.assertEqual(estimate["origin_station"], "Mars High")
+        self.assertEqual(
+            estimate["coordinates"]["alpha centauri"], {"x": 4.0, "y": 0.0, "z": 0.0}
+        )
+        self.assertEqual(
+            estimate["station_distances_ls"]["alpha centauri\u0000al-din prospect"],
+            400.0,
         )
 
     def test_missions_snapshots_reconcile_each_node_independently(self) -> None:
@@ -345,6 +517,171 @@ class TransportMissionTests(unittest.TestCase):
             )
             self.assertEqual(node_missions, default_missions)
 
+    def test_standalone_uses_local_journal_identity_for_planning(self) -> None:
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "journal.db"
+            store = JournalStore.open(path)
+            store.add(
+                "local",
+                "Journal.local.log",
+                [
+                    line(
+                        1, "Location", StarSystem="Tiamat", StationName="Born Gateway"
+                    ),
+                    line(
+                        2,
+                        "Loadout",
+                        MaxJumpRange=30,
+                        UnladenMass=100,
+                        CargoCapacity=20,
+                        FuelCapacity={"Main": 8},
+                        Modules=[],
+                    ),
+                    line(
+                        3,
+                        "MissionAccepted",
+                        MissionID=1,
+                        Name="Mission_Courier",
+                        DestinationSystem="Oto",
+                    ),
+                ],
+            )
+            store.add(
+                "other",
+                "Journal.other.log",
+                [
+                    line(4, "Location", StarSystem="Sol"),
+                    line(
+                        5,
+                        "MissionAccepted",
+                        MissionID=2,
+                        Name="Mission_Courier",
+                        DestinationSystem="Sol",
+                    ),
+                ],
+            )
+            store.close()
+            with TestClient(
+                server(journal_events_file=path, local_journal_node_id="local")
+            ) as client:
+                response = client.get(
+                    "/api/transport-missions",
+                    params={"access_token": TOKEN, "node": "other"},
+                )
+            self.assertEqual(response.status_code, 200)
+            payload = response.json()
+            self.assertEqual(payload["route_estimate"]["origin"], "Tiamat")
+            self.assertEqual(
+                payload["route_estimate"]["origin_station"], "Born Gateway"
+            )
+            self.assertGreater(payload["ship_estimate"]["laden_jump_range_ly"], 0)
+            self.assertEqual(
+                [m["destination_system"] for m in payload["missions"]], ["Oto"]
+            )
+
+    def test_wayfinder_refresh_resolves_new_mission_distances(self) -> None:
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "journal.db"
+            store = JournalStore.open(path)
+            try:
+                store.add(
+                    "local",
+                    "Journal.log",
+                    [
+                        line(
+                            1,
+                            "MissionAccepted",
+                            MissionID=1,
+                            Name="Mission_Courier",
+                            DestinationSystem="Erne",
+                            DestinationStation="Fisher Orbital",
+                        ),
+                        line(
+                            2,
+                            "MissionAccepted",
+                            MissionID=2,
+                            Name="Mission_Courier",
+                            DestinationSystem="Borr",
+                            DestinationStation="Armstrong City",
+                        ),
+                    ],
+                )
+
+                def estimate(*args):
+                    return {
+                        "origin": "Erne",
+                        "origin_station": None,
+                        "coordinates": {},
+                        "station_distances_ls": {"erne\u0000fisher orbital": 19.15},
+                    }
+
+                with (
+                    patch(
+                        "edcr.control_room.server.missions_api._route_estimate",
+                        side_effect=estimate,
+                    ),
+                    patch(
+                        "edcr.control_room.server.missions_api.missing_system_coordinates",
+                        return_value={},
+                    ),
+                    patch(
+                        "edcr.control_room.server.missions_api.missing_destination_distances",
+                        side_effect=[
+                            {"borr\u0000armstrong city": 1271},
+                            {
+                                "borr\u0000armstrong city": 1271,
+                                "lhs 1617\u0000behring station": 3405.4,
+                            },
+                        ],
+                    ) as lookup,
+                    TestClient(
+                        server(journal_events_file=path, local_journal_node_id="local")
+                    ) as client,
+                ):
+                    params = {"access_token": TOKEN}
+                    client.get("/api/transport-missions", params=params)
+                    lookup.assert_not_called()
+                    params["resolve_coordinates"] = "1"
+                    first = client.get("/api/transport-missions", params=params).json()
+                    self.assertEqual(
+                        first["route_estimate"]["station_distances_ls"],
+                        {
+                            "erne\u0000fisher orbital": 19.15,
+                            "borr\u0000armstrong city": 1271,
+                        },
+                    )
+                    self.assertEqual(
+                        lookup.call_args.args[0],
+                        [("Borr", "Armstrong City", "stations")],
+                    )
+                    store.add(
+                        "local",
+                        "Journal.log",
+                        [
+                            line(
+                                3,
+                                "MissionAccepted",
+                                MissionID=3,
+                                Name="Mission_Courier",
+                                DestinationSystem="LHS 1617",
+                                DestinationStation="Behring Station",
+                            )
+                        ],
+                    )
+                    second = client.get("/api/transport-missions", params=params).json()
+                    self.assertEqual(
+                        second["route_estimate"]["station_distances_ls"][
+                            "lhs 1617\u0000behring station"
+                        ],
+                        3405.4,
+                    )
+                    self.assertIn(
+                        ("LHS 1617", "Behring Station", "stations"),
+                        lookup.call_args.args[0],
+                    )
+            finally:
+                store.close()
+
     def test_peer_ignores_selected_node_and_page_is_served(self) -> None:
         class Peer:
             hub_label = "Home"
@@ -381,19 +718,54 @@ class TransportMissionTests(unittest.TestCase):
                     "/api/transport-missions",
                     params={"access_token": TOKEN, "node": "other"},
                 )
+                resolved_response = client.get(
+                    "/api/transport-missions",
+                    params={
+                        "access_token": TOKEN,
+                        "node": "other",
+                        "resolve_coordinates": "1",
+                    },
+                )
             self.assertEqual(page.status_code, 200)
             self.assertIn("Transport missions", page.text)
             self.assertEqual(script.status_code, 200)
             self.assertIn("setInterval(refresh, 30000)", script.text)
             self.assertEqual(default_response.status_code, 200)
             self.assertEqual(response.status_code, 200)
+            self.assertEqual(resolved_response.status_code, 200)
         self.assertEqual(
             peer.requests,
             [
                 (REQUEST_TRANSPORT_MISSIONS, {"node_id": PEER_NODE.node_id}),
                 (REQUEST_TRANSPORT_MISSIONS, {"node_id": PEER_NODE.node_id}),
+                (
+                    REQUEST_TRANSPORT_MISSIONS,
+                    {"node_id": PEER_NODE.node_id, "resolve_coordinates": True},
+                ),
             ],
         )
+
+    def test_wayfinder_page_and_asset_are_served(self) -> None:
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            page = root / "wayfinder.html"
+            script = root / "wayfinder.js"
+            page.write_text(
+                '<html><script src="/assets/wayfinder.js"></script></html>',
+                encoding="utf-8",
+            )
+            script.write_text("window.wayfinderLoaded = true;", encoding="utf-8")
+            with (
+                patch.object(server_pages, "_WAYFINDER_WEB_PATH", page),
+                patch.object(server_pages, "_HAUL_WEB_ASSET_DIR", root),
+                TestClient(server(data_provider=_base_data_read_model)) as client,
+            ):
+                response = client.get("/wayfinder")
+                asset = client.get("/assets/wayfinder.js")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("/assets/wayfinder.js", response.text)
+        self.assertEqual(asset.status_code, 200)
+        self.assertIn("wayfinderLoaded", asset.text)
 
 
 if __name__ == "__main__":

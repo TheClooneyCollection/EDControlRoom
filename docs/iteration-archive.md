@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `442`
-- Latest generated iteration number: `575`
+- Generated iteration count: `466`
+- Latest generated iteration number: `599`
 
 ## Iteration 134
 
@@ -12641,3 +12641,678 @@ Single noisy unittest runs reported by each step worker (after = final reviewed 
 ## Follow-ups
 
 - Run the web flow test and full suite, refresh the iteration archive, then update PR #27.
+
+## Iteration 576
+
+- When: `2026-12-03 10:33`
+- Area: `control-room`
+- Title: `mission-tracker-overview`
+- Source: [2026-12-03-10-33_control-room_mission-tracker-overview.md](iteration-logs/2026-12-03-10-33_control-room_mission-tracker-overview.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `mission-tracker-overview`
+- Started: `2026-12-03 10:33`
+
+## Summary
+
+- Reorganized mission navigation and renamed the page to Missions Overview. Confirmed the tracker reads destination system/station from journal events but does not capture a separate body/planet name.
+
+## Changes
+
+- Moved the mission link into its own Missions sidebar section and renamed it Overview; updated the document and page headings.
+- Updated the Control Room handoff with the destination data boundary.
+
+## Follow-ups
+
+- Route optimization will need a reliable way to resolve destination stations to in-system bodies/coordinates when that detail is required.
+
+## Iteration 577
+
+- When: `2026-12-03 12:09`
+- Area: `control-room`
+- Title: `mission-laden-weight-planning`
+- Source: [2026-12-03-12-09_control-room_mission-laden-weight-planning.md](iteration-logs/2026-12-03-12-09_control-room_mission-laden-weight-planning.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `mission-laden-weight-planning`
+- Started: `2026-12-03 12:09`
+
+## Summary
+
+- Updated the mission planner mockup and handoff to account for aggregate cargo mass affecting jump range.
+
+## Changes
+
+- The route preview shows total cargo mass and estimated laden range without listing item counts; remaining legs should be re-estimated when cargo changes.
+- Confirmed the repo already tracks aggregate cargo count and computes full-hold range from Loadout; current-cargo per-leg range and item-delivery mission tracking are still future work.
+
+## Follow-ups
+
+- Include commodity-delivery missions and calculate each planned jump range from the expected cargo load on that leg.
+
+## Iteration 578
+
+- When: `2026-12-03 15:26`
+- Area: `control-room`
+- Title: `missions-overview-planner-route`
+- Source: [2026-12-03-15-26_control-room_missions-overview-planner-route.md](iteration-logs/2026-12-03-15-26_control-room_missions-overview-planner-route.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `missions-overview-planner-route`
+- Started: `2026-12-03 15:26`
+
+## Summary
+
+- Built the first working Missions Overview route planner and dispatcher on the V2 branch.
+
+## Changes
+
+- Added `Mission_Delivery*` journal mission support beside courier missions, with destination body, commodity, and any journal-provided cargo count.
+- Added nearest-neighbour ordering from cached EDDN star coordinates and station distance-to-arrival when available, with mission-order fallback, plus current Cargo manifest mass (adjusted for later market trades) and Loadout-based laden range estimate.
+- Added an authenticated `command.dispatch_mission_route` path. The route uses haul transit, waits for `Docked` after manual handoffs, pauses at intermediate stops for mission actions, supports pause/resume, and stops after the current stop.
+- Reworked `/missions` into a responsive navigation-style planner, per-stop manual handoff controls, route actions, and the existing mission history tables. Updated protocol schema and control-room status.
+
+## Follow-ups
+
+- The active routine runs a route snapshot; missions accepted while it runs need a refresh and a new route. Per-leg replanning after delivery and station-to-station distance facts remain future work; current course is an approximate star-distance estimate.
+- The full unittest suite and schema/web flow checks pass. `ruff check`, iteration-log validation, and `git diff --check` pass.
+
+## Iteration 579
+
+- When: `2026-12-03 16:04`
+- Area: `control-room`
+- Title: `missions-wayfinder-page-split`
+- Source: [2026-12-03-16-04_control-room_missions-wayfinder-page-split.md](iteration-logs/2026-12-03-16-04_control-room_missions-wayfinder-page-split.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `missions-wayfinder-page-split`
+- Started: `2026-12-03 16:04`
+
+## Summary
+
+- Split mission history from route planning: Missions Overview shows active/completed history; Wayfinder has route controls and the ordered active mission stops.
+
+## Changes
+
+- Added the Wayfinder navigation item, page route, and active route queue with each stop's missions listed in their calculated order.
+- Updated the Control Room status handoff and added page coverage for the split.
+
+## Follow-ups
+
+- Verify the route controls and shared navigation in a live browser when available.
+
+## Iteration 580
+
+- When: `2026-12-03 20:21`
+- Area: `control-room`
+- Title: `wayfinder-live-cargo-console`
+- Source: [2026-12-03-20-21_control-room_wayfinder-live-cargo-console.md](iteration-logs/2026-12-03-20-21_control-room_wayfinder-live-cargo-console.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `wayfinder-live-cargo-console`
+- Started: `2026-12-03 20:21`
+
+## Summary
+
+- Wayfinder now shows the live cargo manifest, total hold weight/capacity and laden max jump range, updating from ship hydrate data after cargo events.
+
+## Changes
+
+- Sends the live manifest weight to the mission estimate endpoint so range is recalculated for current cargo, including when a peer is viewed through a hub.
+- Added checks for manifest display, hydration refresh and range calculation from the live manifest weight.
+
+## Follow-ups
+
+- Confirm the console updates after buying cargo and after other cargo-hold changes in a live game session.
+
+## Iteration 581
+
+- When: `2026-12-03 20:33`
+- Area: `control-room`
+- Title: `wayfinder-cargo-four-row-scroll`
+- Source: [2026-12-03-20-33_control-room_wayfinder-cargo-four-row-scroll.md](iteration-logs/2026-12-03-20-33_control-room_wayfinder-cargo-four-row-scroll.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `wayfinder-cargo-four-row-scroll`
+- Started: `2026-12-03 20:33`
+
+## Summary
+
+- Styled Wayfinder's cargo console to match the two-way haul summary labels and values; the manifest shows four rows before scrolling.
+
+## Changes
+
+- Reused the shared `summary-label` / `summary-value` treatment for the console title, metrics, item names and quantities.
+- Limited the item list to four 38 px rows with automatic vertical overflow.
+
+## Follow-ups
+
+- Check the console at desktop and narrow widths during the next live browser review.
+
+## Iteration 582
+
+- When: `2026-12-03 20:38`
+- Area: `control-room`
+- Title: `cargo-list-fixed-four-rows`
+- Source: [2026-12-03-20-38_control-room_cargo-list-fixed-four-rows.md](iteration-logs/2026-12-03-20-38_control-room_cargo-list-fixed-four-rows.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `cargo-list-fixed-four-rows`
+- Started: `2026-12-03 20:38`
+
+## Summary
+
+- Fixed the cargo list viewport at four rows and made item quantities explicit.
+
+## Changes
+
+- Uses a 152 px content area with 38 px rows and `overflow-y: auto`, so the scrollbar appears only when content exceeds four entries.
+- Each item row now labels its amount as `Qty: N t`.
+
+## Follow-ups
+
+- None.
+
+## Iteration 583
+
+- When: `2026-12-03 20:51`
+- Area: `control-room`
+- Title: `wayfinder-launch-hard-stop`
+- Source: [2026-12-03-20-51_control-room_wayfinder-launch-hard-stop.md](iteration-logs/2026-12-03-20-51_control-room_wayfinder-launch-hard-stop.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `wayfinder-launch-hard-stop`
+- Started: `2026-12-03 20:51`
+
+## Summary
+
+- Fixed Wayfinder Start so each mission stop enters the existing travel launch and galaxy-map route flow; added an immediate route hard stop.
+
+## Changes
+
+- Mission routes call `travel_to_station`, which shares guarded undock, route plotting and FSD departure; manual landing mode waits for docking as before.
+- Added `wait_for_manual_landing` support to shared travel transit and a hard-stop control that sends the existing immediate routine cancellation command.
+
+## Follow-ups
+
+- Live validation still needed for docked launch, galaxy-map plotting, station alignment and immediate stop in-game.
+
+## Iteration 584
+
+- When: `2026-12-03 21:02`
+- Area: `control-room`
+- Title: `wayfinder-planetary-manual-land-status`
+- Source: [2026-12-03-21-02_control-room_wayfinder-planetary-manual-land-status.md](iteration-logs/2026-12-03-21-02_control-room_wayfinder-planetary-manual-land-status.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `wayfinder-planetary-manual-land-status`
+- Started: `2026-12-03 21:02`
+
+## Summary
+
+- Replaced Wayfinder's manual-handoff checkbox with a `Manual land` status derived from planetary settlement destinations, matching haul's manual landing wait.
+
+## Changes
+
+- Added the official `DestinationSettlement` mission field; settlements (or body-only destinations) pass `manual_landing=true` to shared travel transit, which waits for the pilot's `Docked` event.
+- Nonplanetary stops remain on the normal station docking path. Intermediate route pauses for mission actions remain unchanged.
+
+## Follow-ups
+
+- Live-validate a surface destination handoff in-game.
+
+## Iteration 585
+
+- When: `2026-12-03 22:08`
+- Area: `control-room`
+- Title: `wayfinder-route-priorities`
+- Source: [2026-12-03-22-08_control-room_wayfinder-route-priorities.md](iteration-logs/2026-12-03-22-08_control-room_wayfinder-route-priorities.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `wayfinder-route-priorities`
+- Started: `2026-12-03 22:08`
+
+## Summary
+
+- Wayfinder defaults to Fastest (fewest estimated jumps using current laden range, distance breaks ties); Fuel economy is an explicit opt-in shortest-distance estimate.
+
+-
+
+## Changes
+
+- Compare complete open routes with Held-Karp for up to 12 systems; use nearest-neighbour plus bounded route reversals above that size. Group stations in each system and preserve every mission when coordinates are incomplete.
+- Separate interstellar Ly/jump estimates from station distance-to-arrival; station distances only approximate same-system stop order.
+- Add hub/standalone EDSM coordinate lookups only when Wayfinder requests them; batch missing names and cache successes/failures with a bounded cache and request timeout. Overview remains local-only.
+- Fuel economy minimises distance as a proxy, not fuel tonnes; the page explains that the pilot controls the galaxy-map Fastest/Economical setting. No automated map setting selection is implemented.
+- New checks compare both route objectives against exhaustive permutations, exercise missing coordinates, same-system grouping and larger routes, and mock EDSM cache/failure behaviour.
+
+-
+
+## Validation
+
+- Full suite: 1,458 tests, 7 skipped, passed in 7.432s. Timing report passed (7.218s); the repo's strict per-test target is still exceeded, with existing store/migration tests leading the report.
+- Changed Python files pass Ruff; both JavaScript modules pass syntax checks; git diff whitespace check passes.
+- Targeted Pyright could not run: dependency download failed certificate validation (UnknownIssuer), including outside the sandbox.
+
+## Follow-ups
+
+- Live-validate EDSM-assisted planning and both priorities in-game. Jump counts remain lower bounds without intermediate-star/permit routing; actual travel time and fuel use are not predicted.
+
+-
+
+## Iteration 586
+
+- When: `2026-12-03 22:25`
+- Area: `control-room`
+- Title: `standalone-mission-node-context`
+- Source: [2026-12-03-22-25_control-room_standalone-mission-node-context.md](iteration-logs/2026-12-03-22-25_control-room_standalone-mission-node-context.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `standalone-mission-node-context`
+- Started: `2026-12-03 22:25`
+
+## Summary
+
+- Pass the standalone journal writer's existing node ID into server context and mission requests, restoring origin and laden-range calculations and keeping missions scoped to that node.
+- Verified the recorded Tiamat missions produce Oto → LP 417-213 → G 83-13, 51.6 Ly and three estimated jumps at 36.42 Ly laden range.
+- Full suite passed, 1,459 tests with 7 skipped in 7.005s. Timing report passed in 6.512s; existing store/migration checks lead the report and the strict per-test timing target remains exceeded.
+- Running Control Room must be restarted to load the server change.
+
+-
+
+## Changes
+
+-
+
+## Follow-ups
+
+-
+
+## Iteration 587
+
+- When: `2026-12-03 22:29`
+- Area: `control-room`
+- Title: `mission-stop-display`
+- Source: [2026-12-03-22-29_control-room_mission-stop-display.md](iteration-logs/2026-12-03-22-29_control-room_mission-stop-display.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `mission-stop-display`
+- Started: `2026-12-03 22:29`
+
+## Summary
+
+- Active stop headers show system, incoming leg distance in Ly, and mission count. Each mission row shows title, destination, and cached distance from the host star in ls. Missing distances are explicitly unknown.
+- Destination names prefer the station over its parent body. Distance lookup uses each mission's destination independently.
+- JavaScript syntax and whitespace checks passed. Full suite passed with 1,459 tests and 7 skipped in 6.566s.
+
+-
+
+## Changes
+
+-
+
+## Follow-ups
+
+-
+
+## Iteration 588
+
+- When: `2026-12-03 22:34`
+- Area: `control-room`
+- Title: `cargo-current-range`
+- Source: [2026-12-03-22-34_control-room_cargo-current-range.md](iteration-logs/2026-12-03-22-34_control-room_cargo-current-range.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `cargo-current-range`
+- Started: `2026-12-03 22:34`
+
+## Summary
+
+- Removed the changing cargo manifest source label. Added Current jump distance after Max laden jump in a two-column metrics grid.
+- Max laden jump now uses ship hydrate's existing full-hold laden_jump_range_ly. Current jump distance uses the existing mission API current-cargo range estimate, with a full fuel tank; its tooltip states that basis.
+- JavaScript syntax and whitespace checks passed. Full suite passed with 1,459 tests and 7 skipped in 6.900s.
+
+-
+
+## Changes
+
+-
+
+## Follow-ups
+
+-
+
+## Iteration 589
+
+- When: `2026-12-03 22:36`
+- Area: `control-room`
+- Title: `mission-distance-separator`
+- Source: [2026-12-03-22-36_control-room_mission-distance-separator.md](iteration-logs/2026-12-03-22-36_control-room_mission-distance-separator.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `mission-distance-separator`
+- Started: `2026-12-03 22:36`
+
+## Summary
+
+- Active route cards use the destination system as the prominent heading, with incoming distance and mission count in secondary text. Mission title and station/destination appear below; host-star distance sits on its own bottom line beneath a separator.
+- JavaScript syntax and whitespace checks passed. Full suite passed with 1,459 tests, 7 skipped in 6.338s.
+
+-
+
+## Changes
+
+-
+
+## Follow-ups
+
+-
+
+## Iteration 590
+
+- When: `2026-12-03 22:40`
+- Area: `control-room`
+- Title: `inline-mission-star-distance`
+- Source: [2026-12-03-22-40_control-room_inline-mission-star-distance.md](iteration-logs/2026-12-03-22-40_control-room_inline-mission-star-distance.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `inline-mission-star-distance`
+- Started: `2026-12-03 22:40`
+
+## Summary
+
+- Corrected active mission rows to show title - destination - host-star distance on the second line. Removed the separate bottom distance line and divider.
+- Syntax and whitespace checks passed; full suite passed with 1,459 tests and 7 skipped in 6.777s.
+
+-
+
+## Changes
+
+-
+
+## Follow-ups
+
+-
+
+## Iteration 591
+
+- When: `2026-12-03 22:41`
+- Area: `control-room`
+- Title: `cargo-single-row`
+- Source: [2026-12-03-22-41_control-room_cargo-single-row.md](iteration-logs/2026-12-03-22-41_control-room_cargo-single-row.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `cargo-single-row`
+- Started: `2026-12-03 22:41`
+
+## Summary
+
+- Put all four cargo information metrics on one row with compact spacing and typography. Narrow panels scroll horizontally to keep labels and values readable.
+- Full suite passed with 1,459 tests and 7 skipped in 6.487s; whitespace check passed.
+
+-
+
+## Changes
+
+-
+
+## Follow-ups
+
+-
+
+## Iteration 592
+
+- When: `2026-12-03 22:43`
+- Area: `control-room`
+- Title: `mission-header-jump-count`
+- Source: [2026-12-03-22-43_control-room_mission-header-jump-count.md](iteration-logs/2026-12-03-22-43_control-room_mission-header-jump-count.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `mission-header-jump-count`
+- Started: `2026-12-03 22:43`
+
+## Summary
+
+- Active mission headers now show system - mission count - incoming Ly - jump count. Jumps use the existing current-cargo range estimate with the basis in a tooltip; missing estimates remain explicitly unknown.
+- Syntax and whitespace checks passed. Full suite passed with 1,459 tests and 7 skipped in 6.597s.
+
+-
+
+## Changes
+
+-
+
+## Follow-ups
+
+-
+
+## Iteration 593
+
+- When: `2026-12-04 07:49`
+- Area: `control-room`
+- Title: `mission-tracker-v2-pr`
+- Source: [2026-12-04-07-49_control-room_mission-tracker-v2-pr.md](iteration-logs/2026-12-04-07-49_control-room_mission-tracker-v2-pr.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `mission-tracker-v2-pr`
+- Started: `2026-12-04 07:49`
+
+## Summary
+
+- Prepared Mission Tracker V2 for review with Overview, Wayfinder, cargo-aware route priorities, shared travel automation and standalone node-context fixes.
+
+## Changes
+
+- Added the operator guide at docs/user/wayfinder.md and three labelled fixture screenshots under docs/pr-screenshots/mission-tracker-v2, stored through existing Git LFS rules.
+- Visually checked Overview, Fastest and Fuel economy. Widened the final cargo metric so its label fits. Fixtures do not connect to live controls.
+- Full suite passed with 1,459 tests and 7 skipped in 7.951s. Timing report passed in 6.392s; the strict per-test target remains exceeded with existing SQLite store/snapshot tests leading the report.
+- Ruff format/check, configured Pyright and JavaScript syntax checks passed. Pyright dependencies installed using Windows certificate trust.
+- Recorded live journal/log evidence from the prior session confirms Born Gateway departure, Oto arrival, station-stop pause and resume into the next leg. Surface landing and hub/peer flight still need live validation.
+
+## Follow-ups
+
+- Review and merge the PR after CI. Fuel economy remains a distance proxy and the submitted route requires a restart to include new missions.
+
+## Iteration 594
+
+- When: `2026-12-04 11:19`
+- Area: `control-room`
+- Title: `mission-destination-distances`
+- Source: [2026-12-04-11-19_control-room_mission-destination-distances.md](iteration-logs/2026-12-04-11-19_control-room_mission-destination-distances.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `mission-destination-distances`
+- Started: `2026-12-04 11:19`
+
+## Summary
+
+- Wayfinder automatically resolves missing host-star distances for all active and future mission destinations during its normal refresh.
+
+## Changes
+
+- Exact-name EDSM station/settlement and body lookups fill the existing display data, with local distances preferred, one-hour system-list caching, five-minute failure backoff and at most four concurrent requests.
+- Use system-trusted TLS certificates for both destination distances and existing coordinate requests; the previous default certificate bundle failed against EDSM on this Windows host.
+- Verified the updated mission API resolves all 11 unique destinations across the 12 current active missions. Armstrong City returned 1271 ls, Fisher Orbital 19.14842 ls and Behring Station 3405.399157 ls.
+- Added regression coverage for newly accepted missions appearing on a later refresh, duplicate and case-insensitive lookups, valid zero distances, invalid data, exact matching and failed lookup recovery.
+- Final full suite passed with 1,464 tests, 7 skipped in 7.126s; timing report remains above the strict per-test target. Ruff, configured Pyright and targeted type checks of both EDSM lookup modules passed.
+
+## Follow-ups
+
+- Restart Control Room to load the new lookup code. Unknown destinations remain visibly unknown when no exact EDSM match exists.
+
+## Iteration 595
+
+- When: `2026-12-04 13:25`
+- Area: `travel`
+- Title: `outpost-launch-clearance`
+- Source: [2026-12-04-13-25____travel____outpost-launch-clearance.md](iteration-logs/2026-12-04-13-25____travel____outpost-launch-clearance.md)
+
+# Iteration Log
+
+- Area: `travel`
+- Title: `outpost-launch-clearance`
+- Started: `2026-12-04 13:25`
+
+## Summary
+
+- Fixed outpost departures waiting indefinitely before throttle/boost in the shared Wayfinder/haul/travel launch path.
+
+## Changes
+
+- Live journal confirmed `StationType=Outpost` and DockingComputer → Exploration at Hawking Terminal and Dobrovolski Terminal. The carrier-only control-return predicate rejected that event.
+- Accept this cue for explicit Outpost types, retaining enclosed/unknown station guards and existing carrier behavior. Updated timeout classification and progress wording.
+- Regression exercises queued control-return events, real throttle/boost processing and FSD handoff; enclosed/unknown types must time out without accelerating.
+- Full suite passed: 1,465 tests, 7 skipped, 7.199s. Strict per-test runtime target remains exceeded; timing report identifies existing database/migration work as the largest hotspots.
+- Ruff and configured Pyright pass. Timing rerun passed in 7.692s after one intermittent market-import test failure on its initial run.
+
+## Follow-ups
+
+- Restart Control Room and live-retest an outpost departure. No live input or server restart was performed during this fix.
+
+## Iteration 596
+
+- When: `2026-12-04 18:45`
+- Area: `control-room`
+- Title: `immediate-wayfinder-controls`
+- Source: [2026-12-04-18-45_control-room_immediate-wayfinder-controls.md](iteration-logs/2026-12-04-18-45_control-room_immediate-wayfinder-controls.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `immediate-wayfinder-controls`
+- Started: `2026-12-04 18:45`
+
+## Summary
+
+- Wayfinder now pauses automation immediately and offers a consistently labelled Stop after landing, while retaining emergency Stop.
+
+## Changes
+
+- Added a cancellable pause gate to routine tokens and existing control/poll/sleep checkpoints. Mission-route deadlines and sleep delays exclude suspended time. Haul retains its existing station-boundary pause behavior.
+- Deferred mission stop resumes an in-flight pause to finish landing, or exits an existing station handoff without departure. Added token, command and route-boundary regression coverage.
+- Left controls/cargo now occupy an independent flex stack; responsive action buttons fill each row. Offline Chromium checks at 1600/1024/768/390px with long mission lists confirmed a fixed 18px panel gap, filled button rows and no page overflow. Updated Wayfinder PR screenshots.
+- Full suite passed: 1,469 tests, 7 skipped, 7.186s. Ruff, JS syntax and configured Pyright pass. Timing rerun passed in 7.678s; pre-existing strict runtime target remains exceeded, led by database/migration tests.
+
+## Follow-ups
+
+- Restart Control Room and live-check pause/resume and Stop after landing. No live game inputs or server restart were performed. DockingRequested-before-DockingDenied handling remains a separate known issue.
+
+## Iteration 597
+
+- When: `2026-12-04 19:15`
+- Area: `control-room`
+- Title: `replan-missions-at-landed-resume`
+- Source: [2026-12-04-19-15_control-room_replan-missions-at-landed-resume.md](iteration-logs/2026-12-04-19-15_control-room_replan-missions-at-landed-resume.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `replan-missions-at-landed-resume`
+- Started: `2026-12-04 19:15`
+
+## Summary
+
+- Fixed running mission routes retaining their original order while the page independently reordered new missions.
+
+## Changes
+
+- Live evidence: the 18:54 seven-stop route resumed Oduduro as stop 2 after a 19:03 acceptance for Tascheter Sector FR-M a7-2. The displayed recalculation had no effect on the running tuple.
+- Shared remaining-plan state now publishes current/pending stops and landed handoff through local/hub read models. Page renders that executing order and counts destinations awaiting replanning; unmatched running stops remain visible.
+- Landed Resume waits for a fresh mission fetch, recalculates using current estimates and replaces pending stops before resuming. In-flight replacement is refused; in-flight Resume keeps its target. Text resume at a landed handoff directs the operator to Wayfinder. Empty replacement ends the route.
+- Regression covers new stops ahead of old targets, refusal in flight, removing all remaining stops, fixed display order and leg estimates. Offline Chromium verified landed Resume submission, published order, refresh failure retaining pause and in-flight resume without replanning.
+- Full suite: 1,472 tests, 7 skipped, 9.941s; Ruff/JS syntax/configured Pyright passed. Required timing report run; existing strict per-test budget remains exceeded.
+
+## Follow-ups
+
+- Restart Control Room and refresh Wayfinder; live-test accepting missions at a stop and resuming. No live game inputs or server restart during this fix. Docking denial response ordering is a separate known issue.
+
+## Iteration 598
+
+- When: `2026-12-04 23:24`
+- Area: `control-room`
+- Title: `expand-mission-families`
+- Source: [2026-12-04-23-24_control-room_expand-mission-families.md](iteration-logs/2026-12-04-23-24_control-room_expand-mission-families.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `expand-mission-families`
+- Started: `2026-12-04 23:24`
+
+## Summary
+
+- Expanded journal mission tracking and Wayfinder route input to all destination-bearing families observed in local journals, excluding donations.
+
+## Changes
+
+- Classified courier, delivery, sourcing, assassination, battle, mining, on-foot, commute, passenger VIP, and sightseeing missions. Displayed family at the end of mission rows.
+- System-only destinations participate in ordering; the routine travels to their system and pauses at intermediate stops.
+- Full suite passed with 1473 tests and 7 skips in 9.008 seconds. The suite exceeds the repository timing target; the timing report found EDDN store and market snapshot tests among the slowest.
+
+## Follow-ups
+
+- Validate live behavior for missions whose objective and turn-in locations differ, especially sourcing, battle, and sightseeing.
+
+## Iteration 599
+
+- When: `2026-12-05 00:06`
+- Area: `control-room`
+- Title: `defer-complex-mission-families`
+- Source: [2026-12-05-00-06_control-room_defer-complex-mission-families.md](iteration-logs/2026-12-05-00-06_control-room_defer-complex-mission-families.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `defer-complex-mission-families`
+- Started: `2026-12-05 00:06`
+
+## Summary
+
+- Deferred Sourcing, Battle, and Sightseeing missions from Overview and Wayfinder pending objective and route handling.
+
+## Changes
+
+- Commented out their family classifications and updated the mission family test and Wayfinder guide.
+- Full suite passed with 1473 tests and 7 skips in 7.283 seconds. Lint and type checks passed; the suite remains above the repository timing target, with EDDN store and market snapshot tests among the slowest.
+
+## Follow-ups
+
+- Model sourcing and combat objective locations separately from turn-in destinations, and sightseeing's possible multiple waypoints before enabling these families.
