@@ -123,6 +123,9 @@ def describe_routine_failure(
         or reason.startswith(
             "NoTrack, no-fire-zone exit or carrier Exploration event was not observed within"
         )
+        or reason.startswith(
+            "NoTrack, no-fire-zone exit or open-pad Exploration event was not observed within"
+        )
     ):
         return (
             error_text.render(config, "no_track_timeout_message"),

@@ -5,6 +5,7 @@ from collections.abc import Callable
 from contextvars import Context
 from dataclasses import dataclass, field
 from threading import Event, Thread, current_thread
+from unittest.mock import patch
 
 from edcr.control_room.routine_runner import (
     CancelToken,
@@ -29,6 +30,37 @@ def start_inline(fn: Callable[[], None], name: str) -> InlineThread:
 
 
 class RoutineRunnerTests(unittest.TestCase):
+    def test_pause_blocks_work_until_resume_and_excludes_paused_time(self) -> None:
+        token = CancelToken()
+        with patch(
+            "edcr.control_room.routine_runner.monotonic", side_effect=[10.0, 25.0, 30.0]
+        ):
+            token.pause()
+            self.assertEqual(token.paused_seconds, 15.0)
+            token.resume()
+        self.assertEqual(token.paused_seconds, 20.0)
+        token.wait_until_resumed()
+
+    def test_cancellation_releases_a_paused_worker(self) -> None:
+        token = CancelToken()
+        token.pause()
+        entered = Event()
+        finished = Event()
+
+        def wait() -> None:
+            entered.set()
+            token.wait_until_resumed()
+            finished.set()
+
+        thread = Thread(target=wait, daemon=True)
+        thread.start()
+        self.assertTrue(entered.wait(1))
+        self.assertFalse(finished.is_set())
+        token.cancel()
+        self.assertTrue(finished.wait(1))
+        thread.join(1)
+        self.assertTrue(token.is_cancelled)
+
     def test_cancel_releases_event_wait_without_waiting_for_timeout(self) -> None:
         token = CancelToken()
         self.assertFalse(token.is_cancelled)

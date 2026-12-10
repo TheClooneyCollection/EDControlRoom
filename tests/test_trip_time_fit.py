@@ -16,7 +16,6 @@ warnings.filterwarnings(
 
 from edcr.config import load_config
 from edcr.control_room.models import ShipState
-from edcr.control_room.server.app import build_observer_server_app
 from edcr.control_room.server.auth import SharedAccessTokenAuth
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.eddn.routes import TimeModel
@@ -29,6 +28,7 @@ from edcr.trip_time_fit import (
     fit_legs,
     read_legs,
 )
+from tests.server_app import build_observer_server_app
 from tests.shared_loop import TestClient
 
 DAY = 86400.0

@@ -11,7 +11,9 @@ class TransportMissionsWebTests(unittest.TestCase):
         html = (root / "web" / "missions.html").read_text(encoding="utf-8")
         script = (root / "web" / "missions.js").read_text(encoding="utf-8")
         self.assertIn('class="banner"', html)
-        self.assertIn("Active and completed Mission logs.", html)
+        self.assertIn("<title>ED Control Room - Missions Overview</title>", html)
+        self.assertIn('class="topbar-title">Missions Overview', html)
+        self.assertIn("Active and completed mission history.", html)
         self.assertNotIn(
             "Enter and save an access token to view mission history.", html + script
         )
@@ -32,16 +34,42 @@ class TransportMissionsWebTests(unittest.TestCase):
         self.assertIn('class="token-button"', header)
         self.assertIn('class="brand-sub">haul control', html)
 
-    def test_missions_is_in_ship_group_after_carrier(self):
+    def test_missions_has_its_own_overview_group(self):
         root = Path(__file__).resolve().parents[1]
         nav = (root / "web" / "nav.js").read_text(encoding="utf-8")
-        haul, ship = nav.split('label: "Ship"', 1)
-        ship = ship.split('label: "Setup"', 1)[0]
-        self.assertNotIn('href: "/missions"', haul)
-        self.assertIn('href: "/missions"', ship)
+        _, missions = nav.split('label: "Missions"', 1)
+        missions = missions.split('label: "Setup"', 1)[0]
+        self.assertIn('href: "/missions", label: "Overview"', missions)
+        self.assertIn('href: "/wayfinder", label: "Wayfinder"', missions)
+
+    def test_wayfinder_separates_route_planning_from_mission_history(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "web" / "wayfinder.html").read_text(encoding="utf-8")
+        script = (root / "web" / "wayfinder.js").read_text(encoding="utf-8")
+        self.assertIn('<div class="topbar-title">Wayfinder</div>', html)
+        self.assertIn('id="route-stops"', html)
         self.assertLess(
-            ship.index('href: "/fleet-carrier"'), ship.index('href: "/missions"')
+            html.index('aria-labelledby="route-title"'),
+            html.index('aria-labelledby="missions-title"'),
         )
+        self.assertNotIn('id="completed-missions"', html)
+        self.assertLess(
+            html.index('aria-labelledby="cargo-title"'),
+            html.index('aria-labelledby="route-title"'),
+        )
+        for element_id in (
+            "cargo-weight",
+            "cargo-capacity",
+            "cargo-range",
+            "cargo-items",
+        ):
+            self.assertIn(f'id="{element_id}"', html)
+        self.assertIn('id="route-hard-stop"', html)
+        self.assertIn('title="Immediately stop the mission route.', html)
+        self.assertNotIn("Manual handoff", html + script)
+        self.assertNotIn('type="checkbox"', html)
+        self.assertIn('class="summary-label" id="cargo-title"', html)
+        self.assertIn('class="summary-value mono" id="cargo-weight"', html)
 
     @unittest.skipUnless(
         shutil.which("node"), "Node.js is needed for the browser fixture"
@@ -124,8 +152,8 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
   assert.doesNotMatch(get("active-missions").innerHTML, /<img src=x/);
   mode = "empty";
   await get("refresh").click(); await settle();
-  assert.match(get("mission-status").textContent, /No courier or data courier missions found/);
-  assert.match(get("active-missions").innerHTML, /No active transport missions/);
+  assert.match(get("mission-status").textContent, /No mission history found/);
+  assert.match(get("active-missions").innerHTML, /No active missions/);
   mode = "many";
   await get("refresh").click(); await settle();
   assert.equal((get("completed-mission-rows").innerHTML.match(/<tr>/g) || []).length, 5);

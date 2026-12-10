@@ -6,6 +6,7 @@ from collections.abc import Callable
 from contextvars import ContextVar
 from dataclasses import dataclass
 from threading import Event, Lock, Thread
+from time import monotonic
 from typing import Protocol
 
 
@@ -16,9 +17,38 @@ class NoActiveRoutine(RuntimeError):
 class CancelToken:
     def __init__(self) -> None:
         self.event = Event()
+        self._resumed = Event()
+        self._resumed.set()
+        self._pause_lock = Lock()
+        self._paused_at: float | None = None
+        self._paused_seconds = 0.0
 
     def cancel(self) -> None:
         self.event.set()
+        self._resumed.set()
+
+    def pause(self) -> None:
+        with self._pause_lock:
+            if self._paused_at is None and not self.is_cancelled:
+                self._paused_at = monotonic()
+                self._resumed.clear()
+
+    def resume(self) -> None:
+        with self._pause_lock:
+            if self._paused_at is not None:
+                self._paused_seconds += monotonic() - self._paused_at
+                self._paused_at = None
+            self._resumed.set()
+
+    def wait_until_resumed(self) -> None:
+        self._resumed.wait()
+
+    @property
+    def paused_seconds(self) -> float:
+        with self._pause_lock:
+            return self._paused_seconds + (
+                monotonic() - self._paused_at if self._paused_at is not None else 0.0
+            )
 
     @property
     def is_cancelled(self) -> bool:

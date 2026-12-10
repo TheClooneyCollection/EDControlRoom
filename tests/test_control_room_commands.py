@@ -5,9 +5,15 @@ import tempfile
 import unittest
 from datetime import UTC
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from edcr.control_room import rendering as control_room_rendering
 from edcr.control_room.haul_tracking import parse_credit_amount
+from edcr.control_room.routine_runner import CancelToken
+from edcr.control_room.routines_travel import dispatch_mission_route
+from edcr.routines.mission_route import MissionRoutePlan
+from edcr.routines.travel import TravelDestination
 from edcr.tts import AnnouncementId
 from tests.builders import (
     make_runtime_context as _make_context,
@@ -27,6 +33,76 @@ from tests.control_room_harness import (
 
 
 class ControlRoomCommandTests(unittest.TestCase):
+    def _mission_fixture(self, plan=None, *, paused=False):
+        """Represent an already-running worker without executing game inputs."""
+        token = CancelToken()
+        self.app._runtime_state.mission_route_plan = plan
+        self.app._routine_worker = SimpleNamespace(token=token, cancel=token.cancel)
+        self.app._routine_active = True
+        self.app._active_routine_name = "mission_route"
+        self.app._haul_paused = self.app._haul_pause_requested = paused
+        return token
+
+    def test_system_only_arrival_can_replan_without_docking(self) -> None:
+        plan = MissionRoutePlan(
+            (TravelDestination("Sol"), TravelDestination("Achenar"))
+        )
+        plan.next_stop()
+        plan.arrived()
+        self._mission_fixture(plan, paused=True)
+        with patch(
+            "edcr.control_room.routines_travel.read_ship_position",
+            return_value=SimpleNamespace(status="supercruise"),
+        ):
+            dispatch_mission_route(self.app, stops=[{"system": "New destination"}])
+        self.assertFalse(self.app._haul_paused)
+        self.assertEqual(plan.snapshot()[0][0]["system"], "New destination")
+
+    def test_landed_mission_resume_requires_replan_and_accepts_updated_order(
+        self,
+    ) -> None:
+        plan = MissionRoutePlan(
+            (TravelDestination("A", "Port"), TravelDestination("Oduduro"))
+        )
+        plan.next_stop()
+        plan.arrived()
+        self._mission_fixture(plan, paused=True)
+        self.app._resume_haul("test")
+        self.assertTrue(self.app._haul_paused)
+        with patch(
+            "edcr.control_room.routines_travel.read_ship_position",
+            return_value=SimpleNamespace(status="normal_space"),
+        ):
+            with self.assertRaises(ValueError):
+                dispatch_mission_route(self.app, stops=[{"system": "Tascheter"}])
+        self.assertEqual(plan.snapshot()[0][0]["system"], "Oduduro")
+        with patch(
+            "edcr.control_room.routines_travel.read_ship_position",
+            return_value=SimpleNamespace(status="docked"),
+        ):
+            dispatch_mission_route(
+                self.app, stops=[{"system": "Tascheter"}, {"system": "Oduduro"}]
+            )
+        self.assertFalse(self.app._haul_paused)
+        self.assertEqual(
+            [s["system"] for s in plan.snapshot()[0]], ["Tascheter", "Oduduro"]
+        )
+
+    def test_deferred_stop_cancels_paused_mission_without_resuming_inputs(self) -> None:
+        token = self._mission_fixture()
+        self.app._request_haul_pause("test")
+        self.assertTrue(self.app._haul_paused)
+        self.assertTrue(self.app._haul_pause_requested)
+        self.app._resume_haul("test")
+        self.assertFalse(self.app._haul_paused)
+        self.assertFalse(self.app._haul_pause_requested)
+        self.app._request_haul_pause("test")
+        self.app._request_deferred_haul_stop("test")
+        self.assertFalse(self.app._haul_stop_requested)
+        self.assertFalse(self.app._haul_paused)
+        token.wait_until_resumed()
+        self.assertTrue(token.is_cancelled)
+
     def setUp(self) -> None:
         self.tmpdir = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmpdir.cleanup)

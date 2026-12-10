@@ -29,6 +29,7 @@ ROUTES_WEB_URL_PATH = "/routes"
 TRAVEL_WEB_URL_PATH = "/travel"
 FC_MANAGEMENT_WEB_URL_PATH = "/fleet-carrier"
 MISSIONS_WEB_URL_PATH = "/missions"
+WAYFINDER_WEB_URL_PATH = "/wayfinder"
 CONFIG_WEB_URL_PATH = "/config"
 HAUL_WEB_ASSET_URL_PATH = "/assets/{asset_name:path}"
 _MESSAGE_SCHEMA_PATH = (
@@ -55,6 +56,7 @@ _FC_MANAGEMENT_WEB_PATH = (
     Path(__file__).resolve().parents[3] / "web" / "fc-management.html"
 )
 _MISSIONS_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "missions.html"
+_WAYFINDER_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "wayfinder.html"
 _CONFIG_WEB_PATH = Path(__file__).resolve().parents[3] / "web" / "config.html"
 _HAUL_WEB_ASSET_DIR = Path(__file__).resolve().parents[3] / "web"
 CONTROL_ROOM_MESSAGE_SCHEMA = json.loads(
@@ -313,6 +315,21 @@ def register(ctx: ServerContext) -> list[BaseRoute]:
             headers={"Cache-Control": "no-store"},
         )
 
+    async def wayfinder_web(request):
+        data = ctx.data_provider()
+        return HTMLResponse(
+            _render_web_html(
+                _WAYFINDER_WEB_PATH,
+                web_config=_haul_web_config(
+                    data,
+                    auth=ctx.auth,
+                    request=request,
+                    web_default_access_token=ctx.web_default_access_token,
+                ),
+            ),
+            headers={"Cache-Control": "no-store"},
+        )
+
     async def haul_web_asset(request):
         asset_name = request.path_params["asset_name"]
         media_type = {
@@ -364,6 +381,7 @@ def register(ctx: ServerContext) -> list[BaseRoute]:
         Route(TRAVEL_WEB_URL_PATH, travel_web),
         Route(FC_MANAGEMENT_WEB_URL_PATH, fc_management_web),
         Route(MISSIONS_WEB_URL_PATH, missions_web),
+        Route(WAYFINDER_WEB_URL_PATH, wayfinder_web),
         Route(CONFIG_WEB_URL_PATH, config_web),
         Route(HAUL_WEB_ASSET_URL_PATH, haul_web_asset),
         Route("/favicon.ico", favicon),

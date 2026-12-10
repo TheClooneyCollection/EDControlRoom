@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ED Control Room - Transport Mission Log</title>
+  <title>ED Control Room - Missions Overview</title>
   <link rel="icon" type="image/png" href="/assets/favicon.png">
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/tokens.css">
@@ -12,9 +12,11 @@
     .mission-table th, .mission-table td { padding: 10px; border-bottom: 1px solid var(--border); text-align: left; }
     .mission-table th { color: var(--text-2); font-weight: 500; white-space: nowrap; }
     .mission-table .numeric { text-align: right; font-family: var(--mono); white-space: nowrap; }
+    .mission-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
     .mission-section { margin-top: 20px; }
     .mission-section h2 { font-size: 16px; margin: 0 0 10px; }
     .mission-more { margin-top: 12px; }
+    @media (max-width: 900px) { .mission-layout { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body class="page-missions">
@@ -34,8 +36,8 @@
     <div>
       <header class="topbar">
         <div>
-          <div class="topbar-title">Transport Mission Log</div>
-          <div class="topbar-sub">Active and completed Mission logs.</div>
+          <div class="topbar-title">Missions Overview</div>
+          <div class="topbar-sub">Active and completed mission history.</div>
         </div>
         <div class="chips" aria-label="Session status">
           <div class="chip">Host <strong id="host-label">-</strong></div>
@@ -48,8 +50,9 @@
         </div>
       </header>
       <main>
+        <div class="mission-layout">
         <section class="panel" aria-labelledby="missions-title">
-          <div class="panel-head"><div class="panel-title" id="missions-title">Transport missions</div><button class="btn" id="refresh" type="button">Refresh</button></div>
+          <div class="panel-head"><div class="panel-title" id="missions-title">Mission overview</div><button class="btn" id="refresh" type="button">Refresh</button></div>
           <div class="panel-body" aria-live="polite">
             <div class="banner" role="status" aria-live="polite">
               <div class="banner-title">Mission history</div>
@@ -59,6 +62,7 @@
             <section class="mission-section" aria-labelledby="completed-missions-title"><h2 id="completed-missions-title">Completed missions</h2><div id="completed-missions"></div><button class="btn mission-more" id="completed-more" type="button" hidden>Show more</button></section>
           </div>
         </section>
+        </div>
       </main>
     </div>
   </div>

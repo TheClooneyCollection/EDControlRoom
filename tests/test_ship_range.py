@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import unittest
 
-from edcr.ship_range import fsd_max_fuel_per_jump, loadout_laden_jump_range
+from edcr.ship_range import (
+    fsd_max_fuel_per_jump,
+    loadout_jump_range_for_cargo,
+    loadout_laden_jump_range,
+)
 
 # A real Loadout (Panther Mk II, 7A SCO drive), cut to the fields the formula reads.
 PANTHER = {
@@ -19,6 +23,23 @@ PANTHER = {
 
 
 class LadenJumpRangeTests(unittest.TestCase):
+    def test_current_cargo_clamps_to_hold_and_requires_capacity(self):
+        self.assertEqual(
+            loadout_jump_range_for_cargo(PANTHER, cargo_tonnes=-5),
+            loadout_jump_range_for_cargo(PANTHER, cargo_tonnes=0),
+        )
+        self.assertEqual(
+            loadout_jump_range_for_cargo(PANTHER, cargo_tonnes=9999),
+            loadout_laden_jump_range(PANTHER),
+        )
+        without_capacity = {
+            key: value for key, value in PANTHER.items() if key != "CargoCapacity"
+        }
+        for cargo in (None, 0, 10):
+            self.assertIsNone(
+                loadout_jump_range_for_cargo(without_capacity, cargo_tonnes=cargo)
+            )
+
     def test_a_real_loadout_matches_the_range_inara_searches_with(self) -> None:
         # 29.39 x (1753.6 + 12.8) / (1753.6 + 128 + 1137); plan 0014 measured 17.19, haul_search.toml had 17.2.
         self.assertEqual(loadout_laden_jump_range(PANTHER), 17.2)
@@ -44,6 +65,12 @@ class LadenJumpRangeTests(unittest.TestCase):
                         {k: v for k, v in PANTHER.items() if k != field}
                     )
                 )
+
+    def test_actual_cargo_mass_produces_a_higher_range_than_a_full_hold(self) -> None:
+        current = loadout_jump_range_for_cargo(PANTHER, cargo_tonnes=18)
+        full_hold = loadout_laden_jump_range(PANTHER)
+        self.assertGreater(current, full_hold)
+        self.assertEqual(current, 27.33)
 
 
 if __name__ == "__main__":

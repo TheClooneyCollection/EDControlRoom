@@ -79,7 +79,7 @@ class UndockFocusTests(unittest.TestCase):
 
             result, calls, sleeps = self.run_launch(read)
             self.assertEqual(result.dispatch.status, "ok")
-            self.assertEqual(sleeps[:2], [0.1, 0.1])
+            self.assertEqual([delay for delay in sleeps if delay > 0][:2], [0.1, 0.1])
             self.assertEqual(calls[-1]["action"], "UI_Select")
 
     def test_failed_back_stops_without_launch(self):

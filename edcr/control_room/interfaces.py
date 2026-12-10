@@ -8,6 +8,7 @@ from edcr.config import AppConfig
 from edcr.control_room.models import (
     HaulStats,
     MarketData,
+    RuntimeUIState,
     ShipState,
     TradeRoutesData,
 )
@@ -177,7 +178,29 @@ class HaulHost(RoutineHost, Protocol):
     def _stop_haul_stats(self) -> None: ...
     def _suspend_haul_stats(self) -> None: ...
     def _wait_for_haul_resume(self, station_index: int) -> None: ...
+    def _wait_for_mission_route_resume(self, station_index: int) -> None: ...
 
 
 class TravelHost(RoutineHost, Protocol):
+    _runtime_state: RuntimeUIState
+    _haul_paused: bool
+
+    def _resume_haul(
+        self, source: str, *, mission_plan_updated: bool = False
+    ) -> None: ...
     def _record_history_entry(self, entry: CommandHistoryEntry) -> None: ...
+
+    def _wait_for_haul_resume(self, station_index: int) -> None: ...
+
+    _haul_pause_requested: bool
+    _haul_stop_requested: bool
+
+    def _clear_pending_haul_stop(self) -> None: ...
+
+    def _dispatch_mission_route(
+        self,
+        *,
+        stops: list[dict[str, object]],
+        skip_delay: bool = False,
+        raw_command: str | None = None,
+    ) -> None: ...

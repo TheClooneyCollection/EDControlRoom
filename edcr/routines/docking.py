@@ -639,6 +639,8 @@ def _undock_until_undocked(
         return False
 
     def read_launch_status() -> ShipStatus | None:
+        # Pause before confirming focus, never between that confirmation and its key.
+        sleeper(0)
         # Status.json can be briefly empty while the game rewrites it.
         for attempt in range(11):
             try:
@@ -905,7 +907,7 @@ def _wait_for_clear_of_station(
                 action="Undocked",
                 status="error",
                 reason=(
-                    "NoTrack, no-fire-zone exit or carrier Exploration event was not observed "
+                    "NoTrack, no-fire-zone exit or open-pad Exploration event was not observed "
                     f"within {no_track_timeout_s:.0f}s after Undocked"
                 ),
             ),
@@ -921,7 +923,7 @@ def _wait_for_clear_of_station(
         station_name=station_name,
         station_type=station_type,
     ):
-        progress_fn("Confirmed carrier manual launch control resumed via Exploration")
+        progress_fn("Confirmed open-pad launch control resumed via Exploration")
         return RoutineResult(
             action="ManualLaunchControlResumed",
             dispatch=ActionDispatchResult(

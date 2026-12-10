@@ -15,7 +15,6 @@ warnings.filterwarnings(
 )
 
 from edcr.control_room.models import ShipState
-from edcr.control_room.server.app import build_observer_server_app
 from edcr.control_room.server.auth import SharedAccessTokenAuth
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.eddn.listener import apply_payload
@@ -34,6 +33,7 @@ from edcr.eddn.routes import (
 )
 from edcr.eddn.store import EddnStore
 from edcr.trip_time_fit import TripTimeModels
+from tests.server_app import build_observer_server_app
 from tests.shared_loop import TestClient
 from tests.test_eddn import (
     commodity_envelope,
