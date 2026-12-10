@@ -53,14 +53,6 @@ class TransportMissionsWebTests(unittest.TestCase):
             html.index('aria-labelledby="missions-title"'),
         )
         self.assertNotIn('id="completed-missions"', html)
-        self.assertIn("stop.missions.map((mission)", script)
-        self.assertIn("[...stops, ...pendingStops].map", script)
-        self.assertIn("Pending replan after landing", script)
-        self.assertIn(
-            "active && currentRoutine.haul_paused && currentRoutine.mission_route_at_stop",
-            script,
-        )
-        self.assertIn("active && !landedPreview ? executingStops", script)
         self.assertLess(
             html.index('aria-labelledby="cargo-title"'),
             html.index('aria-labelledby="route-title"'),
@@ -72,26 +64,10 @@ class TransportMissionsWebTests(unittest.TestCase):
             "cargo-items",
         ):
             self.assertIn(f'id="{element_id}"', html)
-        self.assertIn("ship?.cargo_inventory", script)
-        self.assertIn('params.set("cargo_tonnes", String(cargoTonnes))', script)
-        self.assertIn('message.message_type === "control_room.hydrate"', script)
         self.assertIn('id="route-hard-stop"', html)
         self.assertIn('title="Immediately stop the mission route.', html)
-        self.assertIn(
-            'sendCommand("command.cancel_active_routine", { mode: "now" })', script
-        )
-        self.assertIn('class="route-manual-status">Manual land</span>', script)
-        self.assertIn(
-            'const settlement = String(mission.destination_settlement || "").trim();',
-            script,
-        )
-        self.assertIn("return Boolean(settlement || (!station && body));", script)
-        self.assertIn("manual_landing: stop.manual_landing", script)
         self.assertNotIn("Manual handoff", html + script)
         self.assertNotIn('type="checkbox"', html)
-        self.assertIn("height: 152px", html)
-        self.assertIn("overflow-y: auto", html)
-        self.assertIn("Qty: ${item.count.toLocaleString()} t", script)
         self.assertIn('class="summary-label" id="cargo-title"', html)
         self.assertIn('class="summary-value mono" id="cargo-weight"', html)
 

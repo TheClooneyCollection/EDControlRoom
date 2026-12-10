@@ -22,7 +22,7 @@ _TERMINAL = {
 }
 
 
-def _mission_type(event: dict[str, Any]) -> str | None:
+def _mission_type(event: dict[str, Any]) -> str:
     name = str(event.get("Name") or "").casefold()
     title = str(event.get("LocalisedName") or "").casefold()
     if "courier" in name or "courier" in title:
@@ -30,16 +30,19 @@ def _mission_type(event: dict[str, Any]) -> str | None:
     families = (
         ("mission_delivery", "Delivery"),
         ("mission_transport", "Delivery"),
-        # ("mission_collect", "Sourcing"),  # Source and turn-in locations differ.
+        ("mission_collect", "Sourcing"),
         ("mission_assassinate", "Assassination"),
-        # ("mission_massacre", "Battle"),  # Combat and turn-in locations differ.
+        ("mission_massacre", "Battle"),
         ("mission_mining", "Mining"),
         ("mission_onfoot", "On-foot"),
         ("mission_passengerbulk", "Commute"),
         ("mission_passengervip", "Passenger VIP"),
-        # ("mission_sightseeing", "Sightseeing"),  # May have several waypoints.
+        ("mission_sightseeing", "Sightseeing"),
+        ("mission_altruism", "Donation"),
     )
-    return next((label for prefix, label in families if name.startswith(prefix)), None)
+    return next(
+        (label for prefix, label in families if name.startswith(prefix)), "Other"
+    )
 
 
 def _snapshot_name(name: object) -> str:
@@ -248,6 +251,19 @@ def read_transport_missions(
         ),
         reverse=True,
     )
+    for mission in active + history:
+        family = mission["mission_type"]
+        if family in {
+            "Assassination",
+            "Sourcing",
+            "Battle",
+            "Sightseeing",
+            "Donation",
+            "Other",
+        }:
+            mission["route_exclusion_reason"] = (
+                f"{family}: objective handling is not automated"
+            )
     return active + history
 
 

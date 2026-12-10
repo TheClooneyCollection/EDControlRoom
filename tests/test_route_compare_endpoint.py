@@ -14,9 +14,9 @@ warnings.filterwarnings(
     message=r"Using `httpx` with `starlette\.testclient` is deprecated; install `httpx2` instead\.",
 )
 
-from edcr.control_room.server.app import build_observer_server_app
 from edcr.control_room.server.auth import SharedAccessTokenAuth
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
+from tests.server_app import build_observer_server_app
 from tests.shared_loop import TestClient
 
 

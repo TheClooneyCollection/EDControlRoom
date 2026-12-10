@@ -139,10 +139,13 @@ def dispatch_mission_route(
             or plan is None
             or not app._haul_paused
             or app._haul_stop_requested
-            or read_ship_position(app._journal_dir).status != "docked"
+            or (
+                plan.requires_docking
+                and read_ship_position(app._journal_dir).status != "docked"
+            )
         ):
             raise ValueError(
-                "A mission route can only be updated while paused at a landed stop."
+                "A mission route can only be updated while paused at its arrival boundary (docked for station stops)."
             )
         plan.replace_remaining(destinations)
         app._log(

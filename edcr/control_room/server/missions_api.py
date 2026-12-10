@@ -14,13 +14,13 @@ from starlette.responses import JSONResponse
 from starlette.routing import BaseRoute, Route
 
 from edcr.control_room.server.context import ServerContext, link_reply_response
-from edcr.destination_distances import DestinationKind, missing_destination_distances
+from edcr.destination_distances import DestinationKind, cached_destination_distances
 from edcr.hub.protocol import (
     REQUEST_TRANSPORT_MISSIONS,
     LinkReply,
 )
 from edcr.ship_range import loadout_jump_range_for_cargo
-from edcr.system_coordinates import missing_system_coordinates
+from edcr.system_coordinates import cached_system_coordinates
 from edcr.transport_missions import read_transport_missions
 
 logger = logging.getLogger(__name__)
@@ -71,7 +71,7 @@ def answer_transport_missions(ctx: ServerContext, body: Any) -> LinkReply:
             missing = sorted(
                 name for name in names if name and name.casefold() not in points
             )
-            points.update(missing_system_coordinates(missing))
+            points.update(cached_system_coordinates(missing))
             distances = route_estimate["station_distances_ls"]
             destinations: list[tuple[str, str, DestinationKind]] = []
             for mission in missions:
@@ -91,7 +91,7 @@ def answer_transport_missions(ctx: ServerContext, body: Any) -> LinkReply:
                     destinations.append(
                         (system, destination, "stations" if station else "bodies")
                     )
-            distances.update(missing_destination_distances(destinations))
+            distances.update(cached_destination_distances(destinations))
         return LinkReply(
             200,
             {

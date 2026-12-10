@@ -23,6 +23,23 @@ PANTHER = {
 
 
 class LadenJumpRangeTests(unittest.TestCase):
+    def test_current_cargo_clamps_to_hold_and_requires_capacity(self):
+        self.assertEqual(
+            loadout_jump_range_for_cargo(PANTHER, cargo_tonnes=-5),
+            loadout_jump_range_for_cargo(PANTHER, cargo_tonnes=0),
+        )
+        self.assertEqual(
+            loadout_jump_range_for_cargo(PANTHER, cargo_tonnes=9999),
+            loadout_laden_jump_range(PANTHER),
+        )
+        without_capacity = {
+            key: value for key, value in PANTHER.items() if key != "CargoCapacity"
+        }
+        for cargo in (None, 0, 10):
+            self.assertIsNone(
+                loadout_jump_range_for_cargo(without_capacity, cargo_tonnes=cargo)
+            )
+
     def test_a_real_loadout_matches_the_range_inara_searches_with(self) -> None:
         # 29.39 x (1753.6 + 12.8) / (1753.6 + 128 + 1137); plan 0014 measured 17.19, haul_search.toml had 17.2.
         self.assertEqual(loadout_laden_jump_range(PANTHER), 17.2)

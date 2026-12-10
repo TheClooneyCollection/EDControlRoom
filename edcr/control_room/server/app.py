@@ -148,7 +148,7 @@ def build_observer_server_app(
     market_database_file: Path | None = None,
     # Hub and standalone: every node's journal events (`edcr.journal_store`); None on a peer.
     journal_events_file: Path | None = None,
-    local_journal_node_id: str | None = None,
+    local_journal_node_id: str,
     # The trip time model: configured, or fitted per ship from the journal store. None keeps the defaults.
     time_models: TripTimeModels | None = None,
     # Where `POST /api/time-model` saves the trip time settings; None cannot save them.

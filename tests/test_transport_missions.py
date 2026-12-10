@@ -30,6 +30,53 @@ def line(number: int, event: str, **values: object) -> JournalLine:
 
 
 class TransportMissionTests(unittest.TestCase):
+    def test_count_precedes_amount_with_falsy_count_fallback(self):
+        for index, (count, amount, expected) in enumerate(
+            ((5, 8, 5), (0, 8, 8), (None, 8, 8), (False, 8, 8), (0, 0, None)), 1
+        ):
+            self.store.add(
+                "node-a",
+                "Journal.log",
+                [
+                    line(
+                        index,
+                        "MissionAccepted",
+                        MissionID=index,
+                        Name="Mission_Delivery",
+                        Count=count,
+                        Amount=amount,
+                    )
+                ],
+            )
+            rows = read_transport_missions(self.db, "node-a")
+            self.assertEqual(
+                next(m for m in rows if m["mission_id"] == index)["cargo_tonnes"],
+                expected,
+            )
+
+    def test_snapshot_only_unsupported_and_unknown_missions_remain_visible(self):
+        self.store.add(
+            "node-a",
+            "Journal.log",
+            [
+                line(
+                    1,
+                    "Missions",
+                    Active=[
+                        {"MissionID": 1, "Name": "Mission_Massacre"},
+                        {"MissionID": 2, "Name": "Mission_UnknownFamily"},
+                        {"MissionID": 3, "Name": "Mission_Courier"},
+                    ],
+                )
+            ],
+        )
+        missions = read_transport_missions(self.db, "node-a")
+        self.assertEqual(len(missions), 3)
+        self.assertTrue(all(m["status"].startswith("Active") for m in missions))
+        self.assertTrue(missions[0]["route_exclusion_reason"])
+        self.assertTrue(missions[1]["route_exclusion_reason"])
+        self.assertIsNone(missions[2]["destination_system"])
+
     def setUp(self) -> None:
         self.db = sqlite3.connect(":memory:")
         self.store = JournalStore(self.db)
@@ -112,7 +159,7 @@ class TransportMissionTests(unittest.TestCase):
         )
         self.assertEqual(missions[2]["mission_type"], "Delivery")
 
-    def test_destination_families_exclude_tricky_and_donation_missions(self) -> None:
+    def test_all_families_remain_visible_with_automation_exclusions(self) -> None:
         families = {
             "Mission_Assassinate": "Assassination",
             "Mission_Mining_Expansion": "Mining",
@@ -150,9 +197,17 @@ class TransportMissionTests(unittest.TestCase):
             )
         self.store.add("node-a", "Journal.log", events)
         missions = read_transport_missions(self.db, "node-a")
-        self.assertEqual(len(missions), len(families))
+        self.assertEqual(len(missions), len(families) + 4)
         self.assertEqual(
-            {mission["mission_type"] for mission in missions}, set(families.values())
+            {
+                mission["mission_type"]
+                for mission in missions
+                if not mission.get("route_exclusion_reason")
+            },
+            set(families.values()) - {"Assassination"},
+        )
+        self.assertEqual(
+            sum(bool(m.get("route_exclusion_reason")) for m in missions), 5
         )
 
     def test_item_delivery_cargo_mass_is_reported_only_when_journal_has_it(
@@ -503,7 +558,9 @@ class TransportMissionTests(unittest.TestCase):
             self.assertEqual(
                 [mission["name"] for mission in node_missions], ["Courier B"]
             )
-            with TestClient(server(journal_events_file=path)) as client:
+            with TestClient(
+                server(journal_events_file=path, local_journal_node_id="node-a")
+            ) as client:
                 default_missions = client.get(
                     "/api/transport-missions", params={"access_token": TOKEN}
                 ).json()["missions"]
@@ -513,7 +570,7 @@ class TransportMissionTests(unittest.TestCase):
                 ).json()["missions"]
             self.assertEqual(
                 {mission["name"] for mission in default_missions},
-                {"Courier A", "Courier B", "Courier Hub"},
+                {"Courier A"},
             )
             self.assertEqual(node_missions, default_missions)
 
@@ -621,11 +678,11 @@ class TransportMissionTests(unittest.TestCase):
                         side_effect=estimate,
                     ),
                     patch(
-                        "edcr.control_room.server.missions_api.missing_system_coordinates",
+                        "edcr.control_room.server.missions_api.cached_system_coordinates",
                         return_value={},
                     ),
                     patch(
-                        "edcr.control_room.server.missions_api.missing_destination_distances",
+                        "edcr.control_room.server.missions_api.cached_destination_distances",
                         side_effect=[
                             {"borr\u0000armstrong city": 1271},
                             {
@@ -724,6 +781,7 @@ class TransportMissionTests(unittest.TestCase):
                         "access_token": TOKEN,
                         "node": "other",
                         "resolve_coordinates": "1",
+                        "cargo_tonnes": "12.5",
                     },
                 )
             self.assertEqual(page.status_code, 200)
@@ -733,6 +791,7 @@ class TransportMissionTests(unittest.TestCase):
             self.assertEqual(default_response.status_code, 200)
             self.assertEqual(response.status_code, 200)
             self.assertEqual(resolved_response.status_code, 200)
+
         self.assertEqual(
             peer.requests,
             [
@@ -740,7 +799,11 @@ class TransportMissionTests(unittest.TestCase):
                 (REQUEST_TRANSPORT_MISSIONS, {"node_id": PEER_NODE.node_id}),
                 (
                     REQUEST_TRANSPORT_MISSIONS,
-                    {"node_id": PEER_NODE.node_id, "resolve_coordinates": True},
+                    {
+                        "node_id": PEER_NODE.node_id,
+                        "resolve_coordinates": True,
+                        "cargo_tonnes": 12.5,
+                    },
                 ),
             ],
         )

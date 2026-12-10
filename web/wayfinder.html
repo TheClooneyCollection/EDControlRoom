@@ -99,7 +99,7 @@
             <p class="field-hint">Fastest breaks jump-count ties by distance. Fuel economy prioritises distance, without an exact fuel estimate. Galaxy-map routing settings remain under your control; choose Economical routes there for shorter fuel-saving hops.</p>
             <div class="route-actions">
               <button class="btn primary" id="route-start" type="button" disabled>Start route</button>
-              <button class="btn" id="route-pause" type="button" title="Pause automation immediately; the ship continues its current flight state." disabled>Pause</button>
+              <button class="btn" id="route-pause" type="button" title="Pause at the next safe wait boundary; the ship continues its current flight state." disabled>Pause</button>
               <button class="btn" id="route-resume" type="button" disabled>Resume</button>
               <button class="btn" id="route-stop" type="button" disabled>Stop after landing</button>
               <button class="btn danger" id="route-hard-stop" type="button" title="Immediately stop the mission route. Control Room and Elite Dangerous stay open." disabled>Stop</button>
@@ -113,6 +113,7 @@
           <div class="panel-body" aria-live="polite">
             <div class="banner" role="status" aria-live="polite"><div class="banner-title">Ordered mission stops</div><div id="route-status" class="banner-text">Loading active destinations…</div></div>
             <ol class="route-stops" id="route-stops"></ol>
+            <div id="route-excluded" hidden><h3>Active missions not included in automation</h3><ul id="route-exclusions"></ul></div>
           </div>
         </section>
         </div>

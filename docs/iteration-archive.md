@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `466`
-- Latest generated iteration number: `599`
+- Generated iteration count: `471`
+- Latest generated iteration number: `604`
 
 ## Iteration 134
 
@@ -13169,7 +13169,7 @@ Single noisy unittest runs reported by each step worker (after = final reviewed 
 ## Changes
 
 - Exact-name EDSM station/settlement and body lookups fill the existing display data, with local distances preferred, one-hour system-list caching, five-minute failure backoff and at most four concurrent requests.
-- Use system-trusted TLS certificates for both destination distances and existing coordinate requests; the previous default certificate bundle failed against EDSM on this Windows host.
+- Use system-trusted TLS certificates for both destination distances and existing coordinate requests; this resolves certificate-chain failures when the operating system trusts certificates absent from the bundled trust store.
 - Verified the updated mission API resolves all 11 unique destinations across the 12 current active missions. Armstrong City returned 1271 ls, Fisher Orbital 19.14842 ls and Behring Station 3405.399157 ls.
 - Added regression coverage for newly accepted missions appearing on a later refresh, duplicate and case-insensitive lookups, valid zero distances, invalid data, exact matching and failed lookup recovery.
 - Final full suite passed with 1,464 tests, 7 skipped in 7.126s; timing report remains above the strict per-test target. Ruff, configured Pyright and targeted type checks of both EDSM lookup modules passed.
@@ -13316,3 +13316,149 @@ Single noisy unittest runs reported by each step worker (after = final reviewed 
 ## Follow-ups
 
 - Model sourcing and combat objective locations separately from turn-in destinations, and sightseeing's possible multiple waypoints before enabling these families.
+
+## Iteration 600
+
+- When: `2026-12-05 23:15`
+- Area: `control-room`
+- Title: `show-pending-mission-stops`
+- Source: [2026-12-05-23-15_control-room_show-pending-mission-stops.md](iteration-logs/2026-12-05-23-15_control-room_show-pending-mission-stops.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `show-pending-mission-stops`
+- Started: `2026-12-05 23:15`
+
+## Summary
+
+- Newly accepted Tum courier missions were present and active in the local journal database, but Wayfinder hid destinations outside the executing route behind a pending count.
+
+## Changes
+
+- Wayfinder now renders pending destinations and their mission rows below the executing stops, marked for replan after landing. The submitted route order remains intact until Resume.
+- Updated the web check and Wayfinder guide.
+- The full suite passed with 1473 tests and 7 skips in 9.455 seconds. The timing report still exceeds the repository target, led by unrelated store and snapshot tests.
+
+## Follow-ups
+
+- Check the live browser after refreshing Wayfinder during a landed mission-route pause.
+
+## Iteration 601
+
+- When: `2026-12-05 23:18`
+- Area: `control-room`
+- Title: `preview-landed-replan`
+- Source: [2026-12-05-23-18_control-room_preview-landed-replan.md](iteration-logs/2026-12-05-23-18_control-room_preview-landed-replan.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `preview-landed-replan`
+- Started: `2026-12-05 23:18`
+
+## Summary
+
+- Wayfinder now previews the full recalculated remaining route at a landed mission-route pause.
+- Covers commit `c6007cf7c5d92a2b96ab7dc0d311072b0d1dda2c`; this log existed locally but was omitted from that commit.
+
+## Changes
+
+- Refresh and the existing 30-second poll incorporate newly accepted missions into the visible ordered route while landed. Resume fetches again and submits the current plan before departure.
+- In-flight display retains the executing order and marks new destinations pending.
+- Full suite passed with 1473 tests and 7 skips in 8.230 seconds. The timing report remained above the repository target, led by unrelated store and snapshot tests.
+
+## Follow-ups
+
+- Validate a live landed replan in the browser and confirm the resumed route order matches the latest preview.
+
+## Iteration 602
+
+- When: `2026-12-06 09:08`
+- Area: `control-room`
+- Title: `force-mission-refresh`
+- Source: [2026-12-06-09-08_control-room_force-mission-refresh.md](iteration-logs/2026-12-06-09-08_control-room_force-mission-refresh.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `force-mission-refresh`
+- Started: `2026-12-06 09:08`
+
+## Summary
+
+- Manual Wayfinder Refresh now guarantees a new mission API request after any request already in flight.
+- Covers commit `f1c939bb1e586967b2e95984a1d16ea8df53c579`; this log existed locally but was omitted from that commit.
+
+## Changes
+
+- Added `refreshNow` for the Refresh button and landed Resume, and requested mission data without browser caching.
+- Added a browser-flow regression check that starts an active landed route, clicks Refresh during an in-flight read, and verifies that a newly accepted mission becomes the first preview stop.
+- Full suite passed with 1474 tests and 7 skips in 7.467 seconds. Lint and type checks passed. The timing report remains above the repository target.
+
+## Follow-ups
+
+- Validate the live page with the latest web asset after mission acceptance. Journal sync normally runs every five seconds, so a refresh immediately after acceptance can still precede ingestion.
+
+## Iteration 603
+
+- When: `2026-12-10 09:08`
+- Area: `control-room`
+- Title: `wayfinder-review-safety-and-coverage`
+- Source: [2026-12-10-09-08_control-room_wayfinder-review-safety-and-coverage.md](iteration-logs/2026-12-10-09-08_control-room_wayfinder-review-safety-and-coverage.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `wayfinder-review-safety-and-coverage`
+- Started: `2026-12-10 09:08`
+
+## Summary
+
+- Addressed nine Wayfinder review findings covering pause safety, non-station destinations, mission visibility, missing documentation history and test gaps.
+
+## Changes
+
+- Deferred stop cancels a paused mission worker without resuming automation; running routes retain boundary stops. System-only arrivals now permit replan/resume without Docked, while station destinations retain the docking guard.
+- Body-only targets are visibly deferred for manual surface travel instead of being passed as station names. Overview retains unsupported and unknown families; Wayfinder lists their reasons plus missing-system snapshot rows, rather than silently omitting them.
+- Restored the displaced Missions/hub/peer/paging/M25 surface-marker status details from `3f600aa^` into the area archive.
+- Added WS malformed-stop/normalisation/manual-landing/stop-count tests, travel-failure no-arrival/no-replan checks, cargo validation for negative/nonfinite/bool/text input, peer cargo forwarding, system-only resumption and frontend exclusion coverage.
+- Full suite passed: 1,498 tests, 7 skipped, 6.146s. Ruff, configured Pyright and JS syntax passed. Timing report passed in 6.698s; existing 0.0007s/test target remains exceeded (database/migration tests lead).
+- Offline Chromium verified five visible Overview missions and four reasoned Wayfinder exclusions alongside one routable stop at desktop/mobile widths. No live flight inputs or server restart.
+
+## Follow-ups
+
+- Restart Control Room and refresh pages before live validation. Unrelated standings/runtime edits and earlier untracked iteration logs were present/changed concurrently and have been preserved.
+
+## Iteration 604
+
+- When: `2026-12-10 20:55`
+- Area: `control-room`
+- Title: `nonblocking-mission-enrichment-and-safe-pause`
+- Source: [2026-12-10-20-55_control-room_nonblocking-mission-enrichment-and-safe-pause.md](iteration-logs/2026-12-10-20-55_control-room_nonblocking-mission-enrichment-and-safe-pause.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `nonblocking-mission-enrichment-and-safe-pause`
+- Started: `2026-12-10 20:55`
+
+## Summary
+
+- Addressed review items 10–18: nonblocking enrichment, safe pause boundaries, assassination exclusion, documentation restoration, targeted behavior tests and explicit runtime node identity.
+
+## Changes
+
+- Mission API/link handlers now read published cache snapshots immediately; one coalesced daemon refresh per resolver performs optional EDSM work. Slow lookups no longer block a peer request. Existing TTL/backoff and cache limits remain; cache reads update LRU order in the synchronous resolver.
+- Pause waits occur in sleepers, including a zero-delay checkpoint before launch focus reads. Control/progress proxies retain cancellation checks but cannot freeze after focus confirmation. Regression changes focus at the pause boundary and proves no Select is sent.
+- Assassination missions remain visible with an automation-exclusion reason until issuing-station turn-in is modelled. Documentation uses platform-neutral TLS wording and restores the Next heading within the 20-line status limit.
+- Located existing untracked logs for c6007cf/f1c939b and explicitly associated each with its commit; regenerated archive includes both. Logs are ready for inclusion with the next scoped commit.
+- Added cache LRU/background-coalescing, pause/resume continuation, cargo clamping/missing capacity, Count/Amount and manual-land behavior tests. Removed brittle JS/CSS source assertions, renamed the shadowed variable and consolidated mission command fixtures.
+- Runtime server builder now requires a string local node identity; test-only server factory supplies its explicit default. Standalone tests assert node isolation.
+- Full suite passed: 1,509 tests, 7 skipped, 6.332s. Ruff and configured Pyright pass. Existing per-test runtime budget remains exceeded; timing report run separately.
+
+## Follow-ups
+
+- Live validation pending after restart. No live game input, server restart, commit or push performed. Other standings/runtime edits remain preserved in this shared checkout.
+
+Publishing verification: isolated PR #29 checkout passed 1486 tests (7 skipped) in 6.600s, Ruff and Pyright. An initial market-import timeout passed individually and on two full reruns. Timing remains over budget; database migrations/snapshots feature among the hotspots. Unrelated standings work was excluded.

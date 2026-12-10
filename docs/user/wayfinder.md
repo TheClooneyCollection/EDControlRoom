@@ -1,6 +1,6 @@
 # Missions and Wayfinder
 
-The Missions sidebar section has two pages. Overview shows active and completed missions with a family label. Wayfinder plans and runs an ordered route for active courier, delivery, assassination, mining, on-foot, commute, and passenger VIP missions. Donations, sourcing, battle, and sightseeing are excluded while their objective and destination handling is developed. Missions with only a destination system create a system stop; complete the objective manually before resuming.
+The Missions sidebar section has two pages. Overview shows active and completed missions from all families. Wayfinder automates courier, delivery, mining, on-foot, commute, and passenger VIP destinations. Assassination, donations, sourcing, battle, sightseeing and unknown families remain visible with exclusion reasons. Assassination is deferred because the target system alone omits the issuing-station turn-in. Missing systems and body-only targets are also listed with reasons; body-only surface travel is manual. System-only stops hand off on arrival without requiring docking; complete the objective manually before resuming.
 
 ## Plan a route
 
@@ -8,7 +8,7 @@ Wayfinder starts from the selected ship's current system. Fastest is selected wh
 
 The planner compares complete routes for up to 12 destination systems. Larger sets use an approximate search. Multiple mission destinations in one system are kept together. Their distance from the arrival star provides an approximate local order.
 
-System coordinates come from the local market database, with cached EDSM lookups for missing systems. On a hub, the hub resolves coordinates for the selected node. Unresolved coordinates are named in the banner and the missions remain visible in expiry order.
+System coordinates come from the local market database and EDSM caches. Missing external data is fetched in the background, so slow EDSM requests do not block peer links or Resume's mission refresh. Later refreshes pick up results. On a hub, enrichment is performed for the selected node. Until coordinates are available, the banner names missing systems and planning uses visible expiry order rather than a distance-optimised route.
 
 Missing destination distances are also looked up automatically during each Wayfinder mission refresh, including newly accepted missions. EDSM station lists cover stations and settlements; body-only destinations use its bodies endpoint. Exact system and destination names are matched. Known local distances take priority. Results are cached for an hour, with failed or empty lookups retried after five minutes. Destinations absent from the data still display an unknown distance.
 
@@ -24,7 +24,7 @@ Max laden jump uses the existing full-hold estimate. Current jump distance uses 
 
 Start route submits the displayed order and uses the shared travel and haul departure helpers. From a station, this includes launch, galaxy-map routing, station-clearance waiting, full throttle, boosting while mass locked and FSD engagement once the route is confirmed.
 
-The pilot handles required alignment and supercruise-assist interaction. Planetary settlement destinations, or body-only destinations, show Manual land and wait for a Docked event. Surface approach and landing need pilot input.
+The pilot handles required alignment and supercruise-assist interaction. Settlement destinations show Manual land and wait for Docked; surface approach and landing need pilot input. Body-only destinations are listed as manual work outside the automated route, because landing on terrain does not produce the station docking event this routine requires.
 
 At intermediate stops, the route pauses for mission hand-in and accepting further work. Wayfinder's Resume refreshes active missions and cargo estimates, recalculates the remaining order from your current location, and replaces the remaining route before departure. A failed refresh leaves it paused. If no missions remain, Resume ends the route. Use the Wayfinder button for landed replanning; a plain text resume at that handoff keeps the route paused and directs you to the page.
 
@@ -32,7 +32,9 @@ While the ship is in flight, the active list follows the backend's executing ord
 
 Refresh requests a new mission read even if a previous read is still in progress. The journal writer normally updates the mission database within five seconds, so a refresh made immediately after accepting a mission may need another refresh once that update arrives.
 
-Pause suspends automation at the next control/poll checkpoint without changing the ship's flight state; paused time is excluded from routine timeouts. Resume in flight keeps the current destination. Stop after landing resumes a suspended approach if needed and ends the route at its current destination; when already paused at a stop, it ends without departing. The separate Stop button cancels immediately, including while paused.
+Pause takes effect at the next safe wait boundary without changing the ship's flight state; an already-confirmed input may finish first. Launch waits before reading GuiFocus, so resuming cannot send a key using a pre-pause confirmation. Paused time is excluded from routine timeouts. Resume in flight keeps the destination. Stop after landing finishes the current destination while running (system-only stops finish at system arrival). If paused, either Stop cancels without resuming inputs.
+
+System-only stops also use the Wayfinder Resume button to refresh and replan after arrival; docking is not required. Station and settlement stops still require docking before a replacement route is accepted.
 
 ## Estimate limits
 

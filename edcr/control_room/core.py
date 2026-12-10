@@ -1028,15 +1028,15 @@ class ControlRoomCore:
             )
             return
         if self._active_routine_name == "mission_route":
+            if self._haul_paused:
+                self._cancel_active_routine_now(source)
+                return
             if self._haul_stop_requested:
                 self._log(
                     f"[yellow]{escape(source)} received — mission route stop is already pending.[/]"
                 )
                 return
             self._haul_stop_requested = True
-            self._haul_pause_requested = False
-            self._haul_paused = False
-            self._routine_worker.token.resume()
             self._log(
                 f"[yellow]{escape(source)} received — mission route will stop after the current stop.[/]"
             )

@@ -12,6 +12,31 @@ from edcr.routines.travel import TravelDestination
 
 
 class MissionRouteTests(unittest.TestCase):
+    def test_pause_then_resume_continues_same_destination(self):
+        destination = TravelDestination("Sol", "Port")
+        runtime = SimpleNamespace(journal_dir=Path("."), progress_fn=lambda _: None)
+        paused = True
+
+        def resume(index):
+            nonlocal paused
+            self.assertEqual(index, 0)
+            paused = False
+
+        with patch(
+            "edcr.routines.mission_route.read_ship_position",
+            return_value=SimpleNamespace(status="docked", system="Sol", station="Port"),
+        ):
+            result = mission_route(
+                runtime,
+                plan=MissionRoutePlan([destination]),
+                pause_requested_fn=lambda: paused,
+                pause_fn=resume,
+                stop_requested_fn=lambda: False,
+                publish_fn=lambda: None,
+            )
+        self.assertFalse(paused)
+        self.assertEqual(result.details["stops_completed"], 1)
+
     def test_landed_replan_replaces_old_order_and_visits_new_missions(self) -> None:
         runtime = SimpleNamespace(progress_fn=lambda _: None, journal_dir=Path("."))
         a, b, c = (
@@ -46,7 +71,8 @@ class MissionRouteTests(unittest.TestCase):
                 publish_fn=lambda: snapshots.append(plan.snapshot()),
             )
         self.assertEqual(
-            [c.kwargs["destination"] for c in travel.call_args_list], [a, c, b]
+            [invocation.kwargs["destination"] for invocation in travel.call_args_list],
+            [a, c, b],
         )
         self.assertEqual(result.details["stops_completed"], 3)
         self.assertEqual(snapshots[2][0][0]["system"], "Tascheter")
@@ -60,7 +86,7 @@ class MissionRouteTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             plan.replace_remaining((TravelDestination("C"),))
         self.assertEqual(plan.snapshot()[0][0]["system"], "A")
-        plan.landed()
+        plan.arrived()
         plan.replace_remaining(())
         self.assertIsNone(plan.next_stop())
 

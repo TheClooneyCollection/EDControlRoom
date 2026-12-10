@@ -12,11 +12,38 @@ from typing import Literal
 
 import httpx
 
+from edcr.background_refresh import BackgroundRefresh
+
 DestinationKind = Literal["stations", "bodies"]
 _CACHE: OrderedDict[tuple[str, DestinationKind], tuple[float, dict[str, float]]] = (
     OrderedDict()
 )
 _LOCK = threading.Lock()
+_SNAPSHOT: dict[tuple[str, DestinationKind], tuple[float, dict[str, float]]] = {}
+_BACKGROUND = BackgroundRefresh()
+
+
+def cached_destination_distances(
+    destinations: list[tuple[str, str, DestinationKind]],
+) -> dict[str, float]:
+    snapshot = _SNAPSHOT
+    now = time.monotonic()
+    if any(
+        (system.casefold(), kind) not in snapshot
+        or snapshot[(system.casefold(), kind)][0] <= now
+        for system, _, kind in destinations
+    ):
+        _BACKGROUND.start(lambda: missing_destination_distances(destinations))
+    result = {}
+    for system, destination, kind in destinations:
+        entry = snapshot.get((system.casefold(), kind))
+        if (
+            entry is not None
+            and entry[0] > now
+            and (distance := entry[1].get(destination.casefold())) is not None
+        ):
+            result[f"{system.casefold()}\u0000{destination.casefold()}"] = distance
+    return result
 
 
 def _fetch_distances(key: tuple[str, DestinationKind]) -> dict[str, float]:
@@ -68,6 +95,7 @@ def missing_destination_distances(
     Limit concurrent requests to four and retain at most 256 system lists.
     Missing or invalid values remain absent, including stations with similar names.
     """
+    global _SNAPSHOT
     if not destinations:
         return {}
     with _LOCK:
@@ -85,10 +113,12 @@ def missing_destination_distances(
                     _CACHE.move_to_end(key)
         result = {}
         for system, destination, kind in destinations:
+            _CACHE.move_to_end((system.casefold(), kind))
             distances = _CACHE[(system.casefold(), kind)][1]
             distance = distances.get(destination.casefold())
             if distance is not None:
                 result[f"{system.casefold()}\u0000{destination.casefold()}"] = distance
         while len(_CACHE) > 256:
             _CACHE.popitem(last=False)
+        _SNAPSHOT = dict(_CACHE)
         return result

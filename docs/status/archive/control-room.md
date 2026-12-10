@@ -4,6 +4,15 @@ Prepend displaced older status blocks from `docs/status/control-room.md` here.
 
 Legacy pre-split global status history remains in `../../status-archive.md`.
 
+## Restored 2026-12-10 — displaced Missions and surface-marker handoff
+
+Recovered from `3f600aa^:docs/status/control-room.md`; this records the historical state before Wayfinder replaced the bullet.
+
+- Read-only `/missions` and `GET /api/transport-missions` covered `Mission_Courier*`. Hub showed the picked node (own node by default); a peer asked the hub for its own node; standalone read its own store. M29 added header chips and a `/session` socket like `/fleet-carrier`, then under Ship; live check after restart/backfill was pending. Snapshot/redirect reconciliation included snapshot-only active rows and Failed snapshot state.
+- Overview retained rows during refresh/errors and preserved the expanded completed count (5 initially, up to 10 per More click); token precedence was query/local/default. Objective progress was not included.
+- M25 surface markers (plan 0027, built 2026-12-01, live check pending) displayed `🪐` in `/routes` cells, `/haul` table/title/recommendations and the `/markets` picker without changing command/Copy names. `SURFACE_TYPES` in `edcr/eddn/routes.py` and its JS copy `web/station-marker.js` defined surface types. EDDN supplied `is_surface`; Inara/pasted/saved rows queried `/api/station-types` (hub market store, peer forwards); unknown type had no mark.
+
+
 ## Archived 2026-12-02
 
 - M30 codebase health Part 1 is built (plan 0030): server areas expose register(ctx) with ServerContext; server/app.py assembles them using _ROUTE_ORDER. No-build pages share web/lib ES modules, extension-based assets, and tokens.css/components.css. Hub market tests isolate both moved config loaders; scheduled socket retries clear retryPending before reconnecting.

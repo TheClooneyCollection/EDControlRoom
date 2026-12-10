@@ -33,17 +33,40 @@ from tests.control_room_harness import (
 
 
 class ControlRoomCommandTests(unittest.TestCase):
+    def _mission_fixture(self, plan=None, *, paused=False):
+        """Represent an already-running worker without executing game inputs."""
+        token = CancelToken()
+        self.app._runtime_state.mission_route_plan = plan
+        self.app._routine_worker = SimpleNamespace(token=token, cancel=token.cancel)
+        self.app._routine_active = True
+        self.app._active_routine_name = "mission_route"
+        self.app._haul_paused = self.app._haul_pause_requested = paused
+        return token
+
+    def test_system_only_arrival_can_replan_without_docking(self) -> None:
+        plan = MissionRoutePlan(
+            (TravelDestination("Sol"), TravelDestination("Achenar"))
+        )
+        plan.next_stop()
+        plan.arrived()
+        self._mission_fixture(plan, paused=True)
+        with patch(
+            "edcr.control_room.routines_travel.read_ship_position",
+            return_value=SimpleNamespace(status="supercruise"),
+        ):
+            dispatch_mission_route(self.app, stops=[{"system": "New destination"}])
+        self.assertFalse(self.app._haul_paused)
+        self.assertEqual(plan.snapshot()[0][0]["system"], "New destination")
+
     def test_landed_mission_resume_requires_replan_and_accepts_updated_order(
         self,
     ) -> None:
-        plan = MissionRoutePlan((TravelDestination("A"), TravelDestination("Oduduro")))
+        plan = MissionRoutePlan(
+            (TravelDestination("A", "Port"), TravelDestination("Oduduro"))
+        )
         plan.next_stop()
-        plan.landed()
-        self.app._runtime_state.mission_route_plan = plan
-        self.app._routine_worker = SimpleNamespace(token=CancelToken())
-        self.app._routine_active = True
-        self.app._active_routine_name = "mission_route"
-        self.app._haul_paused = self.app._haul_pause_requested = True
+        plan.arrived()
+        self._mission_fixture(plan, paused=True)
         self.app._resume_haul("test")
         self.assertTrue(self.app._haul_paused)
         with patch(
@@ -65,11 +88,8 @@ class ControlRoomCommandTests(unittest.TestCase):
             [s["system"] for s in plan.snapshot()[0]], ["Tascheter", "Oduduro"]
         )
 
-    def test_mission_pause_resumes_for_stop_after_landing(self) -> None:
-        token = CancelToken()
-        self.app._routine_worker = SimpleNamespace(token=token)
-        self.app._routine_active = True
-        self.app._active_routine_name = "mission_route"
+    def test_deferred_stop_cancels_paused_mission_without_resuming_inputs(self) -> None:
+        token = self._mission_fixture()
         self.app._request_haul_pause("test")
         self.assertTrue(self.app._haul_paused)
         self.assertTrue(self.app._haul_pause_requested)
@@ -78,12 +98,10 @@ class ControlRoomCommandTests(unittest.TestCase):
         self.assertFalse(self.app._haul_pause_requested)
         self.app._request_haul_pause("test")
         self.app._request_deferred_haul_stop("test")
-        self.assertTrue(self.app._haul_stop_requested)
+        self.assertFalse(self.app._haul_stop_requested)
         self.assertFalse(self.app._haul_paused)
         token.wait_until_resumed()
-        self.assertFalse(token.is_cancelled)
-        self.app._wait_for_mission_route_resume(1)
-        self.assertFalse(self.app._haul_paused)
+        self.assertTrue(token.is_cancelled)
 
     def setUp(self) -> None:
         self.tmpdir = tempfile.TemporaryDirectory()

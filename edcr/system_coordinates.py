@@ -10,8 +10,30 @@ from collections import OrderedDict
 
 import httpx
 
+from edcr.background_refresh import BackgroundRefresh
+
 _CACHE: OrderedDict[str, tuple[float, dict[str, float] | None]] = OrderedDict()
 _LOCK = threading.Lock()
+_SNAPSHOT: dict[str, tuple[float, dict[str, float] | None]] = {}
+_BACKGROUND = BackgroundRefresh()
+
+
+def cached_system_coordinates(names: list[str]) -> dict[str, dict[str, float]]:
+    """Read an immutable published snapshot; fill misses on a coalesced daemon."""
+    snapshot = _SNAPSHOT
+    now = time.monotonic()
+    if any(
+        name.casefold() not in snapshot or snapshot[name.casefold()][0] <= now
+        for name in names
+    ):
+        _BACKGROUND.start(lambda: missing_system_coordinates(names))
+    return {
+        name.casefold(): entry[1]
+        for name in names
+        if (entry := snapshot.get(name.casefold())) is not None
+        and entry[0] > now
+        and entry[1] is not None
+    }
 
 
 def missing_system_coordinates(names: list[str]) -> dict[str, dict[str, float]]:
@@ -20,6 +42,7 @@ def missing_system_coordinates(names: list[str]) -> dict[str, dict[str, float]]:
     Successful positions last a day; failed/unknown lookups retry after five minutes.
     The lock also coalesces simultaneous page refreshes into one bounded request.
     """
+    global _SNAPSHOT
     with _LOCK:
         now = time.monotonic()
         pending = list(
@@ -68,6 +91,10 @@ def missing_system_coordinates(names: list[str]) -> dict[str, dict[str, float]]:
                 _CACHE.move_to_end(key)
             while len(_CACHE) > 512:
                 _CACHE.popitem(last=False)
+        for name in names:
+            if name.casefold() in _CACHE:
+                _CACHE.move_to_end(name.casefold())
+        _SNAPSHOT = dict(_CACHE)
         return {
             name.casefold(): position
             for name in names

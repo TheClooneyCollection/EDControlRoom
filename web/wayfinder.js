@@ -1,6 +1,7 @@
 import { createSessionConnection, sessionUrl } from "./lib/socket.js";
 import { escapeHtml } from "./lib/dom.js";
 import { planMissionStops } from "./lib/mission-planner.js";
+import { missionExclusion, isPlanetaryMission } from "./lib/mission-eligibility.js";
 import { executingStops, stopKey } from "./lib/mission-route-view.js";
 
 const WEB_CONFIG = window.EDCR_WEB_CONFIG || {};
@@ -30,18 +31,12 @@ let currentRoutine = { routine_active: false, active_routine_name: null, haul_pa
 let commandSequence = 1;
 
 
-function isPlanetaryMission(mission) {
-  const settlement = String(mission.destination_settlement || "").trim();
-  const station = String(mission.destination_station || "").trim();
-  const body = String(mission.destination_body || "").trim();
-  return Boolean(settlement || (!station && body));
-}
-
 function missionStops() {
   const seen = new Map();
   for (const mission of activeMissions) {
+    if (missionExclusion(mission)) continue;
     const system = String(mission.destination_system || "").trim();
-    const station = String(mission.destination_station || mission.destination_settlement || mission.destination_body || "").trim();
+    const station = String(mission.destination_station || mission.destination_settlement || "").trim();
     if (!system) continue;
     const key = `${system.toLocaleLowerCase()}\u0000${station.toLocaleLowerCase()}`;
     if (!seen.has(key)) seen.set(key, { system, station, missions: [], manual_landing: false });
@@ -55,6 +50,9 @@ function missionStops() {
 }
 
 function renderRoute() {
+  field("route-exclusions").innerHTML = activeMissions.filter(missionExclusion).map(mission =>
+    `<li>${escapeHtml(mission.name || String(mission.mission_id))} — ${escapeHtml(missionExclusion(mission))}</li>`).join("");
+  field("route-excluded").hidden = !activeMissions.some(missionExclusion);
   const planned = missionStops();
   const active = currentRoutine.routine_active && currentRoutine.active_routine_name === "mission_route";
   const landedPreview = active && currentRoutine.haul_paused && currentRoutine.mission_route_at_stop;
@@ -88,7 +86,7 @@ function renderRoute() {
     ? `${modeLabel} · ${routePlan.distance} Ly${routePlan.jumps != null ? ` · ≥${routePlan.jumps} jumps` : " · laden range unavailable; using distance"} · ${routePlan.exact ? "complete route comparison" : "approximate route search"}`
     : `Using mission expiry order; coordinates unavailable for ${routePlan.missing.join(", ")}`;
   const status = currentRoutine.active_routine_name === "mission_route"
-    ? (currentRoutine.haul_stop_requested ? "Route will stop after landing at the current destination." : currentRoutine.haul_paused ? (currentRoutine.mission_route_at_stop ? `Landed. Previewing the recalculated remaining route with current missions. Resume refreshes once more and applies it before departure. ${planSummary}.` : "Automation paused in flight. Resume continues to the current destination.") : currentRoutine.haul_pause_requested ? "Pausing automation…" : "Showing the executing route. Manual landing/alignment may be needed at marked stops.")
+    ? (currentRoutine.haul_stop_requested ? "Route will stop at the current destination." : currentRoutine.haul_paused ? (currentRoutine.mission_route_at_stop ? `At destination. Previewing the recalculated remaining route with current missions. Resume refreshes once more and applies it before departure. ${planSummary}.` : "Automation paused in flight. Resume continues to the current destination; either Stop cancels without resuming inputs.") : currentRoutine.haul_pause_requested ? "Pausing automation…" : "Showing the executing route. Manual landing/alignment may be needed at marked stops.")
     : `${stops.length} unique destination stop${stops.length === 1 ? "" : "s"} · ${planSummary}. Jump counts are lower bounds; station approaches add time.`;
   text("route-status", status + (pending ? ` ${pending} additional destination${pending === 1 ? '' : 's'} will be included when you resume after landing.` : ""));
   field("route-mode").disabled = active;

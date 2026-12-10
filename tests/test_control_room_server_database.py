@@ -11,12 +11,12 @@ from unittest.mock import patch
 
 import httpx
 
-from edcr.control_room.server.app import build_observer_server_app
 from edcr.control_room.server.auth import SharedAccessTokenAuth
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.eddn.store import SnapshotImport
 from edcr.market_snapshot_refresh import SnapshotRefresh
 from tests.fixtures.eddn import unexpected_eddn_start
+from tests.server_app import build_observer_server_app
 from tests.shared_loop import TestClient
 
 

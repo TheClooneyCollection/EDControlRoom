@@ -1,5 +1,6 @@
 import { createSessionConnection, sessionUrl } from "./lib/socket.js";
 import { escapeHtml } from "./lib/dom.js";
+import { missionExclusion } from "./lib/mission-eligibility.js";
 
 const WEB_CONFIG = window.EDCR_WEB_CONFIG || {};
 const TOKEN_KEY = "edcr.haul.accessToken";
@@ -21,7 +22,7 @@ const pendingCommands = new Map();
 function credit(value) { return value == null ? "—" : `${Number(value).toLocaleString()} Cr`; }
 function expiry(value) { if (!value) return "—"; const date = new Date(value); return Number.isNaN(date.getTime()) ? value : date.toLocaleString(); }
 function missionRows(missions) {
-  return missions.map((mission) => `<tr><td>${escapeHtml(mission.status || "Unknown")}</td><td>${escapeHtml(mission.name)} - ${escapeHtml(mission.mission_type || "Mission")}</td><td>${escapeHtml(mission.destination_system || "—")}</td><td>${escapeHtml(mission.destination_station || mission.destination_settlement || mission.destination_body || "—")}</td><td>${escapeHtml(mission.target_faction || mission.faction || "—")}</td><td>${escapeHtml(expiry(mission.expiry))}</td><td class="numeric">${escapeHtml(credit(mission.completion_reward ?? mission.reward))}</td></tr>`).join("");
+  return missions.map((mission) => `<tr><td>${escapeHtml(mission.status || "Unknown")}</td><td>${escapeHtml(mission.name)} - ${escapeHtml(mission.mission_type || "Mission")}${missionExclusion(mission) ? `<div class="field-hint">Not automated: ${escapeHtml(missionExclusion(mission))}</div>` : ''}</td><td>${escapeHtml(mission.destination_system || "—")}</td><td>${escapeHtml(mission.destination_station || mission.destination_settlement || mission.destination_body || "—")}</td><td>${escapeHtml(mission.target_faction || mission.faction || "—")}</td><td>${escapeHtml(expiry(mission.expiry))}</td><td class="numeric">${escapeHtml(credit(mission.completion_reward ?? mission.reward))}</td></tr>`).join("");
 }
 function missionTable(missions) { return `<div class="mission-table-scroll"><table class="mission-table"><thead><tr><th>Status</th><th>Mission</th><th>System</th><th>Station / Body</th><th>Faction</th><th>Expires</th><th>Reward</th></tr></thead><tbody>${missionRows(missions)}</tbody></table></div>`; }
 function renderMore() {

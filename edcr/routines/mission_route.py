@@ -13,21 +13,24 @@ from edcr.routines.travel import TravelDestination, travel_to_station
 
 
 class MissionRoutePlan:
-    """Shared remaining route; replacement is allowed only at a landed handoff."""
+    """Shared remaining route; replacement is allowed only at an arrival handoff."""
 
     def __init__(self, stops: Sequence[TravelDestination]) -> None:
         self._lock = Lock()
         self._remaining = list(stops)
         self._current: TravelDestination | None = None
         self._at_stop = False
+        self.requires_docking = True
 
     def next_stop(self) -> TravelDestination | None:
         with self._lock:
             self._at_stop = False
             self._current = self._remaining.pop(0) if self._remaining else None
+            if self._current is not None:
+                self.requires_docking = bool(self._current.station)
             return self._current
 
-    def landed(self) -> None:
+    def arrived(self) -> None:
         with self._lock:
             self._current = None
             self._at_stop = True
@@ -36,7 +39,7 @@ class MissionRoutePlan:
         with self._lock:
             if not self._at_stop:
                 raise ValueError(
-                    "Mission route can only be replanned at a landed handoff."
+                    "Mission route can only be replanned at an arrival handoff."
                 )
             self._remaining = list(stops)
 
@@ -65,7 +68,7 @@ def mission_route(
     stop_requested_fn: Callable[[], bool],
     publish_fn: Callable[[], None],
 ) -> RoutineResult:
-    """Visit ordered mission destinations, waiting for docking at every manual handoff."""
+    """Visit destinations; system-only stops hand off after system arrival."""
     if not plan.snapshot()[0]:
         raise ValueError("Mission route needs at least one destination")
     result = RoutineResult(
@@ -112,7 +115,7 @@ def mission_route(
             )
         if result.dispatch.status != "ok":
             return result
-        plan.landed()
+        plan.arrived()
         publish_fn()
         if stop_requested_fn():
             return result

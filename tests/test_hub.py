@@ -24,7 +24,6 @@ from starlette.websockets import WebSocketDisconnect
 
 from edcr.config import ConfigError, load_config, with_hub_role
 from edcr.control_room.models import ShipState
-from edcr.control_room.server.app import build_observer_server_app
 from edcr.control_room.server.auth import SharedAccessTokenAuth
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.control_room.server.session_ws import _handle_session_message_async
@@ -62,6 +61,7 @@ from edcr.recent_markets import (
     snapshot_from_market_json,
 )
 from edcr.trip_time_fit import TripTimeModels
+from tests.server_app import build_observer_server_app
 from tests.shared_loop import TestClient
 from tests.test_eddn import memory_store, prices
 

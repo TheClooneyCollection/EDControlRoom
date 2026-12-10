@@ -88,7 +88,7 @@ class ServerContext:
     eddn_status: Callable[[], dict[str, Any]] | None
     market_database_file: Path | None
     journal_events_file: Path | None
-    local_journal_node_id: str | None
+    local_journal_node_id: str
     time_models: TripTimeModels
     config_file: Path | None
     ardent_lookup: FactLookup | None

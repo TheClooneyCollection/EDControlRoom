@@ -44,7 +44,6 @@ from edcr.control_room.protocol.events import AnnouncementEvent
 from edcr.control_room.protocol.sink import ControlRoomEventSink
 from edcr.control_room.server import app as server_app
 from edcr.control_room.server import pages as server_pages
-from edcr.control_room.server.app import build_observer_server_app
 from edcr.control_room.server.auth import SharedAccessTokenAuth
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.control_room.server.commands import ObserverSessionCommandHandler
@@ -66,6 +65,7 @@ from edcr.routing.types import Route, RouteWaypoint, SpanshMetadata
 from edcr.runtime import RuntimeContext
 from edcr.tts import AnnouncementId, NullSpeechBackend
 from tests.fakes import write_text_plain
+from tests.server_app import build_observer_server_app
 from tests.shared_loop import TestClient
 
 

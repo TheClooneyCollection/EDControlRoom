@@ -639,6 +639,8 @@ def _undock_until_undocked(
         return False
 
     def read_launch_status() -> ShipStatus | None:
+        # Pause before confirming focus, never between that confirmation and its key.
+        sleeper(0)
         # Status.json can be briefly empty while the game rewrites it.
         for attempt in range(11):
             try:
