@@ -1711,6 +1711,16 @@
 .history-table th { color: var(--text-2); font-weight: 500; }
 .history-table td { font-family: var(--mono); }
 .history-journal, #history-status { overflow-wrap: anywhere; }
+.standings-section { margin-top: 24px; }
+.standings-section h2 { font-size: 16px; margin: 0 0 8px; }
+.standings-section .field-hint { margin-bottom: 10px; }
+.standings-table td { font-family: inherit; }
+.standings-table td:last-child { font-variant-numeric: tabular-nums; }
+.permit-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 20px; list-style: none; padding: 0; margin: 0; }
+.permit-grid li { cursor: pointer; padding: 8px 0; overflow-wrap: anywhere; }
+.permit-grid li:hover, .permit-grid li:focus-visible { color: var(--amber); }
+.permit-status { display: block; color: var(--text-3); font-size: 0.75rem; margin-top: 2px; }
+@media (max-width: 760px) { .permit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .history-journal { color: var(--text-2); }
 @media (max-width: 600px) {
   .history-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }

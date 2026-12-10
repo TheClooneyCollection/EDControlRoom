@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ED Control Room - Standings</title>
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/tokens.css">
+  <link rel="stylesheet" href="/assets/components.css">
+
+</head>
+<body class="page-standings">
+  <div class="shell">
+    <aside class="sidebar" aria-label="Navigation">
+      <div class="brand"><div class="brand-mark">ED</div><div><div class="brand-name">Control Room</div><div class="brand-sub">haul control</div></div></div>
+      <nav class="site-nav" id="site-nav" aria-label="Pages"></nav>
+      <script src="/assets/nav.js"></script>
+      <div class="chip hub-chip" id="hub-chip" hidden>Hub <strong>-</strong></div>
+      <div class="sidebar-foot">
+        <div class="status-row"><span><span class="dot"></span>Runtime</span><span id="status-runtime">-</span></div>
+        <div class="status-row"><span><span class="dot"></span>Journal</span><span id="status-journal">-</span></div>
+        <div class="status-row"><span><span class="dot"></span>Input target</span><span id="status-input-target">-</span></div>
+        <div class="status-row"><span><span class="dot"></span>Version</span><span id="status-version">-</span></div>
+      </div>
+    </aside>
+    <div>
+      <header class="topbar">
+        <div>
+          <div class="topbar-title">Standings</div>
+          <div class="topbar-sub">Reputation, local factions, career ranks and system permits.</div>
+        </div>
+        <div class="chips" aria-label="Session status">
+          <div class="chip">Host <strong id="host-label">-</strong></div>
+          <div class="chip">Target <strong id="target-label">-</strong></div>
+          <div class="chip">Role <strong id="role-label">-</strong></div>
+          <div class="token-control">
+            <input class="token-input" id="access-token" type="password" placeholder="Access token" autocomplete="off" aria-label="Access token">
+            <button class="token-button" id="save-token" type="button">Save</button>
+          </div>
+        </div>
+      </header>
+      <main>
+        <section class="panel" aria-labelledby="standings-title">
+          <div class="panel-head"><div class="panel-title" id="standings-title">Commander standings</div><button class="btn" id="refresh" type="button">Refresh</button></div>
+          <div class="panel-body">
+            <div class="banner" role="status"><div class="banner-title" id="current-system">Current system —</div><div class="banner-text" id="standings-status">Loading standings…</div></div>
+            <section class="standings-section" aria-labelledby="reputation-title"><h2 id="reputation-title">Reputation</h2><div id="reputation"></div></section>
+            <section class="standings-section" aria-labelledby="factions-title"><h2 id="factions-title">Factions</h2><p class="field-hint" id="factions-updated"></p><div id="factions"></div></section>
+            <section class="standings-section" aria-labelledby="ranks-title"><h2 id="ranks-title">Ranks</h2><div id="ranks"></div></section>
+            <section class="standings-section" aria-labelledby="permits-title"><h2 id="permits-title">Permits</h2><p class="field-hint">Double-click, tap or press Enter on a system to set the Controls destination. Rank inferred entries need in-game confirmation.</p><div id="permits"></div></section>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script>window.EDCR_WEB_CONFIG = {};</script>
+  <script type="module" src="/assets/standings.js"></script>
+  <script src="/assets/hub-status.js" defer></script>
+</body>
+</html>
