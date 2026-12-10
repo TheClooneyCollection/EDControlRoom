@@ -5,7 +5,9 @@ import sqlite3
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 
+from edcr.control_room.server.standings_api import answer_standings
 from edcr.hub.protocol import REQUEST_STANDINGS, LinkReply
 from edcr.journal_store import JournalLine, JournalStore
 from edcr.permits import NAVY_PERMITS, confirm_permits, rank_permits
@@ -25,6 +27,131 @@ def line(index: int, event: str, **values: object) -> JournalLine:
 
 
 class StandingsTests(unittest.TestCase):
+    def test_missing_fid_event_keeps_known_fid_and_name_only_switches(self):
+        self.store.add(
+            "a",
+            "Journal.log",
+            [
+                line(1, "Commander", FID="one", Name="A"),
+                line(2, "MissionCompleted", PermitsAwarded=["Sol"]),
+                line(3, "Commander", Name="A"),
+                line(4, "MissionCompleted", PermitsAwarded=["Sirius"]),
+            ],
+        )
+        self.assertEqual(
+            {p["system"] for p in read_standings(self.db, "a")["permits"]},
+            {"Sol", "Sirius"},
+        )
+        self.store.add(
+            "b",
+            "Journal.b",
+            [
+                line(1, "Commander", Name="A"),
+                line(2, "MissionCompleted", PermitsAwarded=["Achenar"]),
+                line(3, "Commander", Name="A"),
+                line(4, "MissionCompleted", PermitsAwarded=["Facece"]),
+                line(5, "Commander", Name="B"),
+                line(6, "MissionCompleted", PermitsAwarded=["Vega"]),
+            ],
+        )
+        self.assertEqual(
+            [p["system"] for p in read_standings(self.db, "b")["permits"]], ["Vega"]
+        )
+
+    def test_confirmations_follow_returning_commander_on_one_node(self):
+        self.store.add(
+            "a",
+            "Journal.log",
+            [
+                line(1, "Commander", FID="one"),
+                line(2, "Commander", FID="two"),
+                line(3, "Commander", FID="one"),
+            ],
+        )
+        confirm_permits(self.db, "one", ["Sol"], "2026-12-01")
+        confirm_permits(self.db, "two", ["Vega"], "2026-12-01")
+        self.assertEqual(
+            [p["system"] for p in read_standings(self.db, "a")["permits"]], ["Sol"]
+        )
+
+    def test_same_fid_combines_nodes_in_event_time_order(self):
+        self.store.add(
+            "a",
+            "Journal.a",
+            [
+                line(1, "Commander", FID="one"),
+                line(2, "Rank", Federation=3),
+                line(3, "Progress", Federation=100),
+            ],
+        )
+        self.store.add(
+            "b",
+            "Journal.b",
+            [
+                line(4, "Commander", FID="one"),
+                line(5, "Promotion", Federation=4),
+                line(6, "MissionCompleted", PermitsAwarded=["Sirius"]),
+                line(7, "Progress", Federation=20),
+                line(8, "Location", StarSystem="Sol"),
+            ],
+        )
+        self.store.add(
+            "c",
+            "Journal.c",
+            [
+                line(9, "Commander", FID="two", Name="Same name"),
+                line(10, "Rank", Federation=14),
+                line(11, "MissionCompleted", PermitsAwarded=["Other"]),
+            ],
+        )
+        data = read_standings(self.db, "a")
+        self.assertEqual(data, read_standings(self.db, "b"))
+        fed = next(r for r in data["ranks"] if r["category"] == "Federation")
+        self.assertEqual((fed["code"], fed["progress"]), (4, 20))
+        self.assertEqual({p["system"] for p in data["permits"]}, {"Sol", "Sirius"})
+        self.assertEqual(data["system"], "Sol")
+
+    def test_returning_commander_keeps_earlier_awards_and_excludes_other_login(self):
+        self.store.add(
+            "a",
+            "Journal.log",
+            [
+                line(1, "Commander", FID="one"),
+                line(2, "MissionCompleted", PermitsAwarded=["Sol"]),
+                line(3, "Rank", Combat=2),
+                line(4, "Commander", FID="two"),
+                line(5, "MissionCompleted", PermitsAwarded=["Other"]),
+                line(6, "Rank", Combat=5),
+                line(7, "Commander", FID="one"),
+            ],
+        )
+        data = read_standings(self.db, "a")
+        self.assertEqual(data["ranks"][0]["code"], 2)
+        self.assertEqual([p["system"] for p in data["permits"]], ["Sol"])
+
+    def test_missing_fid_does_not_merge_by_name_or_claim_prior_events(self):
+        self.store.add(
+            "a",
+            "Journal.a",
+            [
+                line(1, "MissionCompleted", PermitsAwarded=["Unattributed"]),
+                line(2, "Commander", FID="one", Name="Shared"),
+            ],
+        )
+        self.store.add(
+            "b",
+            "Journal.b",
+            [
+                line(3, "Commander", Name="Shared"),
+                line(4, "MissionCompleted", PermitsAwarded=["Anonymous"]),
+            ],
+        )
+        self.assertEqual(read_standings(self.db, "a")["permits"], [])
+        self.assertEqual(
+            [p["system"] for p in read_standings(self.db, "b")["permits"]],
+            ["Anonymous"],
+        )
+
     def setUp(self):
         self.db = sqlite3.connect(":memory:")
         self.store = JournalStore(self.db)
@@ -110,6 +237,21 @@ class StandingsTests(unittest.TestCase):
                 self.assertEqual(len(read_standings(db, "c")["permits"]), 2)
             finally:
                 db.close()
+
+    def test_confirm_permits_rejects_blank_fields_without_writing(self):
+        for commander, systems, stamp in (
+            (" ", ["Sol"], "2026-12-01"),
+            ("one", [" "], "2026-12-01"),
+            ("one", ["Sol"], ""),
+        ):
+            with self.subTest(commander=commander, systems=systems, stamp=stamp):
+                with self.assertRaises(ValueError):
+                    confirm_permits(self.db, commander, systems, stamp)
+        self.assertIsNone(
+            self.db.execute(
+                "SELECT 1 FROM sqlite_master WHERE name='confirmed_permit'"
+            ).fetchone()
+        )
 
     def test_new_awards_and_rank_unlocks_merge_without_duplicates(self):
         self.store.add(
@@ -218,6 +360,23 @@ class StandingsTests(unittest.TestCase):
 
 
 class StandingsApiTests(unittest.TestCase):
+    def test_missing_store_precedes_missing_node_and_invalid_sqlite_is_unavailable(
+        self,
+    ):
+        absent = answer_standings(
+            SimpleNamespace(journal_events_file=None), {"node_id": None}
+        )
+        self.assertEqual(absent.status, 503)
+        self.assertIn("not available yet", absent.body["detail"])
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "invalid.sqlite3"
+            path.write_text("not sqlite", encoding="utf-8")
+            corrupt = answer_standings(
+                SimpleNamespace(journal_events_file=path), {"node_id": "a"}
+            )
+            self.assertEqual(corrupt.status, 503)
+            self.assertIn("Cannot read", corrupt.body["detail"])
+
     def test_auth_hub_selected_node_and_local_identity(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "journal.sqlite3"
@@ -248,6 +407,13 @@ class StandingsApiTests(unittest.TestCase):
                 )
                 self.assertEqual(response.json()["system"], "Achenar")
                 self.assertEqual(response.headers["cache-control"], "no-store")
+                missing = client.get(
+                    "/api/standings", params={"access_token": TOKEN, "node": "stale"}
+                )
+                self.assertEqual(missing.status_code, 404)
+                self.assertIn(
+                    "No journal events for node stale", missing.json()["detail"]
+                )
                 self.assertIn("Commander standings", client.get("/standings").text)
                 self.assertEqual(client.get("/assets/standings.js").status_code, 200)
                 self.assertEqual(
@@ -284,15 +450,24 @@ class StandingsApiTests(unittest.TestCase):
                 "/api/standings", params={"access_token": TOKEN, "node": "unrelated"}
             )
         self.assertEqual(response.json()["system"], "Sol")
+        self.assertEqual(response.headers["cache-control"], "no-store")
         self.assertEqual(
             peer.received, (REQUEST_STANDINGS, {"node_id": PEER_NODE.node_id})
         )
 
     def test_missing_store_is_unavailable_not_empty_permits(self):
         with TestClient(server(local_journal_node_id="local")) as client:
-            self.assertEqual(
-                client.get(
-                    "/api/standings", params={"access_token": TOKEN}
-                ).status_code,
-                503,
-            )
+            response = client.get("/api/standings", params={"access_token": TOKEN})
+            self.assertEqual(response.status_code, 503)
+            self.assertIn("not available yet", response.json()["detail"])
+
+    def test_unreadable_store_returns_503(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "invalid.sqlite3"
+            path.write_text("not a sqlite database", encoding="utf-8")
+            with TestClient(
+                server(journal_events_file=path, local_journal_node_id="local")
+            ) as client:
+                response = client.get("/api/standings", params={"access_token": TOKEN})
+            self.assertEqual(response.status_code, 503)
+            self.assertIn("Cannot read journal history", response.json()["detail"])

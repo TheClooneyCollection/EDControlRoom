@@ -30,7 +30,12 @@ function render(data) {
   field("reputation").innerHTML = table(["Superpower", "Standing", "Reputation"], (data.reputation || []).map(r => cells([r.name, r.standing, score(r.value)])), "No reputation recorded.");
   field("factions").innerHTML = table(["Faction", "Allegiance", "Standing", "Reputation"], (data.factions || []).map(r => cells([r.name, r.allegiance, r.standing, score(r.value)])), "No factions recorded for the current system yet.");
   field("ranks").innerHTML = table(["Discipline / Navy", "Current rank", "Progress to next rank"], (data.ranks || []).map(r => cells([r.category, r.rank, percent(r.progress)])), "No ranks recorded.");
-  field("permits").innerHTML = (data.permits || []).length ? `<ul class="permit-grid">${data.permits.map(p => `<li data-system="${escapeHtml(p.system)}" tabindex="0" title="Double-click or press Enter to fill Controls → Nav">${p.current ? `<strong>${escapeHtml(p.system)}</strong>` : escapeHtml(p.system)}</li>`).join("")}</ul>` : '<p class="field-hint">No permits recorded yet.</p>';
+  field("permits").innerHTML = (data.permits || []).length ? `<ul class="permit-grid">${data.permits.map(p => {
+    const status = p.status === "Confirmed" ? "Confirmed" : "Rank inferred";
+    const detail = [status, p.requirement, p.awarded_at].filter(Boolean).join(" · ");
+    const label = p.current ? `<strong>${escapeHtml(p.system)}</strong>` : escapeHtml(p.system);
+    return `<li data-system="${escapeHtml(p.system)}" tabindex="0" aria-label="${escapeHtml(`${p.system} · ${detail}`)}" title="${escapeHtml(detail)}. Double-click, tap or press Enter to fill Controls → Nav">${label}<small class="permit-status">${escapeHtml(status)}</small></li>`;
+  }).join("")}</ul>` : '<p class="field-hint">No permits recorded yet.</p>';
 }
 async function refresh() {
   const serial = ++requestNumber;
@@ -54,6 +59,11 @@ function navigate(system) {
 field("permits").addEventListener("dblclick", event => {
   const row = event.target.closest("[data-system]");
   if (row) navigate(row.dataset.system);
+});
+field("permits").addEventListener("pointerup", event => {
+  if (event.pointerType !== "touch") return;
+  const item = event.target.closest("[data-system]");
+  if (item) navigate(item.dataset.system);
 });
 field("permits").addEventListener("keydown", event => {
   const item = event.target.closest("[data-system]");

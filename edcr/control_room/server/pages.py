@@ -30,6 +30,7 @@ TRAVEL_WEB_URL_PATH = "/travel"
 FC_MANAGEMENT_WEB_URL_PATH = "/fleet-carrier"
 MISSIONS_WEB_URL_PATH = "/missions"
 WAYFINDER_WEB_URL_PATH = "/wayfinder"
+STANDINGS_WEB_URL_PATH = "/standings"
 CONFIG_WEB_URL_PATH = "/config"
 HAUL_WEB_ASSET_URL_PATH = "/assets/{asset_name:path}"
 _MESSAGE_SCHEMA_PATH = (
@@ -396,7 +397,7 @@ def register(ctx: ServerContext) -> list[BaseRoute]:
         Route(TRAVEL_WEB_URL_PATH, travel_web),
         Route(FC_MANAGEMENT_WEB_URL_PATH, fc_management_web),
         Route(MISSIONS_WEB_URL_PATH, missions_web),
-        Route("/standings", standings_web),
+        Route(STANDINGS_WEB_URL_PATH, standings_web),
         Route(WAYFINDER_WEB_URL_PATH, wayfinder_web),
         Route(CONFIG_WEB_URL_PATH, config_web),
         Route(HAUL_WEB_ASSET_URL_PATH, haul_web_asset),

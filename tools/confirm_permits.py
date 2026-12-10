@@ -1,6 +1,6 @@
 """Record user-confirmed system permits in the hub/standalone journal store.
 
-Run with `uv run python -m tools.confirm_permits --help`.
+Run with `uv run python3 tools/confirm_permits.py --help`.
 The commander ID is the FID in that commander's journal Commander event.
 """
 

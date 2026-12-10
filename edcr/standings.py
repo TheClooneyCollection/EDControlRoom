@@ -1,4 +1,4 @@
-"""Commander standings reconstructed from one node's recorded journal.
+"""Commander standings reconstructed across the hub's recorded journals.
 
 Rank names and reputation bands: Frontier Journal Manual v38, sections 3.13/15.1.
 Permit awards are historical evidence, not a complete inventory of owned permits.
@@ -79,6 +79,48 @@ def rank_name(category: str, code: int | None) -> str:
     return f"Rank {code}"
 
 
+def _commander_events(
+    db: sqlite3.Connection, node_id: str
+) -> tuple[str | None, list[dict[str, Any]]]:
+    """Attribute events to the commander active on their node at event time.
+
+    FIDs join histories across nodes. Unidentified history stays node-local and
+    is never assigned retroactively to a later login.
+    """
+    active: dict[str, str | None] = {}
+    anonymous_names: dict[str, str | None] = {}
+    histories: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    placeholders = ",".join("?" for _ in EVENTS)
+    for source, body in db.execute(
+        f"SELECT node_id, body FROM journal_event WHERE event IN ({placeholders}) "
+        "ORDER BY timestamp, file, line, node_id",
+        EVENTS,
+    ):
+        try:
+            event = json.loads(body)
+        except (ValueError, TypeError):
+            continue
+        if not isinstance(event, dict):
+            continue
+        if event.get("event") == "Commander":
+            fid = event.get("FID")
+            if isinstance(fid, str) and fid.strip():
+                active[source] = fid
+            elif not active.get(source):
+                name = event.get("Name")
+                name = name if isinstance(name, str) and name.strip() else None
+                if anonymous_names.get(source) != name:
+                    histories.pop(("node", source), None)
+                anonymous_names[source] = name
+            continue
+        fid = active.get(source)
+        key = ("fid", fid) if fid else ("node", source)
+        histories.setdefault(key, []).append(event)
+    commander = active.get(node_id)
+    key = ("fid", commander) if commander else ("node", node_id)
+    return commander, histories.get(key, [])
+
+
 def read_standings(db: sqlite3.Connection, node_id: str) -> dict[str, Any]:
     ranks: dict[str, int] = {}
     progress: dict[str, float] = {}
@@ -87,33 +129,11 @@ def read_standings(db: sqlite3.Connection, node_id: str) -> dict[str, Any]:
     system = None
     factions: list[dict[str, Any]] = []
     stamps: dict[str, str] = {}
-    commander = None
-    placeholders = ",".join("?" for _ in EVENTS)
-    rows = db.execute(
-        f"SELECT body FROM journal_event WHERE node_id=? AND event IN ({placeholders}) ORDER BY timestamp, file, line",
-        (node_id, *EVENTS),
-    )
-    for (body,) in rows:
-        try:
-            event = json.loads(body)
-        except (ValueError, TypeError):
-            continue
-        if not isinstance(event, dict):
-            continue
+    commander, events = _commander_events(db, node_id)
+    for event in events:
         name = event.get("event")
         stamp = event.get("timestamp")
-        if name == "Commander":
-            # A different commander on the same installation must not inherit standings.
-            identity = event.get("FID") or event.get("Name")
-            if commander and identity and commander != identity:
-                ranks.clear()
-                progress.clear()
-                reputation.clear()
-                permits.clear()
-                stamps.clear()
-                system, factions = None, []
-            commander = identity or commander
-        elif name in {"Rank", "Promotion"}:
+        if name in {"Rank", "Promotion"}:
             for category in RANKS:
                 code = event.get(category)
                 if isinstance(code, int) and not isinstance(code, bool) and code >= 0:
@@ -165,7 +185,7 @@ def read_standings(db: sqlite3.Connection, node_id: str) -> dict[str, Any]:
                 "system": permit,
                 "type": "System permit",
                 "requirement": f"{LABELS.get(category, category)} rank: {rank_name(category, threshold)}",
-                "status": "Unlocked",
+                "status": "Inferred",
             },
         )
     if isinstance(commander, str):

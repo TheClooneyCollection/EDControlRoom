@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `471`
-- Latest generated iteration number: `604`
+- Generated iteration count: `473`
+- Latest generated iteration number: `606`
 
 ## Iteration 134
 
@@ -13332,20 +13332,17 @@ Single noisy unittest runs reported by each step worker (after = final reviewed 
 
 ## Summary
 
--
+- Identified readable journal sources for rank and reputation standings.
 
 ## Changes
 
--
+- Confirmed the local journal store retains the relevant raw events.
 
 ## Follow-ups
 
--
+- Build Standings from journal snapshots and label stale or unavailable values.
 
-## Findings
-- Local Control Room journal_event SQLite table contains 148 Rank, 148 Progress, 148 Reputation and 24 Promotion records; 977 events contain MyReputation. These are raw journal bodies, with no dedicated rank/reputation state or UI found.
-- Latest Rank/Progress/Reputation snapshot is 2026-12-05T11:50:24Z, matching lines 4-6 of Journal.2026-12-05T224811.01.log in the Windows Saved Games Frontier Developments/Elite Dangerous directory. Rank codes: Combat 1, Trade 7, Explore 5, Soldier 0, Exobiologist 2, Empire 0, Federation 9, CQC 0. Superpower reputation: Empire 76.089996, Federation 98.070900, Independent 0, Alliance 75.
-- Location/FSDJump faction entries provide MyReputation; these are observations at event time, not a live global faction roster. Status.json contains no rank or reputation in the inspected snapshot. Existing readable sources make an install-directory search unnecessary.
+The `journal_event` table retains Rank, Progress, Reputation, Promotion and faction MyReputation bodies. Rank, Progress and Reputation are session snapshots. Location/FSDJump faction entries are observations at event time, not a live global roster. Status.json has no rank or reputation in the inspected snapshot.
 
 ## Iteration 601
 
@@ -13370,12 +13367,12 @@ Single noisy unittest runs reported by each step worker (after = final reviewed 
 - Authenticated `/api/standings` reads a single node's stored journal on the hub/standalone; peers request their own history from the hub. Unknown values remain unknown; system changes clear old factions; promotions discard the old rank's percentage; a changed Commander identity clears prior standings. Polls every 5 seconds with recorded timestamps, no-cache fetches and stale-data messaging on errors.
 - Permit awards come from MissionCompleted.PermitsAwarded. Current-system entries are bold; double-click or the keyboard/touch Nav button opens Controls with nav_system prefilled and preserves the node/token. No navigation command is sent automatically.
 - Full suite: 1482 tests in 10.014s, OK (7 skipped), above 1.0374s budget. Required timing report: 9.538s; slowest existing cases included destination-distance retry (0.222s), EDDN snapshot import (0.171s), migrations (0.143s), coordinate retry (0.132s). No unrelated timing optimization attempted. Ruff format/check and Pyright pass; JS syntax passes.
-- Offline Playwright checks pass for desktop plus widths 1024/768/390, escaping, current permit emphasis, retained rows/error warning, and double-click into Controls with no flight command. Local previews: artifacts/standings-desktop.png and standings-mobile.png. Permit interaction uses synthetic awards, since local history has none.
+- Offline Playwright checks pass for desktop plus widths 1024/768/390, escaping, current permit emphasis, retained rows/error warning, and double-click into Controls with no flight command. Local previews: artifacts/standings-desktop.png and standings-mobile.png. Permit interaction uses synthetic awards, to exercise the interaction independently of live history.
 
 ## Permit-source findings
 
-- Inspected 100 local Journal logs, 9 JSON exports, Frontier local settings/cache files, and 121 readable install/log/config/cache files under E:/EliteDangerous. No complete owned-permit inventory found. Journal keyword matches were player chat, not award records.
-- E:/EliteDangerous/Products/elite-dangerous-odyssey-64/Logs/netLog.2026-07-01T154538.01.log lines 4634 and 6315 show the game requesting `/2.0/elite/resources/permits` from api.orerve.net. These timing records contain no response payload; this is evidence of a game-server request, not a usable local inventory or documented CAPI endpoint.
+- Inspected journal exports, local settings/cache files and readable installation logs/configuration. No complete owned-permit inventory was found.
+- Network timing logs show a request to the game-server permits resource, but contain no response payload or usable local inventory.
 - Frontier Journal Manual v38 documents PermitsAwarded, not a full permit snapshot: https://hosting.zaonce.net/community/journal/v38/Journal_Manual_v38.pdf (sections 8.22, 3.13, 15.1).
 - Community-maintained CAPI endpoint/profile documentation has no permit-list field: https://github.com/Athanasius/fd-api/blob/main/docs/FrontierDevelopments-CAPI-endpoints.md. No authenticated account API was queried.
 
@@ -13399,15 +13396,15 @@ Single noisy unittest runs reported by each step worker (after = final reviewed 
 
 ## Summary
 
-- Extended Standings permits to combine commander-confirmed systems, achieved-rank unlocks and journal awards. User explicitly authorized rank-based population and supplied the eight current permits in a screenshot.
+- Extended Standings permits to combine commander-confirmed systems, achieved-rank unlocks and journal awards. User explicitly authorized rank-based population and supplied confirmed permits.
 
 ## Changes
 
-- Saved Sol, Beta Hydri, PLX 695, Exbeur, Ross 128, Vega, HIP 87621 and HIP 22460 for the local journal Commander FID in a new confirmed_permit table in the local journal database. Personal values are runtime data, not hardcoded shared defaults or fabricated journal entries.
+- Added commander-scoped confirmations in the journal database, separately from raw journal events and shared defaults.
 - Added edcr/permits.py and tools/confirm_permits.py. Explicit --db/--commander inputs; mode=rw refuses missing database. Confirmations survive restart and follow the Commander FID across nodes using that store, without leaking to other commanders. Existing stores remain readable without a GET performing schema writes.
 - Rank/Promotion unlock Federation systems at ranks 4/5/6/7/8/10; Empire at 4/7/10; career Elite unlocks Shinrarta Dezhra. Neither rank progress nor reputation grants a permit. CQC Elite is not treated as Prestige. MissionCompleted.PermitsAwarded continues to add awards. Case-insensitive merge; rows identify their source and retain current-system bolding/double-click Nav behavior.
 - Rules checked against NEWP https://newp.io/superpowerrank (updated October 2026) and https://elite-dangerous.fandom.com/wiki/Permits/Independent. Older Fuel Rats material disagrees on Hors/Summerland thresholds; used the current rank guide (Hors 10, Summerland 7).
-- Full suite: 1486 tests in 9.279s, OK (7 skipped), above the 1.0402s timing budget. Initial run caught the new tool's missing file-entrypoint import bootstrap, now fixed. Ruff/Pyright/JS checks and offline browser checks performed; updated preview contains all eight confirmed permits.
+- Full suite: 1486 tests in 9.279s, OK (7 skipped), above the 1.0402s timing budget. Initial run caught the new tool's missing file-entrypoint import bootstrap, now fixed. Ruff/Pyright/JS checks and offline browser checks performed; updated preview exercises confirmed permits.
 
 ## Follow-ups
 
@@ -13469,3 +13466,60 @@ Single noisy unittest runs reported by each step worker (after = final reviewed 
 ## Follow-ups
 
 - Live game/session reload checks remain; no server restart requested. Confirmed permit runtime data stays in the local journal database and is not part of Git.
+
+## Iteration 605
+
+- When: `2026-12-10 09:04`
+- Area: `control-room`
+- Title: `commander-standings-review-fixes`
+- Source: [2026-12-10-09-04_control-room_commander-standings-review-fixes.md](iteration-logs/2026-12-10-09-04_control-room_commander-standings-review-fixes.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `commander-standings-review-fixes`
+- Started: `2026-12-10 09:04`
+
+## Summary
+
+- Fixed cross-node commander standings and preserved returning commanders' historical permit awards.
+
+## Changes
+
+- Events are attributed to the FID active on each originating node at event time and combined chronologically for the selected node's latest commander. Unknown identities remain node-local, with no retroactive assignment or name-based account merging.
+- Generalised the three requested historic logs; regenerated archive removes the copied personal values and installation paths. Standings now has a short top status bullet; displaced M31 detail is archived and status stays at 20 lines.
+- Added regression coverage for cross-node promotions/progress/awards, A/B/A identity switches, unidentified history isolation, CLI missing-database refusal, existing-store writes, and direct-file bootstrap from outside the repo.
+- All 18 focused tests pass; Ruff and Pyright pass. Full suite: 1496 tests in 7.298s, two failures and seven skipped. Timing report also run (1498 tests as separate work changed concurrently); failures are test_mission_eligibility_web.MissionEligibilityTests.test_exclusion_reasons_preserve_system_and_settlement_support and test_mission_route_review.MissionRouteReviewTests.test_ws_validates_mission_route_and_preserves_manual_landing. These are in the separate mission/Wayfinder changes already in the checkout; left untouched. Runtime remains above budget.
+
+## Follow-ups
+
+- No commit or push requested. Personal runtime database contents are unchanged; generalisation affects repository documentation only, not prior Git history.
+
+## Iteration 606
+
+- When: `2026-12-10 09:14`
+- Area: `control-room`
+- Title: `standings-review-nits`
+- Source: [2026-12-10-09-14_control-room_standings-review-nits.md](iteration-logs/2026-12-10-09-14_control-room_standings-review-nits.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `standings-review-nits`
+- Started: `2026-12-10 09:14`
+
+## Summary
+
+- Reviewed Standings identity, permit evidence, API errors, and navigation behavior.
+
+## Changes
+
+- Added permit evidence labels and touch navigation; kept rank-derived entries explicitly inferred.
+- Preserved known FID across Name-only Commander records and added name-only and confirmation-switch coverage.
+- Clarified unavailable and unknown-node API results, disabled peer response caching, and covered SQLite errors and input validation.
+- Documented database-only confirmation storage and corrected earlier iteration-log structure.
+
+## Follow-ups
+
+- Summerland stays at Baron pending an authoritative game statement: a first-hand Baron award report agrees with NEWP while an older Fuel Rats table lists Lord.
+- Full suite validation remains affected by unrelated mission and undock edits in the shared checkout.

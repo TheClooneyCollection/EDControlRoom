@@ -1719,6 +1719,7 @@
 .permit-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 20px; list-style: none; padding: 0; margin: 0; }
 .permit-grid li { cursor: pointer; padding: 8px 0; overflow-wrap: anywhere; }
 .permit-grid li:hover, .permit-grid li:focus-visible { color: var(--amber); }
+.permit-status { display: block; color: var(--text-3); font-size: 0.75rem; margin-top: 2px; }
 @media (max-width: 760px) { .permit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .history-journal { color: var(--text-2); }
 @media (max-width: 600px) {

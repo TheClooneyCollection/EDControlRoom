@@ -1,6 +1,6 @@
 """Confirmed permits and rank unlocks, separate from the game's raw journal.
 
-Navy thresholds: https://newp.io/superpowerrank (reviewed 2026-12-07).
+Navy thresholds: https://newp.io/superpowerrank (reviewed 2026-12-10).
 Only achieved rank codes count, never reputation or 100% promotion progress.
 """
 
