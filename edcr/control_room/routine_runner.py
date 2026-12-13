@@ -22,6 +22,8 @@ class CancelToken:
         self._pause_lock = Lock()
         self._paused_at: float | None = None
         self._paused_seconds = 0.0
+        self.pause_generation = 0
+        self.input_guard: Callable[[], None] | None = None
 
     def cancel(self) -> None:
         self.event.set()
@@ -30,6 +32,7 @@ class CancelToken:
     def pause(self) -> None:
         with self._pause_lock:
             if self._paused_at is None and not self.is_cancelled:
+                self.pause_generation += 1
                 self._paused_at = monotonic()
                 self._resumed.clear()
 

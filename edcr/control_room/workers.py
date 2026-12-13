@@ -113,7 +113,16 @@ def make_controls(
     controls = ProgressShipControls(
         app._controls, progress_fn, verbose=app._verbose_controls
     )
-    return CancellationProxy(controls, raise_if_worker_cancelled)
+
+    def gate_input() -> None:
+        token = current_token()
+        token.wait_until_resumed()
+        raise_if_worker_cancelled()
+        guard, token.input_guard = token.input_guard, None
+        if guard is not None:
+            guard()
+
+    return CancellationProxy(controls, gate_input)
 
 
 def make_watcher(app: WorkerHost) -> Any:

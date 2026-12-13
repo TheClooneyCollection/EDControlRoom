@@ -6,7 +6,7 @@
 
 ## Summary
 
-- Newly accepted Tum courier missions were present and active in the local journal database, but Wayfinder hid destinations outside the executing route behind a pending count.
+- Newly accepted courier missions were present and active in the local journal database, but Wayfinder hid destinations outside the executing route behind a pending count.
 
 ## Changes
 

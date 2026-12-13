@@ -8,6 +8,8 @@ logger = logging.getLogger(__name__)
 
 
 class BackgroundRefresh:
+    """Run one lookup at a time; busy requests are dropped, retried on a later refresh."""
+
     def __init__(self) -> None:
         self._busy = Lock()
 

@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `471`
-- Latest generated iteration number: `604`
+- Generated iteration count: `472`
+- Latest generated iteration number: `605`
 
 ## Iteration 134
 
@@ -13332,7 +13332,7 @@ Single noisy unittest runs reported by each step worker (after = final reviewed 
 
 ## Summary
 
-- Newly accepted Tum courier missions were present and active in the local journal database, but Wayfinder hid destinations outside the executing route behind a pending count.
+- Newly accepted courier missions were present and active in the local journal database, but Wayfinder hid destinations outside the executing route behind a pending count.
 
 ## Changes
 
@@ -13428,7 +13428,7 @@ Single noisy unittest runs reported by each step worker (after = final reviewed 
 
 ## Follow-ups
 
-- Restart Control Room and refresh pages before live validation. Unrelated standings/runtime edits and earlier untracked iteration logs were present/changed concurrently and have been preserved.
+- Restart Control Room and refresh pages before live validation.
 
 ## Iteration 604
 
@@ -13452,13 +13452,43 @@ Single noisy unittest runs reported by each step worker (after = final reviewed 
 - Mission API/link handlers now read published cache snapshots immediately; one coalesced daemon refresh per resolver performs optional EDSM work. Slow lookups no longer block a peer request. Existing TTL/backoff and cache limits remain; cache reads update LRU order in the synchronous resolver.
 - Pause waits occur in sleepers, including a zero-delay checkpoint before launch focus reads. Control/progress proxies retain cancellation checks but cannot freeze after focus confirmation. Regression changes focus at the pause boundary and proves no Select is sent.
 - Assassination missions remain visible with an automation-exclusion reason until issuing-station turn-in is modelled. Documentation uses platform-neutral TLS wording and restores the Next heading within the 20-line status limit.
-- Located existing untracked logs for c6007cf/f1c939b and explicitly associated each with its commit; regenerated archive includes both. Logs are ready for inclusion with the next scoped commit.
+- Added logs for c6007cf/f1c939b and explicitly associated each with its commit; regenerated archive includes both.
 - Added cache LRU/background-coalescing, pause/resume continuation, cargo clamping/missing capacity, Count/Amount and manual-land behavior tests. Removed brittle JS/CSS source assertions, renamed the shadowed variable and consolidated mission command fixtures.
 - Runtime server builder now requires a string local node identity; test-only server factory supplies its explicit default. Standalone tests assert node isolation.
 - Full suite passed: 1,509 tests, 7 skipped, 6.332s. Ruff and configured Pyright pass. Existing per-test runtime budget remains exceeded; timing report run separately.
 
+- Publishing verification: the isolated PR checkout passed 1486 tests (7 skipped) in 6.600s, Ruff and Pyright. An initial market-import timeout passed on subsequent runs.
+
 ## Follow-ups
 
-- Live validation pending after restart. No live game input, server restart, commit or push performed. Other standings/runtime edits remain preserved in this shared checkout.
+- Live validation pending after restart.
 
-Publishing verification: isolated PR #29 checkout passed 1486 tests (7 skipped) in 6.600s, Ruff and Pyright. An initial market-import timeout passed individually and on two full reruns. Timing remains over budget; database migrations/snapshots feature among the hotspots. Unrelated standings work was excluded.
+## Iteration 605
+
+- When: `2026-12-13 16:17`
+- Area: `control-room`
+- Title: `pause-input-and-coordinate-gates`
+- Source: [2026-12-13-16-17_control-room_pause-input-and-coordinate-gates.md](iteration-logs/2026-12-13-16-17_control-room_pause-input-and-coordinate-gates.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `pause-input-and-coordinate-gates`
+- Started: `2026-12-13 16:17`
+
+## Summary
+
+- Restore input pause safety and prevent landed Resume from using incomplete coordinate plans.
+
+## Changes
+
+- Control calls wait for resume even when arrival polling skips sleepers. A token pause generation invalidates launch-focus confirmation; the input gate rechecks focus and fails safely if the menu changed.
+- Landed Resume stays paused while coordinates are missing, with a named-system message.
+- Completed mission rows omit automation hints; background refresh documents dropped busy requests. Historical logs remove personal mission names and stale workspace notes.
+- Added zero-delay arrival input gating and launch focus revalidation regression tests.
+
+- Validation: full suite passed 1489 tests (7 skipped) in 6.724s; budget 1.0423s exceeded. Timing report run to identify hotspots.
+
+## Follow-ups
+
+- Live flight validation after restart remains pending.

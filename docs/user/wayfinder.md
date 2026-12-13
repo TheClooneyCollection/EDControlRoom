@@ -32,7 +32,7 @@ While the ship is in flight, the active list follows the backend's executing ord
 
 Refresh requests a new mission read even if a previous read is still in progress. The journal writer normally updates the mission database within five seconds, so a refresh made immediately after accepting a mission may need another refresh once that update arrives.
 
-Pause takes effect at the next safe wait boundary without changing the ship's flight state; an already-confirmed input may finish first. Launch waits before reading GuiFocus, so resuming cannot send a key using a pre-pause confirmation. Paused time is excluded from routine timeouts. Resume in flight keeps the destination. Stop after landing finishes the current destination while running (system-only stops finish at system arrival). If paused, either Stop cancels without resuming inputs.
+Pause takes effect at the next safe wait boundary without changing the ship's flight state; an input already dispatched may finish first. Launch waits before reading GuiFocus, so resuming cannot send a key using a pre-pause confirmation. Paused time is excluded from routine timeouts. Resume in flight keeps the destination. Stop after landing finishes the current destination while running (system-only stops finish at system arrival). If paused, either Stop cancels without resuming inputs.
 
 System-only stops also use the Wayfinder Resume button to refresh and replan after arrival; docking is not required. Station and settlement stops still require docking before a replacement route is accepted.
 
@@ -43,3 +43,5 @@ Jump counts are lower bounds based on straight-line distance and current laden r
 Fuel economy does not calculate fuel tonnes or change the galaxy map's routing settings. Select Economical routes in the game when desired. Cargo-adjusted estimates use a full fuel tank and do not predict unloading at future stops.
 
 Restart Control Room after installing this update so the standalone mission API receives the journal writer's stable node ID for location, mission and ship-range lookups.
+
+At a stop, Resume waits for a complete coordinate plan. If coordinates are missing, refresh and retry Resume after enrichment completes. If launch-menu focus changes during a pause, automation stops safely; confirm the menu before restarting.

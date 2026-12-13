@@ -5,6 +5,7 @@ from collections.abc import Callable
 from time import monotonic, sleep
 
 from edcr.actions import ActionDispatchResult
+from edcr.control_room.routine_runner import NoActiveRoutine, current_token
 from edcr.journal_events import (
     is_manual_launch_control_resumed_event,
     is_no_fire_zone_exited_event,
@@ -639,8 +640,12 @@ def _undock_until_undocked(
         return False
 
     def read_launch_status() -> ShipStatus | None:
-        # Pause before confirming focus, never between that confirmation and its key.
         sleeper(0)
+        try:
+            token = current_token()
+        except NoActiveRoutine:
+            token = None
+        generation = token.pause_generation if token is not None else 0
         # Status.json can be briefly empty while the game rewrites it.
         for attempt in range(11):
             try:
@@ -648,6 +653,25 @@ def _undock_until_undocked(
             except (OSError, json.JSONDecodeError):
                 status = None
             if status is not None:
+                if token is not None:
+                    confirmed_focus = status.gui_focus
+
+                    def recheck_after_pause(
+                        confirmed_focus: int | None = confirmed_focus,
+                    ) -> None:
+                        if token.pause_generation == generation:
+                            return
+                        fresh = read_status_fn()
+                        if (
+                            fresh is None
+                            or not fresh.flags.docked
+                            or fresh.gui_focus != confirmed_focus
+                        ):
+                            raise RuntimeError(
+                                "Launch menu changed while paused; restart the routine after confirming the menu"
+                            )
+
+                    token.input_guard = recheck_after_pause
                 return status
             if attempt < 10:
                 sleeper(0.1)

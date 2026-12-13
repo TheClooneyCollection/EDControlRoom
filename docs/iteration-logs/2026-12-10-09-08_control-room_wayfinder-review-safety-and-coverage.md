@@ -19,4 +19,4 @@
 
 ## Follow-ups
 
-- Restart Control Room and refresh pages before live validation. Unrelated standings/runtime edits and earlier untracked iteration logs were present/changed concurrently and have been preserved.
+- Restart Control Room and refresh pages before live validation.

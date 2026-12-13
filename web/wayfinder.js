@@ -228,6 +228,7 @@ field("route-resume").addEventListener("click", async () => {
     if (currentRoutine.mission_route_at_stop) {
       if (!await refreshNow()) throw new Error("Could not refresh missions; the route remains paused.");
       const stops = missionStops().map(({system, station, manual_landing}) => ({system, station, manual_landing}));
+      if (routePlan.missing.length) throw new Error(`Waiting for coordinates: ${routePlan.missing.join(", ")}. Refresh and Resume when available; route remains paused.`);
       await sendCommand("command.dispatch_mission_route", {stops, skip_delay: true, raw_command: "web replan and resume mission route"});
     } else {
       await sendCommand("command.submit_input", {raw_input: "resume", skip_delay: true});
