@@ -21,6 +21,7 @@ from edcr.control_room.server import (
     missions_api,
     pages,
     session_ws,
+    standings_api,
     time_model,
 )
 from edcr.control_room.server import route_compare as route_compare_api
@@ -49,6 +50,7 @@ from edcr.hub.protocol import (
     REQUEST_MARKET_PRICES,
     REQUEST_MEASURED,
     REQUEST_NEAREST_SERVICES,
+    REQUEST_STANDINGS,
     REQUEST_STATION_FACTS,
     REQUEST_STATION_TYPES,
     REQUEST_TIME_MODEL,
@@ -92,6 +94,7 @@ _ROUTE_ORDER = (
     "/travel",
     "/fleet-carrier",
     "/missions",
+    "/standings",
     "/wayfinder",
     "/config",
     "/api/route-compare",
@@ -109,6 +112,7 @@ _ROUTE_ORDER = (
     "/api/station-types",
     "/api/fleet-carriers",
     "/api/transport-missions",
+    "/api/standings",
     "/api/fleet-carrier-targets",
     "/api/eddn-routes",
     "/api/cheapest-markets",
@@ -231,6 +235,7 @@ def build_observer_server_app(
             REQUEST_CARRIER_NAMES: partial(markets_api.answer_carrier_names, ctx),
             REQUEST_STATION_TYPES: partial(markets_api.answer_station_types, ctx),
             REQUEST_FLEET_CARRIERS: partial(markets_api.answer_fleet_carriers, ctx),
+            REQUEST_STANDINGS: partial(standings_api.answer_standings, ctx),
             REQUEST_TRANSPORT_MISSIONS: partial(
                 missions_api.answer_transport_missions, ctx
             ),
@@ -274,6 +279,7 @@ def build_observer_server_app(
         *hub_api.register(ctx),
         *time_model.register(ctx),
         *missions_api.register(ctx),
+        *standings_api.register(ctx),
     ]
     order = {path: index for index, path in enumerate(_ROUTE_ORDER)}
     routes.sort(

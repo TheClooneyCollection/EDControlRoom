@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `473`
-- Latest generated iteration number: `606`
+- Generated iteration count: `482`
+- Latest generated iteration number: `615`
 
 ## Iteration 134
 
@@ -13402,6 +13402,184 @@ Single noisy unittest runs reported by each step worker (after = final reviewed 
 
 ## Iteration 603
 
+- When: `2026-12-07 08:55`
+- Area: `runtime`
+- Title: `inspect-rank-and-reputation-records`
+- Source: [2026-12-07-08-55___runtime____inspect-rank-and-reputation-records.md](iteration-logs/2026-12-07-08-55___runtime____inspect-rank-and-reputation-records.md)
+
+# Iteration Log
+
+- Area: `runtime`
+- Title: `inspect-rank-and-reputation-records`
+- Started: `2026-12-07 08:55`
+
+## Summary
+
+- Identified readable journal sources for rank and reputation standings.
+
+## Changes
+
+- Confirmed the local journal store retains the relevant raw events.
+
+## Follow-ups
+
+- Build Standings from journal snapshots and label stale or unavailable values.
+
+The `journal_event` table retains Rank, Progress, Reputation, Promotion and faction MyReputation bodies. Rank, Progress and Reputation are session snapshots. Location/FSDJump faction entries are observations at event time, not a live global roster. Status.json has no rank or reputation in the inspected snapshot.
+
+## Iteration 604
+
+- When: `2026-12-07 11:28`
+- Area: `control-room`
+- Title: `ship-standings-page`
+- Source: [2026-12-07-11-28_control-room_ship-standings-page.md](iteration-logs/2026-12-07-11-28_control-room_ship-standings-page.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `ship-standings-page`
+- Started: `2026-12-07 11:28`
+
+## Summary
+
+- Added SHIP / Standings on branch `codex/ship-standings`, branched from the existing mission-tracker-v2 checkout. No live server restart, deployment, game commands, commit or push.
+
+## Changes
+
+- `/standings` reuses the shared sidebar, topbar, session/token chips, banner, panels and history-table CSS. Ordered tables show superpower reputation bands/scores, current-system minor factions, named career/navy ranks and recorded percentage progress, then permit awards.
+- Authenticated `/api/standings` reads a single node's stored journal on the hub/standalone; peers request their own history from the hub. Unknown values remain unknown; system changes clear old factions; promotions discard the old rank's percentage; a changed Commander identity clears prior standings. Polls every 5 seconds with recorded timestamps, no-cache fetches and stale-data messaging on errors.
+- Permit awards come from MissionCompleted.PermitsAwarded. Current-system entries are bold; double-click or the keyboard/touch Nav button opens Controls with nav_system prefilled and preserves the node/token. No navigation command is sent automatically.
+- Full suite: 1482 tests in 10.014s, OK (7 skipped), above 1.0374s budget. Required timing report: 9.538s; slowest existing cases included destination-distance retry (0.222s), EDDN snapshot import (0.171s), migrations (0.143s), coordinate retry (0.132s). No unrelated timing optimization attempted. Ruff format/check and Pyright pass; JS syntax passes.
+- Offline Playwright checks pass for desktop plus widths 1024/768/390, escaping, current permit emphasis, retained rows/error warning, and double-click into Controls with no flight command. Local previews: artifacts/standings-desktop.png and standings-mobile.png. Permit interaction uses synthetic awards, to exercise the interaction independently of live history.
+
+## Permit-source findings
+
+- Inspected journal exports, local settings/cache files and readable installation logs/configuration. No complete owned-permit inventory was found.
+- Network timing logs show a request to the game-server permits resource, but contain no response payload or usable local inventory.
+- Frontier Journal Manual v38 documents PermitsAwarded, not a full permit snapshot: https://hosting.zaonce.net/community/journal/v38/Journal_Manual_v38.pdf (sections 8.22, 3.13, 15.1).
+- Community-maintained CAPI endpoint/profile documentation has no permit-list field: https://github.com/Athanasius/fd-api/blob/main/docs/FrontierDevelopments-CAPI-endpoints.md. No authenticated account API was queried.
+
+## Follow-ups
+
+- User asked whether the game records permits anywhere instead of choosing the optional manual-entry path. Retain clearly labeled recorded awards only; complete inventory remains unavailable from verified readable sources. No inferred rank-based permits or manual list added.
+- Restart the desired Control Room instance when ready to view the new route. Live in-game jump/promotion checks remain; offline and endpoint checks are complete.
+
+## Iteration 605
+
+- When: `2026-12-07 11:35`
+- Area: `control-room`
+- Title: `automatic-permit-tracking`
+- Source: [2026-12-07-11-35_control-room_automatic-permit-tracking.md](iteration-logs/2026-12-07-11-35_control-room_automatic-permit-tracking.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `automatic-permit-tracking`
+- Started: `2026-12-07 11:35`
+
+## Summary
+
+- Extended Standings permits to combine commander-confirmed systems, achieved-rank unlocks and journal awards. User explicitly authorized rank-based population and supplied confirmed permits.
+
+## Changes
+
+- Added commander-scoped confirmations in the journal database, separately from raw journal events and shared defaults.
+- Added edcr/permits.py and tools/confirm_permits.py. Explicit --db/--commander inputs; mode=rw refuses missing database. Confirmations survive restart and follow the Commander FID across nodes using that store, without leaking to other commanders. Existing stores remain readable without a GET performing schema writes.
+- Rank/Promotion unlock Federation systems at ranks 4/5/6/7/8/10; Empire at 4/7/10; career Elite unlocks Shinrarta Dezhra. Neither rank progress nor reputation grants a permit. CQC Elite is not treated as Prestige. MissionCompleted.PermitsAwarded continues to add awards. Case-insensitive merge; rows identify their source and retain current-system bolding/double-click Nav behavior.
+- Rules checked against NEWP https://newp.io/superpowerrank (updated October 2026) and https://elite-dangerous.fandom.com/wiki/Permits/Independent. Older Fuel Rats material disagrees on Hors/Summerland thresholds; used the current rank guide (Hors 10, Summerland 7).
+- Full suite: 1486 tests in 9.279s, OK (7 skipped), above the 1.0402s timing budget. Initial run caught the new tool's missing file-entrypoint import bootstrap, now fixed. Ruff/Pyright/JS checks and offline browser checks performed; updated preview exercises confirmed permits.
+
+## Follow-ups
+
+- No server restart, commit or push. Standings needs a server restart to load the new backend.
+- Confirmations are local hub/standalone runtime data, not peer journal outbox entries. A separate hub needs the same confirmed list entered in its journal store. See docs/user/standings.md.
+- No automatic discovery of non-journal special permits or permit expiry/revocation. Those require confirmation; no speculative eligibility from faction reputation or engineer access.
+
+## Follow-up UI adjustment
+- Permit rows now use five columns left-to-right: System, Permit type, Requirement, Status, Nav. Source and Recorded columns were removed; focused tests, lint, JS syntax, and offline browser checks pass.
+
+## Iteration 606
+
+- When: `2026-12-07 11:54`
+- Area: `control-room`
+- Title: `compact-permit-grid`
+- Source: [2026-12-07-11-54_control-room_compact-permit-grid.md](iteration-logs/2026-12-07-11-54_control-room_compact-permit-grid.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `compact-permit-grid`
+- Started: `2026-12-07 11:54`
+
+## Summary
+
+- Replaced the permit table with a plain system-name grid: five across on desktop, two on narrow screens. Removed column headings, extra fields, helper paragraph and Nav buttons.
+
+## Changes
+
+- Double-click still prefills Controls Nav; Enter provides keyboard access. Current system stays bold. Backend permit tracking unchanged. Offline browser checks pass for layout, escaping, current-system emphasis and double-click navigation.
+- Full suite passes: 1486 tests in 9.292s (7 skipped); timing remains above the repository budget and the required timing report was run. JavaScript syntax and diff checks pass.
+
+## Follow-ups
+
+- Refresh Standings to load the new frontend layout.
+
+## Iteration 607
+
+- When: `2026-12-07 19:33`
+- Area: `control-room`
+- Title: `standings-pr-copy`
+- Source: [2026-12-07-19-33_control-room_standings-pr-copy.md](iteration-logs/2026-12-07-19-33_control-room_standings-pr-copy.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `standings-pr-copy`
+- Started: `2026-12-07 19:33`
+
+## Summary
+
+- Removed helper text under Reputation and Ranks; factions now says Current System standings followed by the current system. Added the requested permit double-click destination hint.
+
+## Changes
+
+- Preparing a separate Standings PR against codex/mission-tracker-v2, which is still open as PR 29. Only Standings code/docs and this chat's December 7 logs are included; older pending notes and mixed runtime status changes remain local.
+- Final full suite passes: 1486 tests in 9.535s (7 skipped), above the 1.0402s budget. Ruff format/check, Pyright, JS syntax and offline browser checks pass. Documented the session-start limitation for rank progress and reputation.
+
+## Follow-ups
+
+- Live game/session reload checks remain; no server restart requested. Confirmed permit runtime data stays in the local journal database and is not part of Git.
+
+## Iteration 608
+
+- When: `2026-12-10 09:04`
+- Area: `control-room`
+- Title: `commander-standings-review-fixes`
+- Source: [2026-12-10-09-04_control-room_commander-standings-review-fixes.md](iteration-logs/2026-12-10-09-04_control-room_commander-standings-review-fixes.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `commander-standings-review-fixes`
+- Started: `2026-12-10 09:04`
+
+## Summary
+
+- Fixed cross-node commander standings and preserved returning commanders' historical permit awards.
+
+## Changes
+
+- Events are attributed to the FID active on each originating node at event time and combined chronologically for the selected node's latest commander. Unknown identities remain node-local, with no retroactive assignment or name-based account merging.
+- Generalised the three requested historic logs; regenerated archive removes the copied personal values and installation paths. Standings now has a short top status bullet; displaced M31 detail is archived and status stays at 20 lines.
+- Added regression coverage for cross-node promotions/progress/awards, A/B/A identity switches, unidentified history isolation, CLI missing-database refusal, existing-store writes, and direct-file bootstrap from outside the repo.
+- Focused Standings tests, Ruff and Pyright pass. The final isolated PR branch ran 1497 tests successfully (7 skipped); the earlier failures came from unrelated mission/Wayfinder edits in the shared checkout and did not reproduce on the PR branch. Full-suite runtime remains above the repository's timing target.
+
+## Follow-ups
+
+- Keep user-specific runtime evidence out of repository documentation; confirmations remain local to the journal database.
+
+## Iteration 609
+
 - When: `2026-12-10 09:08`
 - Area: `control-room`
 - Title: `wayfinder-review-safety-and-coverage`
@@ -13430,7 +13608,36 @@ Single noisy unittest runs reported by each step worker (after = final reviewed 
 
 - Restart Control Room and refresh pages before live validation.
 
-## Iteration 604
+## Iteration 610
+
+- When: `2026-12-10 09:14`
+- Area: `control-room`
+- Title: `standings-review-nits`
+- Source: [2026-12-10-09-14_control-room_standings-review-nits.md](iteration-logs/2026-12-10-09-14_control-room_standings-review-nits.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `standings-review-nits`
+- Started: `2026-12-10 09:14`
+
+## Summary
+
+- Reviewed Standings identity, permit evidence, API errors, and navigation behavior.
+
+## Changes
+
+- Added permit evidence labels and touch navigation; kept rank-derived entries explicitly inferred.
+- Preserved known FID across Name-only Commander records and added name-only and confirmation-switch coverage.
+- Clarified unavailable and unknown-node API results, disabled peer response caching, and covered SQLite errors and input validation.
+- Documented database-only confirmation storage and corrected earlier iteration-log structure.
+
+## Follow-ups
+
+- Summerland stays at Baron pending an authoritative game statement: a first-hand Baron award report agrees with NEWP while an older Fuel Rats table lists Lord.
+- Full suite validation remains affected by unrelated mission and undock edits in the shared checkout.
+
+## Iteration 611
 
 - When: `2026-12-10 20:55`
 - Area: `control-room`
@@ -13463,7 +13670,35 @@ Single noisy unittest runs reported by each step worker (after = final reviewed 
 
 - Live validation pending after restart.
 
-## Iteration 605
+## Iteration 612
+
+- When: `2026-12-13 12:45`
+- Area: `control-room`
+- Title: `standings-empty-history-and-permit-evidence`
+- Source: [2026-12-13-12-45_control-room_standings-empty-history-and-permit-evidence.md](iteration-logs/2026-12-13-12-45_control-room_standings-empty-history-and-permit-evidence.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `standings-empty-history-and-permit-evidence`
+- Started: `2026-12-13 12:45`
+
+## Summary
+
+- Clarified empty Standings history and preserved journal evidence when permits are also confirmed.
+
+## Changes
+
+- A 404 from `/api/standings` now clears old standings and displays the API's no-events detail as an empty state; other API errors also display their detail.
+- Journal permit awards retain their recorded date and requirement when a manual confirmation names the same system. Confirmations still establish a permit when no award exists.
+- Updated the earlier iteration log with the final passing branch test result and moved the displaced M31 status block beneath the archive introduction.
+- Full isolated branch suite: 1498 tests, OK (7 skipped); Ruff, Pyright and JavaScript syntax checks pass. The timing report remains above the repository target.
+
+## Follow-ups
+
+- Current all-node journal replay was reported at about 50 ms for roughly 92k rows. If the hub store grows substantially, consider FID-node filtering or caching by max rowid; no performance change was needed now.
+
+## Iteration 613
 
 - When: `2026-12-13 16:17`
 - Area: `control-room`
@@ -13493,7 +13728,7 @@ Single noisy unittest runs reported by each step worker (after = final reviewed 
 
 - Live flight validation after restart remains pending.
 
-## Iteration 606
+## Iteration 614
 
 - When: `2026-12-15 22:56`
 - Area: `control-room`
@@ -13519,3 +13754,31 @@ Single noisy unittest runs reported by each step worker (after = final reviewed 
 ## Follow-ups
 
 - Verify late launch and pause during station clearance in flight.
+
+## Iteration 615
+
+- When: `2026-12-15 23:18`
+- Area: `control-room`
+- Title: `synthetic-standings-fixtures-and-rebase`
+- Source: [2026-12-15-23-18_control-room_synthetic-standings-fixtures-and-rebase.md](iteration-logs/2026-12-15-23-18_control-room_synthetic-standings-fixtures-and-rebase.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `synthetic-standings-fixtures-and-rebase`
+- Started: `2026-12-15 23:18`
+
+## Summary
+
+- Replaced Standings fixture values with plainly synthetic examples and refreshed the PR base.
+
+## Changes
+
+- Changed the rank/progress/reputation fixture to illustrative 12/34/56 values with matching Harmless/Cadet/Friendly assertions, and replaced the user-like manually confirmed permit name with an example name.
+- Tracked journal permit awards explicitly so manual confirmations preserve their award details without depending on display copy.
+- Rebuilt the Standings PR history so the older fixture values are not in its ancestry; rebased onto the current mission-tracker PR head and regenerated the iteration archive.
+- The rebased suite passed 1514 tests (7 skipped); the required timing report passed but remains above the repository's per-test runtime target.
+
+## Follow-ups
+
+- If PR #29 receives further commits, rebase Standings onto its final head before landing.

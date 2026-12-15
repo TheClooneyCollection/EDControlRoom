@@ -8,6 +8,7 @@ const AUTH_QUERY_PARAMETER_NAME = WEB_CONFIG.authQueryParameterName || "access_t
 const SERVER_DEFAULT_ACCESS_TOKEN = WEB_CONFIG.defaultAccessToken || "";
 const ACTIVITY_LIMIT = 80;
 const queryParams = new URLSearchParams(window.location.search);
+if (queryParams.has("node")) window.EDCRNode.choose(queryParams.get("node") || "");
 const queryAccessToken = queryParams.get(AUTH_QUERY_PARAMETER_NAME) || queryParams.get("access_token") || "";
 const cachedAccessToken = window.localStorage.getItem(TOKEN_STORAGE_KEY) || "";
 let accessToken = queryAccessToken || cachedAccessToken || SERVER_DEFAULT_ACCESS_TOKEN;
@@ -402,4 +403,11 @@ document.querySelectorAll("button[data-stop-now]").forEach((button) => {
 document.getElementById("toggle-instant").addEventListener("click", () => {
   submitInput(`instant ${currentRoutine.instant_mode ? "off" : "on"}`, { skipDelay: true });
 });
+const prefilledSystem = queryParams.get("nav_system");
+if (prefilledSystem) {
+  const input = document.getElementById("nav-system");
+  input.value = prefilledSystem;
+  input.focus();
+  input.scrollIntoView({ block: "center" });
+}
 connectWebsocket();

@@ -4,6 +4,10 @@ Prepend displaced older status blocks from `docs/status/control-room.md` here.
 
 Legacy pre-split global status history remains in `../../status-archive.md`.
 
+## Archived 2026-12-15
+
+- M31 codebase health part 2 is built (plan 0031): server modules log under their own `__name__`, pages link tokens.css and components.css directly (haul-ui.css is gone), `tests/builders.py` and `tests/control_room_harness.py` hold shared test setup, and test_control_room.py is split into eight feature files. Validate converted pages visually in a browser.
+
 ## Restored 2026-12-10 — displaced Missions and surface-marker handoff
 
 Recovered from `3f600aa^:docs/status/control-room.md`; this records the historical state before Wayfinder replaced the bullet.
