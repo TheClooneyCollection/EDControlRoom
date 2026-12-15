@@ -23,7 +23,6 @@ class CancelToken:
         self._paused_at: float | None = None
         self._paused_seconds = 0.0
         self.pause_generation = 0
-        self.input_guard: Callable[[], None] | None = None
 
     def cancel(self) -> None:
         self.event.set()

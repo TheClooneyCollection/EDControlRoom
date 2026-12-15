@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `472`
-- Latest generated iteration number: `605`
+- Generated iteration count: `473`
+- Latest generated iteration number: `606`
 
 ## Iteration 134
 
@@ -13492,3 +13492,30 @@ Single noisy unittest runs reported by each step worker (after = final reviewed 
 ## Follow-ups
 
 - Live flight validation after restart remains pending.
+
+## Iteration 606
+
+- When: `2026-12-15 22:56`
+- Area: `control-room`
+- Title: `scope-launch-focus-to-key`
+- Source: [2026-12-15-22-56_control-room_scope-launch-focus-to-key.md](iteration-logs/2026-12-15-22-56_control-room_scope-launch-focus-to-key.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `scope-launch-focus-to-key`
+- Started: `2026-12-15 22:56`
+
+## Summary
+
+- Late Undocked events no longer leave a launch-menu check on the next flight input.
+
+## Changes
+
+- Worker controls scope pause revalidation to each launch key and clear it even on failure. Docking uses the supplied controls without importing Control Room.
+- Resume retries transient status rewrites and stops before input if focus cannot be confirmed. Updated the Wayfinder guide and tooltip.
+- Tests cover both late-event paths, subsequent throttle after pause, changed focus, and transient and persistent JSON errors. Ruff and Pyright passed. Full suite ran 1490 tests with 7 skips and no failures in 8.311s, over the 1.043s target.
+
+## Follow-ups
+
+- Verify late launch and pause during station clearance in flight.

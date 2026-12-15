@@ -107,6 +107,42 @@ def make_progress(app: WorkerHost) -> Callable[[str], None]:
     return progress
 
 
+class ControlProxy(CancellationProxy):
+    """Keep a launch confirmation local to the single call it protects."""
+
+    def __init__(self, controls: ProgressShipControls) -> None:
+        super().__init__(controls, self._gate_input)
+        self._confirmation: tuple[int, Callable[[], None]] | None = None
+
+    @property
+    def pause_generation(self) -> int:
+        return current_token().pause_generation
+
+    def confirmed_press(
+        self,
+        press: Callable[[], ActionDispatchResult],
+        generation: int,
+        recheck: Callable[[], None],
+    ) -> ActionDispatchResult:
+        self._confirmation = (generation, recheck)
+        try:
+            return press()
+        finally:
+            self._confirmation = None
+
+    def _gate_input(self) -> None:
+        token = current_token()
+        confirmation = self._confirmation
+        while True:
+            token.wait_until_resumed()
+            raise_if_worker_cancelled()
+            if confirmation is None or confirmation[0] == token.pause_generation:
+                return
+            generation = token.pause_generation
+            confirmation[1]()
+            confirmation = (generation, confirmation[1])
+
+
 def make_controls(
     app: WorkerHost, progress_fn: Callable[[str], None]
 ) -> ProgressShipControls:
@@ -114,15 +150,7 @@ def make_controls(
         app._controls, progress_fn, verbose=app._verbose_controls
     )
 
-    def gate_input() -> None:
-        token = current_token()
-        token.wait_until_resumed()
-        raise_if_worker_cancelled()
-        guard, token.input_guard = token.input_guard, None
-        if guard is not None:
-            guard()
-
-    return CancellationProxy(controls, gate_input)
+    return ControlProxy(controls)
 
 
 def make_watcher(app: WorkerHost) -> Any:

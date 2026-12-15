@@ -5,7 +5,6 @@ from collections.abc import Callable
 from time import monotonic, sleep
 
 from edcr.actions import ActionDispatchResult
-from edcr.control_room.routine_runner import NoActiveRoutine, current_token
 from edcr.journal_events import (
     is_manual_launch_control_resumed_event,
     is_no_fire_zone_exited_event,
@@ -639,43 +638,47 @@ def _undock_until_undocked(
                     return True
         return False
 
+    # Standalone controls have no pause gate. Worker controls supply both
+    # the generation and a dispatch method that checks it after resuming.
+    confirmed_press = getattr(controls, "confirmed_press", None)
+    generation = 0
+
     def read_launch_status() -> ShipStatus | None:
+        nonlocal generation
         sleeper(0)
-        try:
-            token = current_token()
-        except NoActiveRoutine:
-            token = None
-        generation = token.pause_generation if token is not None else 0
-        # Status.json can be briefly empty while the game rewrites it.
+        generation = getattr(controls, "pause_generation", 0)
+        return read_with_retry()
+
+    def read_with_retry() -> ShipStatus | None:
         for attempt in range(11):
             try:
                 status = read_status_fn()
             except (OSError, json.JSONDecodeError):
                 status = None
             if status is not None:
-                if token is not None:
-                    confirmed_focus = status.gui_focus
-
-                    def recheck_after_pause(
-                        confirmed_focus: int | None = confirmed_focus,
-                    ) -> None:
-                        if token.pause_generation == generation:
-                            return
-                        fresh = read_status_fn()
-                        if (
-                            fresh is None
-                            or not fresh.flags.docked
-                            or fresh.gui_focus != confirmed_focus
-                        ):
-                            raise RuntimeError(
-                                "Launch menu changed while paused; restart the routine after confirming the menu"
-                            )
-
-                    token.input_guard = recheck_after_pause
                 return status
             if attempt < 10:
                 sleeper(0.1)
         return None
+
+    def launch_key(
+        press: Callable[[], ActionDispatchResult], focus: int
+    ) -> ActionDispatchResult:
+        if confirmed_press is None:
+            return press()
+
+        def recheck() -> None:
+            fresh = read_with_retry()
+            if fresh is None:
+                raise RuntimeError(
+                    "Cannot confirm launch menu after pause: Status.json unavailable"
+                )
+            if not fresh.flags.docked or fresh.gui_focus != focus:
+                raise RuntimeError(
+                    "Launch menu changed while paused; restart the routine after confirming the menu"
+                )
+
+        return confirmed_press(press, generation, recheck)
 
     def failure(
         action: str, reason: str
@@ -722,7 +725,7 @@ def _undock_until_undocked(
                 break
             if attempt == 10:
                 return menu_failure("UI_Back", status)
-            dispatch = controls.ui_back()
+            dispatch = launch_key(controls.ui_back, status.gui_focus)
             if dispatch.status != "ok":
                 return RoutineResult(
                     action="UI_Back",
@@ -751,7 +754,7 @@ def _undock_until_undocked(
     blocked = menu_failure("UI_Down", read_launch_status())
     if blocked is not None:
         return blocked
-    dispatch = controls.ui_down()
+    dispatch = launch_key(controls.ui_down, 0)
     if dispatch.status != "ok":
         return RoutineResult(
             action="UI_Down",
@@ -765,7 +768,7 @@ def _undock_until_undocked(
     if blocked is not None:
         return blocked
     attempt_count += 1
-    launch_dispatch = controls.ui_select()
+    launch_dispatch = launch_key(controls.ui_select, 0)
     if launch_dispatch.status != "ok":
         return RoutineResult(
             action="UI_Select",
@@ -799,7 +802,7 @@ def _undock_until_undocked(
                     return blocked
                 if action == "UI_Select":
                     attempt_count += 1
-                dispatch = press()
+                dispatch = launch_key(press, 0)
                 if dispatch.status != "ok":
                     return RoutineResult(
                         action=action,

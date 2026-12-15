@@ -32,7 +32,7 @@ While the ship is in flight, the active list follows the backend's executing ord
 
 Refresh requests a new mission read even if a previous read is still in progress. The journal writer normally updates the mission database within five seconds, so a refresh made immediately after accepting a mission may need another refresh once that update arrives.
 
-Pause takes effect at the next safe wait boundary without changing the ship's flight state; an input already dispatched may finish first. Launch waits before reading GuiFocus, so resuming cannot send a key using a pre-pause confirmation. Paused time is excluded from routine timeouts. Resume in flight keeps the destination. Stop after landing finishes the current destination while running (system-only stops finish at system arrival). If paused, either Stop cancels without resuming inputs.
+Pause blocks the next key press or wait. An input already dispatched may finish first. The ship keeps its current flight state. If you pause between a launch menu check and its key press, Resume checks GuiFocus again before sending that key. Paused time is excluded from routine timeouts. Resume in flight keeps the destination. Stop after landing finishes the current destination while running (system-only stops finish at system arrival). If paused, either Stop cancels without resuming inputs.
 
 System-only stops also use the Wayfinder Resume button to refresh and replan after arrival; docking is not required. Station and settlement stops still require docking before a replacement route is accepted.
 
