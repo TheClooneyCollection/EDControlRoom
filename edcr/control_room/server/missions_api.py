@@ -20,6 +20,8 @@ from edcr.hub.protocol import (
     LinkReply,
 )
 from edcr.ship_range import loadout_jump_range_for_cargo
+from edcr.ship_types import ship_pad_size
+from edcr.sourcing_markets import station_markets
 from edcr.system_coordinates import cached_system_coordinates
 from edcr.transport_missions import read_transport_missions
 
@@ -40,6 +42,26 @@ def answer_transport_missions(ctx: ServerContext, body: Any) -> LinkReply:
     node_id = body.get("node_id")
     if node_id is not None and (not isinstance(node_id, str) or not node_id.strip()):
         return LinkReply(400, {"detail": "node_id must be a nonempty string"})
+    if "market_station" in body:
+        system, station = body.get("market_system"), body["market_station"]
+        if not all(
+            isinstance(value, str) and 0 < len(value) <= 200
+            for value in (system, station)
+        ):
+            return LinkReply(400, {"detail": "Expected a system and station name"})
+        try:
+            return LinkReply(
+                200,
+                {
+                    "markets": station_markets(
+                        ctx.market_database_file,
+                        [],
+                        {"origin": system, "origin_station": station},
+                    )
+                },
+            )
+        except sqlite3.Error as exc:
+            return LinkReply(503, {"detail": f"Cannot read market prices: {exc}"})
     cargo_tonnes = body.get("cargo_tonnes")
     if cargo_tonnes is not None and (
         isinstance(cargo_tonnes, bool)
@@ -51,7 +73,9 @@ def answer_transport_missions(ctx: ServerContext, body: Any) -> LinkReply:
     if ctx.journal_events_file is None or not ctx.journal_events_file.exists():
         return LinkReply(200, {"missions": []})
     try:
-        db = sqlite3.connect(f"file:{ctx.journal_events_file}?mode=ro", uri=True)
+        db = sqlite3.connect(
+            Path(ctx.journal_events_file).resolve().as_uri() + "?mode=ro", uri=True
+        )
     except sqlite3.Error as exc:
         return LinkReply(503, {"detail": f"Cannot read the journal events: {exc}"})
     try:
@@ -66,6 +90,13 @@ def answer_transport_missions(ctx: ServerContext, body: Any) -> LinkReply:
                 for mission in missions
                 if str(mission.get("status") or "").startswith("Active")
             }
+            names.update(
+                str(m["issuer_system"])
+                for m in missions
+                if m.get("issuer_system")
+                and m.get("mission_type") == "Sourcing"
+                and str(m.get("status")).startswith("Active")
+            )
             names.add(str(route_estimate.get("origin") or ""))
             points = route_estimate["coordinates"]
             missing = sorted(
@@ -97,6 +128,11 @@ def answer_transport_missions(ctx: ServerContext, body: Any) -> LinkReply:
             {
                 "missions": missions,
                 "ship_estimate": ship,
+                "markets": station_markets(
+                    ctx.market_database_file, missions, route_estimate
+                )
+                if body.get("sourcing")
+                else {},
                 "route_estimate": route_estimate,
             },
         )
@@ -176,6 +212,7 @@ def _mission_ship_estimate(
         cargo_mass = float(cargo_tonnes)
     estimate = loadout_jump_range_for_cargo(loadout, cargo_tonnes=cargo_mass)
     return {
+        "required_pad": ship_pad_size(str(loadout.get("Ship") or "")),
         "cargo_tonnes": cargo_mass,
         "cargo_mass_source": "live Cargo.json manifest"
         if manifest_mass
@@ -201,11 +238,18 @@ def _route_estimate(
         for mission in missions
         if str(mission.get("status") or "").startswith("Active")
     }
+    system_names.update(
+        str(m["issuer_system"])
+        for m in missions
+        if m.get("issuer_system")
+        and m.get("mission_type") == "Sourcing"
+        and str(m.get("status")).startswith("Active")
+    )
     origin = ""
     origin_station = ""
     if node_id:
         row = journal_db.execute(
-            "SELECT body FROM journal_event WHERE node_id=? AND event IN ('Location','FSDJump','CarrierJump') ORDER BY timestamp DESC, file DESC, line DESC LIMIT 1",
+            "SELECT body FROM journal_event WHERE node_id=? AND event IN ('Location','Docked','FSDJump','CarrierJump') ORDER BY timestamp DESC, file DESC, line DESC LIMIT 1",
             (node_id,),
         ).fetchone()
         if row:
@@ -288,6 +332,16 @@ async def transport_missions_endpoint(
     auth_failure = ctx.require_http_auth(request)
     if auth_failure is not None:
         return auth_failure
+    if "market_station" in request.query_params:
+        target = {
+            key: request.query_params.get(key, "")
+            for key in ("market_system", "market_station")
+        }
+        if ctx.peer_link is not None:
+            return await ctx.ask_hub(REQUEST_TRANSPORT_MISSIONS, target)
+        return link_reply_response(
+            await asyncio.to_thread(answer_transport_missions, ctx, target)
+        )
     cargo_tonnes: float | None = None
     cargo_tonnes_raw = request.query_params.get("cargo_tonnes")
     if cargo_tonnes_raw is not None:
@@ -309,6 +363,8 @@ async def transport_missions_endpoint(
     resolve_coordinates = request.query_params.get("resolve_coordinates") == "1"
     if ctx.peer_link is not None:
         body: dict[str, Any] = {"node_id": node_id}
+        if request.query_params.get("sourcing") == "1":
+            body["sourcing"] = True
         if resolve_coordinates:
             body["resolve_coordinates"] = True
         if cargo_tonnes is not None:
@@ -326,6 +382,7 @@ async def transport_missions_endpoint(
                 "node_id": node_id,
                 "cargo_tonnes": cargo_tonnes,
                 "resolve_coordinates": resolve_coordinates,
+                "sourcing": request.query_params.get("sourcing") == "1",
             },
         )
     )

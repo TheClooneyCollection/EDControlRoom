@@ -1,5 +1,6 @@
 import { createSessionConnection, sessionUrl } from "./lib/socket.js";
 import { escapeHtml } from "./lib/dom.js";
+import {sourceMissions, legTrade} from "./lib/mission-sourcing.js";
 import { planMissionStops } from "./lib/mission-planner.js";
 import { missionExclusion, isPlanetaryMission } from "./lib/mission-eligibility.js";
 import { executingStops, stopKey } from "./lib/mission-route-view.js";
@@ -26,14 +27,26 @@ let shipEstimate = null;
 let routeEstimate = { origin: null, origin_station: null, coordinates: {}, station_distances_ls: {} };
 let routePlan = {distance: null, jumps: null, missing: [], exact: false};
 let cargoTonnes = null;
+let shipState = {};
+let markets = {};
+let shopping = {actions:[],notes:[],tradeSpace:0};
+let revision = 0;
+async function lookupCommodity(commodity,system,radius,name) {
+  const params = new URLSearchParams({commodity, system, radius_ly:String(radius), min_supply:"1", nearest:"1", carriers:field("source-carriers").value === "1"?"1":"0", commodity_name:name});
+  window.EDCRNode.addTo(params);
+  if (token) params.set(AUTH_PARAM,token);
+  const response=await fetch("/api/cheapest-markets?"+params,{cache:"no-store"});
+  if (!response.ok) throw new Error("Market lookup failed");
+  return response.json();
+}
 let cargoRefreshTimer = null;
 let currentRoutine = { routine_active: false, active_routine_name: null, haul_paused: false, haul_pause_requested: false };
 let commandSequence = 1;
 
 
-function missionStops() {
+function missionStops(rows = null) {
   const seen = new Map();
-  for (const mission of activeMissions) {
+  for (const mission of rows || [...activeMissions, ...shopping.actions]) {
     if (missionExclusion(mission)) continue;
     const system = String(mission.destination_system || "").trim();
     const station = String(mission.destination_station || mission.destination_settlement || "").trim();
@@ -46,18 +59,60 @@ function missionStops() {
   }
   routePlan = planMissionStops([...seen.values()], routeEstimate,
     Number(shipEstimate?.laden_jump_range_ly), field("route-mode").value || "fastest");
+  if (!rows && shopping.returns?.length) {
+    const stops = routePlan.stops;
+    for (const {mission,home,pickupIds} of shopping.returns) {
+      const lastPickup = stops.reduce((last,s,i)=>pickupIds.includes(stopKey(s)) ? i : last,-1);
+      let visit = stops.find((s,i)=>i>lastPickup && stopKey(s)===stopKey(home));
+      const handIn = {...mission,name:"Return "+mission.commodity+" · "+mission.name,destination_system:home.system,destination_station:home.station};
+      if (!visit) {
+        visit = {...home,missions:[],manual_landing:false};
+        const point = s => routeEstimate.coordinates?.[s?.system?.toLowerCase()];
+        const dist = (a,b) => Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+        const homePoint = point(home);
+        let best = Infinity, insert = stops.length;
+        for (let i=lastPickup+1; homePoint && i<=stops.length; i++) {
+          const before = point(i ? stops[i-1] : {system:routeEstimate.origin});
+          const after = point(stops[i]);
+          if (!before || (i<stops.length && !after)) continue;
+          const extra = dist(before,homePoint) + (after ? dist(homePoint,after)-dist(before,after) : 0);
+          if (extra<best) { best=extra; insert=i; }
+        }
+        stops.splice(insert,0,visit);
+      }
+      visit.missions.push(handIn);
+    }
+    let previous = routeEstimate.coordinates?.[routeEstimate.origin?.toLowerCase()];
+    let total = 0, jumps = 0;
+    for (const stop of stops) {
+      const point = routeEstimate.coordinates?.[stop.system.toLowerCase()];
+      if (!point && !routePlan.missing.includes(stop.system)) routePlan.missing.push(stop.system);
+      const ly = point && previous ? Math.hypot(point.x-previous.x,point.y-previous.y,point.z-previous.z) : null;
+      stop.estimated_leg_ly = ly===null ? null : Number(ly.toFixed(2));
+      stop.estimated_jumps = ly!==null && shipEstimate?.laden_jump_range_ly>0 ? Math.ceil(ly/shipEstimate.laden_jump_range_ly) : null;
+      total+=ly || 0; jumps+=stop.estimated_jumps || 0; previous=point;
+    }
+    routePlan.distance=routePlan.missing.length ? null : Number(total.toFixed(2));
+    routePlan.jumps=routePlan.missing.length || !shipEstimate?.laden_jump_range_ly ? null : jumps;
+    routePlan.exact=false;
+  }
   return routePlan.stops;
 }
 
 function renderRoute() {
-  field("route-exclusions").innerHTML = activeMissions.filter(missionExclusion).map(mission =>
+  const excluded = activeMissions.filter(m=>m.mission_type !== "Sourcing" && missionExclusion(m));
+  text("shopping",shopping.notes.join(" · "));
+  field("route-exclusions").innerHTML = excluded.map(mission =>
     `<li>${escapeHtml(mission.name || String(mission.mission_id))} — ${escapeHtml(missionExclusion(mission))}</li>`).join("");
-  field("route-excluded").hidden = !activeMissions.some(missionExclusion);
+  field("route-excluded").hidden = !excluded.length;
   const planned = missionStops();
   const active = currentRoutine.routine_active && currentRoutine.active_routine_name === "mission_route";
   const landedPreview = active && currentRoutine.haul_paused && currentRoutine.mission_route_at_stop;
   const stops = active && !landedPreview ? executingStops(currentRoutine.mission_route_stops || [], planned,
     routeEstimate, Number(shipEstimate?.laden_jump_range_ly)) : planned;
+  const trade = legTrade(markets,{system:routeEstimate.origin || "",station:routeEstimate.origin_station || ""},stops[0],shopping.tradeSpace,shopping.credits,shopping.reservedStock);
+  const dockedTrade = (!shipState.status || shipState.status === "in_station") ? trade : "";
+  text("leg-trade",dockedTrade); field("leg-trade").hidden = !dockedTrade;
   const included = new Set(stops.map(stopKey));
   const pendingStops = active && !landedPreview ? planned.filter(stop => !included.has(stopKey(stop))) : [];
   const pending = pendingStops.length;
@@ -100,6 +155,7 @@ function renderRoute() {
 }
 
 function renderCargoManifest(ship) {
+  shipState = ship;
   const inventory = Array.isArray(ship?.cargo_inventory) ? ship.cargo_inventory : [];
   const items = inventory.filter((item) => item && typeof item === "object").map((item) => ({
     name: String(item.Name_Localised || item.Name || "Unknown cargo"),
@@ -142,6 +198,8 @@ async function refreshNow() {
 
 async function loadMissionData() {
   const params = new URLSearchParams();
+  const requestRevision = ++revision;
+  params.set("sourcing","1");
   params.set("resolve_coordinates", "1");
   window.EDCRNode.addTo(params);
   if (token) params.set(AUTH_PARAM, token);
@@ -151,10 +209,27 @@ async function loadMissionData() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
     const missions = payload.missions || [];
+    if (requestRevision !== revision) return false;
     shipEstimate = payload.ship_estimate || null;
     routeEstimate = payload.route_estimate || { origin: null, origin_station: null, coordinates: {}, station_distances_ls: {} };
     text("cargo-current-range", shipEstimate?.laden_jump_range_ly == null ? "—" : `${shipEstimate.laden_jump_range_ly} Ly`);
     activeMissions = missions.filter((mission) => String(mission.status || "").startsWith("Active"));
+    const freshMarkets = payload.markets || {};
+    const result = await sourceMissions({missions:activeMissions, estimate:routeEstimate, markets:freshMarkets, ship:shipState,
+      carriers:field("source-carriers").value === "1",lookup:lookupCommodity,pad:shipEstimate?.required_pad || "L", ordered:missionStops(activeMissions)});
+    if (requestRevision !== revision) return false;
+    shopping = result; markets = freshMarkets;
+    const underway = currentRoutine.active_routine_name === "mission_route" && !currentRoutine.mission_route_at_stop;
+    const next = underway ? currentRoutine.mission_route_stops?.[0] : missionStops()[0];
+    if (next?.station && result.tradeSpace > 0 && !freshMarkets[stopKey(next)] && routeEstimate.origin_station) {
+      params.set("market_system",next.system);
+      params.set("market_station",next.station);
+      try {
+        const prices = await fetch("/api/transport-missions?"+params,{cache:"no-store"});
+        if (prices.ok) Object.assign(freshMarkets,(await prices.json()).markets);
+      } catch { /* Optional trade needs both markets. */ }
+      if (requestRevision !== revision) return false;
+    }
     renderRoute();
     return true;
   } catch (error) {
@@ -210,6 +285,7 @@ field("save-token").addEventListener("click", () => {
   connect();
   refreshNow();
 });
+field("source-carriers").addEventListener("change",refreshNow);
 field("refresh").addEventListener("click", refreshNow);
 field("route-mode").value = "fastest";
 field("route-mode").addEventListener("change", renderRoute);

@@ -27,6 +27,7 @@ class CheapestQuery:
     include_carriers: bool
     use_spansh: bool
     limit: int  # 50
+    nearest: bool = False
 
 
 @dataclass(frozen=True)
@@ -93,6 +94,7 @@ def parse_cheapest_query(
         _toggle(params, "carriers", "0"),
         _toggle(params, "spansh", "1"),
         50,
+        _toggle(params, "nearest", "0"),
     )
 
 
@@ -261,9 +263,20 @@ def merge_offers(
         previous = merged.get(offer.market_id)
         if previous is None or offer.updated_at > previous.updated_at:
             merged[offer.market_id] = offer
-    return sorted(_flag_prices(list(merged.values())), key=_offer_order)[
-        : query.limit
-    ], len(merged)
+    order = (
+        (
+            lambda offer: (
+                offer.distance_ly if offer.distance_ly is not None else math.inf,
+                offer.buy_price,
+                offer.market_id,
+            )
+        )
+        if query.nearest
+        else _offer_order
+    )
+    return sorted(_flag_prices(list(merged.values())), key=order)[: query.limit], len(
+        merged
+    )
 
 
 def cheapest_payload(

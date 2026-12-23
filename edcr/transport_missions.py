@@ -9,6 +9,12 @@ from typing import Any
 
 _EVENTS = (
     "MissionAccepted",
+    "Docked",
+    "Location",
+    "FSDJump",
+    "CarrierJump",
+    "Undocked",
+    "CargoDepot",
     "MissionRedirected",
     "MissionCompleted",
     "MissionFailed",
@@ -76,13 +82,24 @@ def read_transport_missions(
     failed_ids_by_node: dict[str, set[int]] = {}
     snapshot_stamp_by_node: dict[str, float] = {}
     status_stamp_by_node: dict[str, dict[int, float]] = {}
+    docks = {}
     for source_node, row_stamp, event_name, body in rows:
         missions = missions_by_node.setdefault(source_node, {})
         try:
             event = json.loads(body)
         except (TypeError, ValueError):
             continue
+        if event_name in {"Docked", "Location", "FSDJump", "CarrierJump", "Undocked"}:
+            if event_name == "Docked" or event.get("Docked") is True:
+                docks[source_node] = (event.get("StarSystem"), event.get("StationName"))
+            else:
+                docks.pop(source_node, None)
+            continue
         mission_id = event.get("MissionID")
+        if event_name == "CargoDepot":
+            if mission_id in missions and isinstance(event.get("ItemsDelivered"), int):
+                missions[mission_id]["delivered"] = event["ItemsDelivered"]
+            continue
         if event_name == "Missions":
             active = event.get("Active")
             if isinstance(active, list):
@@ -160,6 +177,9 @@ def read_transport_missions(
                 or event.get("Name")
                 or "Transport mission",
                 "mission_type": mission_type,
+                "issuer_system": docks.get(source_node, (None, None))[0],
+                "issuer_station": docks.get(source_node, (None, None))[1],
+                "commodity_key": event.get("Commodity"),
                 # Don't infer requested mass from reward or total ship cargo.
                 "cargo_tonnes": _positive_number(
                     event.get("Count") or event.get("Amount")

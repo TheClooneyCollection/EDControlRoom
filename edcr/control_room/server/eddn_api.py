@@ -69,6 +69,7 @@ from edcr.station_services import (
     query_hub_services,
     services_payload,
 )
+from edcr.system_coordinates import cached_system_coordinates
 
 logger = logging.getLogger(__name__)
 
@@ -461,7 +462,11 @@ def answer_cheapest_markets(ctx: ServerContext, body: Any) -> LinkReply:
         for snapshot in markets_api.read_recent_markets(ctx)
         for item in market_items(snapshot)
     }
-    name = names.get(query.commodity, query.commodity.title())
+    name = (
+        names.get(query.commodity)
+        or body.get("commodity_name")
+        or query.commodity.title()
+    )
     now = time.time()
     spansh, count, errors = [], None, []
     try:
@@ -496,7 +501,24 @@ def answer_cheapest_markets(ctx: ServerContext, body: Any) -> LinkReply:
             errors.append(str(exc) or type(exc).__name__)
     offers, total = merge_offers(hub, spansh, query, hidden_markets)
     result = CheapestResult(offers, hidden, count, "; ".join(errors), total)
-    return LinkReply(200, cheapest_payload(result, query, name, now=now))
+    payload = cheapest_payload(result, query, name, now=now)
+    if query.nearest:
+        points = {
+            name: hub_system_coordinates(ctx.market_database_file, name)
+            for name in {o.system_name for o in offers}
+        }
+        cached = cached_system_coordinates(
+            [name for name, point in points.items() if point is None]
+        )
+        for offer in payload["offers"]:
+            name = offer["system_name"]
+            point = points[name]
+            offer["point"] = (
+                dict(zip(("x", "y", "z"), point, strict=False))
+                if point
+                else cached.get(name.casefold())
+            )
+    return LinkReply(200, payload)
 
 
 async def cheapest_markets_endpoint(
@@ -578,6 +600,8 @@ async def cheapest_markets_endpoint(
         "carriers": str(int(query.include_carriers)),
         "spansh": str(int(query.use_spansh)),
     }
+    if query.nearest:
+        body.update(nearest="1", commodity_name=params.get("commodity_name", ""))
     if ctx.peer_link is not None:
         return await ctx.ask_hub(REQUEST_CHEAPEST_MARKETS, body)
     return link_reply_response(

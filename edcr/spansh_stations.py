@@ -95,6 +95,8 @@ def spansh_search_body(query: CheapestQuery, commodity_name: str) -> dict[str, A
         "page": 0,
     }
     if query.reference_system:
+        if query.nearest:
+            body["sort"] = [{"distance": {"direction": "asc"}}]
         body["reference_system"] = query.reference_system
         if query.radius_ly is not None:
             filters["distance"] = {"min": 0, "max": query.radius_ly}

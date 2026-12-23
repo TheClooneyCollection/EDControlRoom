@@ -30,6 +30,39 @@ def line(number: int, event: str, **values: object) -> JournalLine:
 
 
 class TransportMissionTests(unittest.TestCase):
+    def test_new_source_at_second_station_retains_issuer_and_depot_progress(self):
+        self.store.add(
+            "node-a",
+            "Journal.log",
+            [
+                line(1, "Docked", StarSystem="Sol", StationName="A"),
+                line(
+                    2,
+                    "MissionAccepted",
+                    MissionID=7,
+                    Name="Mission_Collect",
+                    Commodity="Gold",
+                    Count=10,
+                ),
+                line(3, "Undocked", StationName="A"),
+                line(4, "Docked", StarSystem="Sirius", StationName="B"),
+                line(
+                    5,
+                    "MissionAccepted",
+                    MissionID=8,
+                    Name="Mission_Collect",
+                    Commodity="Gold",
+                    Count=20,
+                ),
+                line(6, "CargoDepot", MissionID=7, ItemsDelivered=4),
+            ],
+        )
+        first, second = read_transport_missions(self.db, "node-a")
+        self.assertEqual((first["issuer_station"], first["delivered"]), ("A", 4))
+        self.assertEqual(
+            (second["issuer_system"], second["issuer_station"]), ("Sirius", "B")
+        )
+
     def test_count_precedes_amount_with_falsy_count_fallback(self):
         for index, (count, amount, expected) in enumerate(
             ((5, 8, 5), (0, 8, 8), (None, 8, 8), (False, 8, 8), (0, 0, None)), 1
