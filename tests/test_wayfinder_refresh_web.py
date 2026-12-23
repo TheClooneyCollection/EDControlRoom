@@ -49,7 +49,7 @@ const reply = missions => ({ ok: true, json: async () => ({ missions,
   route_estimate: { origin: "Tum", origin_station: "Station B", coordinates: {
     tum: { x: 0, y: 0, z: 0 }, old: { x: 20, y: 0, z: 0 },
     new: { x: 2, y: 0, z: 0 },
-  }, station_distances_ls: {} },
+  }, station_distances_ls: {}, neutron_systems: ["new"] },
   markets: {
     ["tum\0station b"]: {prices:{tea:{buy:3,stock:20},gold:{buy:90,stock:15}}},
     ["new\0gateway"]: {prices:{palladium:{buy:20,stock:8},tea:{sell:10,demand:15},gold:{sell:100,demand:1}}},
@@ -71,6 +71,8 @@ requests[1].resolve(reply([
 await clicked;
 const displayed = get("route-stops").innerHTML;
 assert.match(displayed, /New courier/);
+assert.match(displayed, /New \(Neutron Star\)<\/span>/);
+assert.doesNotMatch(displayed, /Old \(Neutron Star\)/);
 assert.match(displayed, /Buy 8 t of Palladium/);
 assert.ok(displayed.indexOf("Buy 8 t") < displayed.indexOf("Return Palladium"));
 assert.match(get("leg-trade").textContent,/Buy 12 t of Tea.*84 Cr/);

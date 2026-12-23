@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `486`
-- Latest generated iteration number: `619`
+- Generated iteration count: `488`
+- Latest generated iteration number: `621`
 
 ## Iteration 134
 
@@ -13880,3 +13880,59 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 
 - Replace Inara setup, search and comparison instructions with the EDDN haul workflow and shared profit calculation.
 - Remove obsolete screenshots and scratch probe references. Keep the peer timeout for slow hub reads.
+
+## Iteration 620
+
+- When: `2026-12-23 23:16`
+- Area: `control-room`
+- Title: `wayfinder-neutron-star-label`
+- Source: [2026-12-23-23-16_control-room_wayfinder-neutron-star-label.md](iteration-logs/2026-12-23-23-16_control-room_wayfinder-neutron-star-label.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `wayfinder-neutron-star-label`
+- Started: `2026-12-23 23:16`
+
+## Summary
+
+- Added Wayfinder `<System> (Neutron Star) - N missions` labels on `feat/wayfinder-neutron-star-label`.
+
+## Changes
+
+- EDSM bodies lookup checks primary and secondary stars, rejects wrong-system responses, caches results for one day and failures for five minutes, and bounds memory to 512 systems. Background lookups use at most four concurrent requests.
+- Mission API returns confirmed neutron system names for active destinations, sourcing issuers and origin, including systems with locally known coordinates. Hub owns peer enrichment. Labels are display-only; no routing or jump-range changes.
+- Regression coverage: primary/secondary stars, white dwarfs, unavailable data, cache expiry/bounds, API enrichment and rendered Wayfinder labels.
+- Full suite: 1,518 tests in 13.337 s, OK (7 skipped), using plain Windows TEMP/TMP to avoid sandbox-path SQLite URI failures. Pyright: zero errors. Runtime exceeds the 1.0626 s repository budget; timing report also passed (13.597 s); slowest were existing snapshot/migration and permit CLI tests (0.261 s and 0.237 s).
+
+## Follow-ups
+
+- Restart the serving hub/standalone and refresh Wayfinder after background lookup completes. Live EDSM validation remains pending; this session cannot resolve external API DNS.
+- EDSM coverage is incomplete: no label does not prove absence. Newly chosen sourcing pickup systems outside the API's mission/issuer/origin set are not enriched yet.
+- Existing uncommitted work was preserved. Feature remains uncommitted; this session cannot write Git metadata.
+
+## Iteration 621
+
+- When: `2026-12-24 10:10`
+- Area: `control-room`
+- Title: `publish-wayfinder-neutron-label`
+- Source: [2026-12-24-10-10_control-room_publish-wayfinder-neutron-label.md](iteration-logs/2026-12-24-10-10_control-room_publish-wayfinder-neutron-label.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `publish-wayfinder-neutron-label`
+- Started: `2026-12-24 10:10`
+
+## Summary
+
+- Isolated the neutron-star label on main b010997, preserving newer sourcing and mission handling.
+
+## Changes
+
+- Transferred lookup, API, display and regression coverage. Documented incomplete coverage.
+- Ruff, Pyright and Node syntax passed using the existing project environment. Windows ran 1,508 tests in 6.452 s with 7 skipped.
+
+## Follow-ups
+
+- Above the 1.056 s budget. Timing report passed in 6.208 s with snapshot import and permit CLI startup slowest. Live Wayfinder verification remains pending.

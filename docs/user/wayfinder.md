@@ -4,6 +4,8 @@ The Missions sidebar section has two pages. Overview shows active and completed 
 
 ## Plan a route
 
+Wayfinder adds **(Neutron Star)** beside a system name when EDSM lists a primary or secondary neutron star. Refresh after the background lookup finishes. An unlabelled stop may have incomplete data. The label leaves route order and jump estimates unchanged.
+
 Wayfinder starts from the selected ship's current system. Fastest is selected whenever the page opens. It minimises estimated jumps using current cargo mass, then total system-to-system distance. Fuel economy is optional and minimises total distance as a fuel-saving approximation.
 
 The planner compares complete routes for up to 12 destination systems. Larger sets use an approximate search. Multiple mission destinations in one system are kept together. Their distance from the arrival star provides an approximate local order.

@@ -21,6 +21,7 @@ from edcr.hub.protocol import (
     REQUEST_TRANSPORT_MISSIONS,
     LinkReply,
 )
+from edcr.neutron_stars import cached_neutron_systems
 from edcr.recent_markets import market_items
 from edcr.ship_range import loadout_jump_range_for_cargo
 from edcr.ship_types import ship_pad_size
@@ -36,6 +37,7 @@ class MissionRouteEstimate(TypedDict):
     origin_station: str | None
     coordinates: dict[str, dict[str, float]]
     station_distances_ls: dict[str, float]
+    neutron_systems: list[str]
 
 
 def _named_station_markets(
@@ -116,6 +118,7 @@ def answer_transport_missions(ctx: ServerContext, body: Any) -> LinkReply:
                 and str(m.get("status")).startswith("Active")
             )
             names.add(str(route_estimate.get("origin") or ""))
+            route_estimate["neutron_systems"] = cached_neutron_systems(sorted(names))
             points = route_estimate["coordinates"]
             missing = sorted(
                 name for name in names if name and name.casefold() not in points
@@ -339,6 +342,7 @@ def _route_estimate(
         "origin_station": origin_station or None,
         "coordinates": points,
         "station_distances_ls": station_distances,
+        "neutron_systems": [],
     }
 
 

@@ -735,6 +735,10 @@ class TransportMissionTests(unittest.TestCase):
 
                 with (
                     patch(
+                        "edcr.control_room.server.missions_api.cached_neutron_systems",
+                        return_value=["borr"],
+                    ) as neutron_lookup,
+                    patch(
                         "edcr.control_room.server.missions_api._route_estimate",
                         side_effect=estimate,
                     ),
@@ -761,6 +765,10 @@ class TransportMissionTests(unittest.TestCase):
                     lookup.assert_not_called()
                     params["resolve_coordinates"] = "1"
                     first = client.get("/api/transport-missions", params=params).json()
+                    self.assertEqual(
+                        first["route_estimate"]["neutron_systems"], ["borr"]
+                    )
+                    self.assertIn("Borr", neutron_lookup.call_args.args[0])
                     self.assertEqual(
                         first["route_estimate"]["station_distances_ls"],
                         {
