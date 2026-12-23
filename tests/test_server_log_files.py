@@ -43,9 +43,7 @@ class ServerLogFilesTests(unittest.TestCase):
             try:
                 log_uvicorn_to_files(log_server_to_file(server_log), access_log)
 
-                logging.getLogger("edcr.hub").warning(
-                    "Inara access check detected in headless mode"
-                )
+                logging.getLogger("edcr.hub").warning("Station lookup timed out")
                 logging.getLogger("uvicorn.error").error(
                     "Exception in ASGI application"
                 )
@@ -65,7 +63,7 @@ class ServerLogFilesTests(unittest.TestCase):
             server_text = server_log.read_text(encoding="utf-8")
             access_text = access_log.read_text(encoding="utf-8")
             self.assertIn(
-                "WARNING edcr.hub: Inara access check detected in headless mode",
+                "WARNING edcr.hub: Station lookup timed out",
                 server_text,
             )
             self.assertIn(

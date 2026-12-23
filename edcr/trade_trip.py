@@ -9,10 +9,9 @@ Nothing is guessed: a missing input leaves the trip time unknown and names what 
 from __future__ import annotations
 
 import math
-import re
 import sqlite3
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
@@ -20,7 +19,6 @@ from edcr.eddn.routes import SURFACE_TYPES, TimeModel, jump_count, round_trip_s
 from edcr.recent_markets import MarketSnapshot
 
 Coords = tuple[float, float, float]
-_LS_DISTANCE = re.compile(r"(\d+(?:\.\d+)?)\s*ls", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -93,11 +91,11 @@ def gather_facts(
         station=station,
         system=system,
         coords=coords,
-        coords_source=coords_source,  # type: ignore[arg-type]
+        coords_source=coords_source,
         dist_ls=dist_ls,
-        dist_ls_source=dist_source,  # type: ignore[arg-type]
+        dist_ls_source=dist_source,
         station_type=station_type,
-        station_type_source=type_source,  # type: ignore[arg-type]
+        station_type_source=type_source,
     )
 
 
@@ -144,16 +142,6 @@ def estimate_trip(
         trip_s=round(trip_s) if trip_s is not None else None,
         missing=tuple(missing),
     )
-
-
-def with_inara_dist_ls(facts: StationFacts, inara_distance: object) -> StationFacts:
-    """Inara's own distance from the star (such as "1,234 Ls"), only where no other source had one."""
-    if facts.dist_ls is not None or not isinstance(inara_distance, str):
-        return facts
-    match = _LS_DISTANCE.fullmatch(inara_distance.strip().replace(",", ""))
-    if match is None:
-        return facts
-    return replace(facts, dist_ls=float(match.group(1)), dist_ls_source="inara")
 
 
 def route_profit_per_hour(
@@ -267,8 +255,7 @@ def _ended_within(row: dict[str, Any], since: datetime | None, until: datetime) 
 
 
 def store_lookup(db: sqlite3.Connection) -> FactLookup:
-    """The market store's station row (by market id, else by station and system name, as for an Inara
-    route, which has no market id) and system coordinates (by address, else name).
+    """The market store's station row (by market id, else by station and system name) and system coordinates (by address, else name).
 
     An unreadable store (such as one mid-migration) knows nothing, so the next source answers.
     """

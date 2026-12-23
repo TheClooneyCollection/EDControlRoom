@@ -17,7 +17,7 @@ from edcr.control_room.protocol.data_messages import (
 )
 from edcr.control_room.protocol.events import ActivityLogEntry
 from edcr.control_room_state import ControlRoomState
-from edcr.inara.trade_routes import TradeRoute
+from edcr.trade_route import TradeRoute
 
 
 class ControlRoomDataMessagesTests(unittest.TestCase):

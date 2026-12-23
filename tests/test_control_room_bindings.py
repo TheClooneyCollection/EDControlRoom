@@ -24,8 +24,8 @@ from edcr.control_room.models import (
 )
 from edcr.control_room_state import CommandHistoryEntry
 from edcr.haul_config import DEFAULT_HAUL_CONFIG_PATH
-from edcr.inara.trade_routes import TradeRoute, TradeRouteSearchResult
 from edcr.routines import RoutineResult
+from edcr.trade_route import TradeRoute
 from edcr.tts import AnnouncementId
 from tests.builders import (
     make_runtime_context as _make_context,
@@ -653,63 +653,6 @@ manual_landing = true
 
         output = "\n".join(self.app.logged)
         self.assertIn("Haul config file not found", output)
-
-    def test_haul_search_reports_missing_system_when_current_unknown(self) -> None:
-        self.app._controls = object()
-
-        self.app._cmd_haul("search", raw_command="haul search")
-
-        self.assertIn("haul search needs a system name", "\n".join(self.app.logged))
-
-    def test_haul_search_url_fetches_directly(self) -> None:
-        self.app._controls = object()
-        self.app._run_in_thread = lambda fn: fn()
-
-        result = TradeRouteSearchResult(
-            system_name="Praea Euq AK-A d25",
-            query_url="https://inara.cz/elite/market-traderoutes/?ps1=Praea+Euq+AK-A+d25&pi10=460",
-            searched_at="2026-06-22T11:00:00Z",
-            routes=(
-                TradeRoute(
-                    index=1,
-                    from_station="Savitskaya Orbital",
-                    from_system="TSONGORIS",
-                    to_station="Scully-Power Station",
-                    to_system="IX",
-                ),
-            ),
-        )
-        url = (
-            "https://inara.cz/elite/market-traderoutes/?ps1=Praea+Euq+AK-A+d25"
-            "&pi10=460&pi2=500&pi5=8&pi3=3&pi9=500&pi4=1&pi7=5000&pi12=5000&pi8=1&pi14=0&pi15=0&pi1=4"
-        )
-
-        with (
-            patch(
-                "edcr.control_room.routines_haul.search_trade_routes",
-                return_value=result,
-            ),
-            patch(
-                "edcr.control_room.routines_haul.save_haul_search_config"
-            ) as save_defaults,
-        ):
-            self.app._cmd_haul(
-                f"search url {url}", raw_command=f"haul search url {url}"
-            )
-
-        self.assertEqual(self.app._trade_routes.system_name, "Praea Euq AK-A d25")
-        self.assertEqual(self.app._saved_state.history[-1].params["mode"], "search")
-        self.assertEqual(
-            self.app._saved_state.history[-1].params["near_system"],
-            "Praea Euq AK-A d25",
-        )
-        self.assertEqual(
-            self.app._saved_state.history[-1].params["order_by"],
-            "best_profit_per_hour_estimate",
-        )
-        self.assertEqual(
-            save_defaults.call_args.args[0]["max_route_distance_ly"], "500"
-        )
 
     def test_haul_start_dispatches_selected_trade_route(self) -> None:
         route = TradeRoute(

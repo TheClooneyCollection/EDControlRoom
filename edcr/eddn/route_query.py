@@ -17,7 +17,7 @@ from edcr.eddn.routes import (
     find_routes,
     load_route_market_selection,
 )
-from edcr.inara.trade_routes import parse_surface_stations
+from edcr.trade_route import parse_surface_stations
 
 DEFAULT_ROUTE_JUMPS = 4
 DEFAULT_LADEN_JUMP_RANGE_LY = 17.2
@@ -198,7 +198,7 @@ def _carriers_open_only(raw: str) -> bool:
 
 
 def _include_surface(raw: str) -> bool:
-    # The page sends yes/no; haul_search.toml uses Inara's choices such as `yes_with_odyssey`.
+    # The page sends yes/no; haul_search.toml uses choices such as `yes_with_odyssey`.
     choice = parse_surface_stations(raw, default="no")
     return _flag(raw) if choice is None else choice != "no"
 

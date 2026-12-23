@@ -5,7 +5,6 @@ description = "Elite Dangerous control-room and routine tooling"
 requires-python = ">=3.12"
 dependencies = [
   "httpx>=0.28",
-  "playwright>=1.53",
   "PyYAML>=6.0",
   "pyobjc-framework-Quartz>=12.1; sys_platform == 'darwin'",
   "rich>=14.0",
@@ -41,7 +40,6 @@ ignore = ["E501"]
 "edcr/control_room/backend.py" = ["UP040"]
 "edcr/control_room/haul_tracking.py" = ["B905"]
 "edcr/control_room/server/serve.py" = ["E731"]
-"edcr/inara/trade_routes.py" = ["B007"]
 "edcr/market_snapshot.py" = ["UP035"]
 "edcr/platform/input/base.py" = ["B027"]
 "edcr/state.py" = ["UP028"]
@@ -84,7 +82,6 @@ ignore = ["E501"]
 "tools/probe_gui_focus.py" = ["E402"]
 "tools/run_routine.py" = ["E402"]
 "tools/scratch/scratch_control_room_remote.py" = ["E402"]
-"tools/scratch/scratch_inara_trade_routes.py" = ["E402"]
 "tools/scratch/scratch_market.py" = ["E402", "E741"]
 "tools/set_binding.py" = ["E402"]
 "tools/setup_piper.py" = ["E402"]

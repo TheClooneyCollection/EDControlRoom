@@ -48,7 +48,6 @@ NODE_ACTIONS = frozenset({"/api/command", "/api/stop", "/api/input-timing"})
 # Session commands that search or plot and can take minutes; the rest answer at once.
 SLOW_COMMANDS = frozenset(
     {
-        "command.search_haul_routes",
         "command.dispatch_route_all_in_one",
         "command.dispatch_spansh_route",
     }

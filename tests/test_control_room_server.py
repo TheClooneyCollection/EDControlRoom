@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-import asyncio
 import logging
 import tempfile
 import threading
 import unittest
 import warnings
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -59,7 +58,6 @@ from edcr.control_room.server.pages import (
 from edcr.control_room.server.session_ws import _handle_session_message
 from edcr.control_room.server.sink import DataHydrateFanoutSink, ServerActivityLogSink
 from edcr.control_room.server.state import ControlRoomServerState
-from edcr.inara.trade_routes import TradeRoute, TradeRouteSearchResult
 from edcr.routing.route_cache import RouteRequestKey
 from edcr.routing.types import Route, RouteWaypoint, SpanshMetadata
 from edcr.runtime import RuntimeContext
@@ -1648,7 +1646,7 @@ class ControlRoomServerTests(unittest.TestCase):
         )
         self.assertEqual((bad.status_code, bad_window.status_code), (400, 400))
 
-    def test_haul_trips_estimates_edcr_profit_per_hour_beside_inara_for_the_flown_ship(
+    def test_haul_trips_estimates_edcr_profit_per_hour_for_the_flown_ship(
         self,
     ) -> None:
         from edcr.eddn.routes import TimeModel
@@ -1657,7 +1655,7 @@ class ControlRoomServerTests(unittest.TestCase):
 
         def ardent(market_id: int, station: str, system: str) -> PartialFacts:
             return (
-                PartialFacts(station_type="Orbis")
+                PartialFacts(dist_ls=1080.0, station_type="Orbis")
                 if station == "Alpha Port"
                 else PartialFacts()
             )
@@ -1704,7 +1702,6 @@ class ControlRoomServerTests(unittest.TestCase):
                         "StationType": "Coriolis",
                         "DistFromStarLS": 500.0,
                     },
-                    # Alpha's coordinates only: its distance comes from Inara's row and its type from Ardent.
                     {
                         "event": "FSDJump",
                         "timestamp": "2026-11-10T10:40:00Z",
@@ -1740,7 +1737,6 @@ class ControlRoomServerTests(unittest.TestCase):
                 **route,
                 "to_station": "Nowhere",
                 "to_system": "Void",
-                "to_station_distance": "-",
             }
             with TestClient(app) as client:
                 url = "/api/haul-trips?access_token=secret-token"
@@ -1759,19 +1755,18 @@ class ControlRoomServerTests(unittest.TestCase):
             time_model=TimeModel(),
         )
         trip, missing = found["trips"]
-        # The store's 500 Ls wins over Inara's 999; Inara's 1,080 fills what no other source knows.
+        self.assertEqual(set(trip), {*asdict(expected), "profit_per_hour"})
         self.assertEqual(
             (trip["jumps"], trip["missing"], trip["trip_s"]), (2, [], expected.trip_s)
         )
         self.assertEqual(
             trip["profit_per_hour"], round(4_000_000 * 3600 / expected.trip_s)
         )
-        self.assertEqual(
-            (trip["inara_profit_per_hour"], trip["inara_trip_s"]), (48_000_000, 300)
-        )
         self.assertIsNone(missing["trip_s"])
         self.assertIsNone(missing["profit_per_hour"])
         self.assertIn("Void coordinates", missing["missing"])
+        # Imported distance text cannot fill a missing station fact.
+        self.assertIn("Nowhere distance from star", missing["missing"])
         self.assertEqual(
             found["ship"],
             {
@@ -2280,208 +2275,6 @@ class ControlRoomServerTests(unittest.TestCase):
         self.assertEqual(search_response.status_code, 404)
         self.assertEqual(start_response.status_code, 404)
 
-    def test_active_operator_search_haul_routes_returns_serialized_routes(self) -> None:
-        broker = InMemoryObserverSessionBroker()
-        observer = broker.register_observer("bridge-ipad")
-        result = TradeRouteSearchResult(
-            system_name="Sol",
-            query_url="https://inara.cz/elite/market-traderoutes/?ps1=Sol",
-            searched_at="2026-07-04T08:00:00Z",
-            routes=(
-                TradeRoute(
-                    index=1,
-                    from_station="Galileo",
-                    from_system="Sol",
-                    to_station="Irkutsk",
-                    to_system="Alioth",
-                    source_buy_commodity="Agronomic Treatment",
-                    target_buy_commodity="Gold",
-                    from_station_distance="510 ls",
-                    to_station_distance="1,200 ls",
-                    route_distance="221.34 ly",
-                    profit_per_trip="43.1m",
-                    profit_per_hour="88.3m",
-                ),
-                TradeRoute(
-                    index=2,
-                    from_station="Galileo",
-                    from_system="Sol",
-                    to_station="Jameson Memorial",
-                    to_system="Shinrarta Dezhra",
-                    source_buy_commodity="Silver",
-                ),
-            ),
-        )
-
-        with (
-            patch(
-                "edcr.control_room.server.haul_search.search_trade_routes",
-                return_value=result,
-            ) as search,
-            patch(
-                "edcr.control_room.server.haul_search.save_haul_search_config"
-            ) as save_defaults,
-        ):
-            response = _handle_session_message(
-                {
-                    "message_type": "command.search_haul_routes",
-                    "message_id": "message-search",
-                    "payload": {
-                        "origin": "Sol",
-                        "destination": "Alioth",
-                        "cargo_capacity": "784",
-                        "max_route_distance_ly": "500 ly",
-                        "max_station_distance_ls": "Any",
-                        "metric": "Profit / trip",
-                    },
-                },
-                session_id=observer.session_id,
-                client_role="active_operator",
-                command_handler=None,
-                broker=broker,
-                data_provider=_base_data_read_model,
-            )
-
-        self.assertEqual(response["message_type"], "response.success")
-        self.assertEqual(response["correlation_message_id"], "message-search")
-        result_payload = response["payload"]["result"]
-        self.assertEqual(result_payload["route_count"], 1)
-        self.assertEqual(result_payload["unfiltered_route_count"], 2)
-        self.assertTrue(result_payload["station_carrier_only"])
-        self.assertEqual(
-            result_payload["routes"][0]["source_buy_commodity"], "Agronomic Treatment"
-        )
-        search.assert_called_once()
-        self.assertEqual(search.call_args.args, ("Sol",))
-        self.assertEqual(
-            search.call_args.kwargs["query_params"],
-            {
-                "use_surface_stations": "no",
-                "cargo_capacity": "784",
-                "max_route_distance_ly": "500",
-                "max_station_distance_ls": "any",
-                "order_by": "best_profit",
-            },
-        )
-        save_defaults.assert_called_once()
-        self.assertEqual(
-            save_defaults.call_args.args[0]["max_route_distance_ly"], "500"
-        )
-        self.assertEqual(
-            save_defaults.call_args.args[0]["max_station_distance_ls"], "any"
-        )
-        self.assertEqual(save_defaults.call_args.kwargs["exclude"], ("cargo_capacity",))
-
-    def test_search_haul_routes_passes_the_surface_station_choice_to_inara(
-        self,
-    ) -> None:
-        broker = InMemoryObserverSessionBroker()
-        observer = broker.register_observer("bridge-ipad")
-        result = TradeRouteSearchResult(
-            system_name="Sol", query_url="", searched_at="", routes=()
-        )
-
-        def search(surface: str) -> dict[str, object]:
-            return _handle_session_message(
-                {
-                    "message_type": "command.search_haul_routes",
-                    "message_id": "message-search",
-                    "payload": {"origin": "Sol", "use_surface_stations": surface},
-                },
-                session_id=observer.session_id,
-                client_role="active_operator",
-                command_handler=None,
-                broker=broker,
-                data_provider=_base_data_read_model,
-            )
-
-        with (
-            patch(
-                "edcr.control_room.server.haul_search.search_trade_routes",
-                return_value=result,
-            ) as inara,
-            patch("edcr.control_room.server.haul_search.save_haul_search_config"),
-        ):
-            response = search("yes_exclude_odyssey")
-            invalid = search("sometimes")
-
-        self.assertEqual(
-            inara.call_args.kwargs["query_params"]["use_surface_stations"],
-            "yes_exclude_odyssey",
-        )
-        self.assertFalse(response["payload"]["result"]["station_carrier_only"])
-        self.assertEqual(
-            response["payload"]["result"]["use_surface_stations"], "yes_exclude_odyssey"
-        )
-        self.assertEqual(invalid["message_type"], "response.error")
-        self.assertEqual(inara.call_count, 1)
-
-    def test_connected_observer_search_haul_routes_is_allowed(self) -> None:
-        broker = InMemoryObserverSessionBroker()
-        observer = broker.register_observer("bridge-ipad")
-
-        with (
-            patch("edcr.control_room.server.haul_search.search_trade_routes") as search,
-            patch("edcr.control_room.server.haul_search.save_haul_search_config"),
-        ):
-            search.return_value = TradeRouteSearchResult(
-                system_name="Sol",
-                query_url="https://inara.cz/elite/market-traderoutes/?ps1=Sol",
-                searched_at="2026-07-04T08:00:00Z",
-                routes=(),
-            )
-            response = _handle_session_message(
-                {
-                    "message_type": "command.search_haul_routes",
-                    "message_id": "message-search-observer",
-                    "payload": {"origin": "Sol"},
-                },
-                session_id=observer.session_id,
-                client_role="observer",
-                command_handler=None,
-                broker=broker,
-                data_provider=_base_data_read_model,
-            )
-
-        self.assertEqual(response["message_type"], "response.success")
-        self.assertEqual(response["correlation_message_id"], "message-search-observer")
-        self.assertEqual(response["payload"]["result"]["route_count"], 0)
-
-    def test_search_haul_routes_says_how_to_pass_inaras_access_check(self) -> None:
-        from edcr.inara.trade_routes import InaraAccessCheck
-
-        broker = InMemoryObserverSessionBroker()
-        observer = broker.register_observer("web-haul")
-        with (
-            patch(
-                "edcr.control_room.server.haul_search.search_trade_routes",
-                side_effect=InaraAccessCheck("check"),
-            ),
-            patch("edcr.control_room.server.haul_search.save_haul_search_config"),
-            self.assertLogs("edcr.control_room.server.haul_search", level="WARNING"),
-        ):
-            response = _handle_session_message(
-                {
-                    "message_type": "command.search_haul_routes",
-                    "message_id": "m1",
-                    "payload": {"origin": "Sol"},
-                },
-                session_id=observer.session_id,
-                client_role="active_operator",
-                command_handler=None,
-                broker=broker,
-                data_provider=_base_data_read_model,
-            )
-
-        self.assertEqual(response["message_type"], "response.error")
-        self.assertEqual(response["payload"]["error_code"], "inara_access_check")
-        message = response["payload"]["error_message"]
-        self.assertIn("Inara asked for an access check", message)
-        self.assertIn(
-            "scratch_inara_trade_routes.py --show-browser 'https://inara.cz/", message
-        )
-        self.assertIn("ps1=Sol", message)
-
     def test_select_trade_route_stores_route_for_future_hydrate(self) -> None:
         broker = InMemoryObserverSessionBroker()
         observer = broker.register_observer("web-haul")
@@ -2558,7 +2351,7 @@ class ControlRoomServerTests(unittest.TestCase):
         )
         self.assertIsNone(hydrate["payload"]["running_trade_route"])
 
-    def test_websocket_search_and_dispatch_haul_commands(self) -> None:
+    def test_websocket_dispatch_haul_commands(self) -> None:
         def _receive_until_response(
             websocket, correlation_id: str
         ) -> dict[str, object]:
@@ -2579,103 +2372,45 @@ class ControlRoomServerTests(unittest.TestCase):
             broker=broker,
             auth=SharedAccessTokenAuth("secret-token"),
         )
-        result = TradeRouteSearchResult(
-            system_name="Sol",
-            query_url="https://inara.cz/elite/market-traderoutes/?ps1=Sol",
-            searched_at="2026-07-04T08:00:00Z",
-            routes=(
-                TradeRoute(
-                    index=1,
-                    from_station="Galileo",
-                    from_system="Sol",
-                    to_station="Irkutsk",
-                    to_system="Alioth",
-                    source_buy_commodity="Agronomic Treatment",
-                    route_distance="221.34 ly",
-                    profit_per_hour="88.3m",
-                ),
-            ),
-        )
+        with TestClient(app) as client:
+            with client.websocket_connect(
+                "/session?client_name=web-haul&access_token=secret-token"
+            ) as websocket:
+                websocket.receive_json()
+                websocket.receive_json()
 
-        search_ran_outside_event_loop = False
-
-        def fake_search_trade_routes(*args, **kwargs):
-            nonlocal search_ran_outside_event_loop
-            try:
-                asyncio.get_running_loop()
-            except RuntimeError:
-                search_ran_outside_event_loop = True
-            return result
-
-        with (
-            patch(
-                "edcr.control_room.server.haul_search.search_trade_routes",
-                side_effect=fake_search_trade_routes,
-            ),
-            patch("edcr.control_room.server.haul_search.save_haul_search_config"),
-        ):
-            with TestClient(app) as client:
-                with client.websocket_connect(
-                    "/session?client_name=web-haul&access_token=secret-token"
-                ) as websocket:
-                    websocket.receive_json()
-                    websocket.receive_json()
-
-                    websocket.send_json(
-                        {
-                            "message_type": "command.search_haul_routes",
-                            "message_id": "message-web-search",
-                            "payload": {"origin": "Sol", "destination": "Alioth"},
-                        }
-                    )
-                    search_response = _receive_until_response(
-                        websocket, "message-web-search"
-                    )
-                    self.assertEqual(
-                        search_response["message_type"], "response.success"
-                    )
-                    self.assertEqual(
-                        search_response["payload"]["result"]["routes"][0][
-                            "from_station"
-                        ],
-                        "Galileo",
-                    )
-                    self.assertTrue(search_ran_outside_event_loop)
-
-                    websocket.send_json(
-                        {
-                            "message_type": "command.dispatch_haul_loop",
-                            "message_id": "message-web-haul",
-                            "payload": {
-                                "params": {
-                                    "station_1_buying": "Agronomic Treatment",
-                                    "station_1": "Galileo",
-                                    "station_1_system": "Sol",
-                                    "station_1_manual_landing": "false",
-                                    "station_2": "Irkutsk",
-                                    "station_2_system": "Alioth",
-                                    "station_2_manual_landing": "false",
-                                },
-                                "trade_route": {
-                                    "index": 1,
-                                    "from_station": "Galileo",
-                                    "from_system": "Sol",
-                                    "to_station": "Irkutsk",
-                                    "to_system": "Alioth",
-                                    "source_buy_commodity": "Agronomic Treatment",
-                                    "route_distance": "221.34 ly",
-                                    "profit_per_trip": "43.1m",
-                                },
-                                "raw_command": "web haul start Galileo -> Irkutsk",
+                websocket.send_json(
+                    {
+                        "message_type": "command.dispatch_haul_loop",
+                        "message_id": "message-web-haul",
+                        "payload": {
+                            "params": {
+                                "station_1_buying": "Agronomic Treatment",
+                                "station_1": "Galileo",
+                                "station_1_system": "Sol",
+                                "station_1_manual_landing": "false",
+                                "station_2": "Irkutsk",
+                                "station_2_system": "Alioth",
+                                "station_2_manual_landing": "false",
                             },
-                        }
-                    )
-                    dispatch_response = _receive_until_response(
-                        websocket, "message-web-haul"
-                    )
-                    self.assertEqual(
-                        dispatch_response["message_type"], "response.success"
-                    )
+                            "trade_route": {
+                                "index": 1,
+                                "from_station": "Galileo",
+                                "from_system": "Sol",
+                                "to_station": "Irkutsk",
+                                "to_system": "Alioth",
+                                "source_buy_commodity": "Agronomic Treatment",
+                                "route_distance": "221.34 ly",
+                                "profit_per_trip": "43.1m",
+                            },
+                            "raw_command": "web haul start Galileo -> Irkutsk",
+                        },
+                    }
+                )
+                dispatch_response = _receive_until_response(
+                    websocket, "message-web-haul"
+                )
+                self.assertEqual(dispatch_response["message_type"], "response.success")
 
         self.assertEqual(len(command_handler.dispatched_hauls), 1)
         params, skip_delay, raw_command = command_handler.dispatched_hauls[0]

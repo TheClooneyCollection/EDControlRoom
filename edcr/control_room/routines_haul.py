@@ -10,25 +10,14 @@ from edcr.control_room import error_text
 from edcr.control_room.haul_tracking import set_routine_haul_phase
 from edcr.control_room.history import now_iso
 from edcr.control_room.interfaces import HaulHost
-from edcr.control_room.models import TradeRoutesData
 from edcr.control_room.routine_runtime_builder import build_routine_runtime
 from edcr.control_room_state import CommandHistoryEntry
 from edcr.haul_config import DEFAULT_HAUL_CONFIG_PATH, HaulConfigError, load_haul_config
-from edcr.haul_search_config import (
-    GENERATED_HAUL_SEARCH_FIELDS,
-    HaulSearchConfigError,
-    save_haul_search_config,
-)
-from edcr.inara.trade_routes import (
-    TradeRoute,
-    build_trade_routes_url,
-    parse_trade_routes_url,
-    search_trade_routes,
-)
 from edcr.multi_leg_haul import load_multi_leg_haul_definition
 from edcr.routines import haul_loop_two_way, multi_leg_haul
 from edcr.routines.haul_support import HaulMarketSettings, HaulRuntime, HaulTiming
 from edcr.routines.haul_two_way import Phase, StationLeg, TwoWayHaulRoute
+from edcr.trade_route import TradeRoute
 from edcr.tts import AnnouncementId
 
 
@@ -151,50 +140,6 @@ def cmd_haul(
             or f"{'!' if skip_delay else ''}haul route {route_index}".strip(),
         )
         return
-    if parts and parts[0].lower() == "search":
-        if app._routine_active:
-            app._refuse_busy(
-                "[yellow]A routine is already running — wait for it to finish[/]"
-            )
-            return
-        search_rest = parts[1].strip() if len(parts) > 1 else ""
-        if search_rest.lower().startswith("url "):
-            query_url = search_rest[4:].strip()
-            if not query_url:
-                app._log("[red]Usage: haul search url <inara-url>[/]")
-                return
-            try:
-                system_name, query_params = parse_trade_routes_url(query_url)
-            except ValueError as exc:
-                app._log(f"[red]{escape(str(exc))}[/]")
-                return
-            dispatch_haul_search(
-                app,
-                system_name=system_name,
-                query_params=query_params,
-                skip_delay=skip_delay,
-                raw_command=raw_command
-                or f"{'!' if skip_delay else ''}haul search url {query_url}".strip(),
-            )
-            return
-        if search_rest.lower() == "home":
-            system_name = app._config.control_room.home_system.strip()
-            if not system_name:
-                app._log(
-                    f"[red]{escape(error_text.render(app._config, 'home_not_set'))}[/]"
-                )
-                return
-        else:
-            system_name = (
-                search_rest if search_rest else (app._ship.system or "").strip()
-            )
-        if not system_name:
-            app._log(
-                "[red]haul search needs a system name, or the current ship system must be known.[/]"
-            )
-            return
-        app._log("[dim]Use the web page to configure and start this action.[/]")
-        return
     if not app._check_routine_ready():
         return
     if parts and parts[0].lower() == "load":
@@ -270,7 +215,7 @@ def start_selected_haul_route(
     route = selected_or_saved_trade_route(app)
     if route is None:
         app._log(
-            "[red]No selected haul route is available. Run `haul search`, select a result, then use `haul start`.[/]"
+            "[red]No selected haul route is available. Select a route on /routes, then use `haul start`.[/]"
         )
         return
     if not route.source_buy_commodity:
@@ -346,132 +291,6 @@ def haul_params_from_trade_route(route: TradeRoute) -> dict[str, str]:
         "station_2_manual_landing": "true" if route.to_manual_landing else "false",
         "route_profit_per_trip": route.profit_per_trip or "",
     }
-
-
-def _set_trade_routes_loading(
-    app: HaulHost, *, system_name: str, query_url: str
-) -> None:
-    app._trade_routes = TradeRoutesData(
-        system_name=system_name,
-        query_url=query_url,
-        searched_at=now_iso(),
-        loading=True,
-        error=None,
-        routes=[],
-    )
-    app._selected_trade_route_index = None
-    app._publish_protocol_data_refresh()
-
-
-def _set_trade_routes_loaded(app: HaulHost, result) -> None:
-    debug_log = getattr(app, "_debug_log", None)
-    if callable(debug_log):
-        first_route = result.routes[0] if result.routes else None
-        debug_log(
-            "trade_routes_loaded",
-            system_name=result.system_name,
-            route_count=len(result.routes),
-            first_route_index=first_route.index if first_route is not None else None,
-            first_route_profit_per_trip=(
-                first_route.profit_per_trip if first_route is not None else None
-            ),
-            first_route_profit_per_hour=(
-                first_route.profit_per_hour if first_route is not None else None
-            ),
-            first_route_raw_text=(
-                first_route.raw_text if first_route is not None else ""
-            ),
-        )
-    app._trade_routes = TradeRoutesData(
-        system_name=result.system_name,
-        query_url=result.query_url,
-        searched_at=result.searched_at,
-        loading=False,
-        error=None,
-        routes=list(result.routes),
-    )
-    app._selected_trade_route_index = (
-        app._trade_routes.routes[0].index if app._trade_routes.routes else None
-    )
-    app._publish_protocol_data_refresh()
-
-
-def _set_trade_routes_error(
-    app: HaulHost, *, system_name: str, query_url: str, message: str
-) -> None:
-    app._trade_routes = TradeRoutesData(
-        system_name=system_name,
-        query_url=query_url,
-        searched_at=now_iso(),
-        loading=False,
-        error=message,
-        routes=[],
-    )
-    app._selected_trade_route_index = None
-    app._publish_protocol_data_refresh()
-
-
-def dispatch_haul_search(
-    app: HaulHost,
-    *,
-    system_name: str,
-    query_params: dict[str, str],
-    skip_delay: bool = False,
-    raw_command: str | None = None,
-) -> None:
-    query_url = build_trade_routes_url(system_name, query_params=query_params)
-    try:
-        save_haul_search_config(query_params, exclude=GENERATED_HAUL_SEARCH_FIELDS)
-    except (OSError, HaulSearchConfigError) as exc:
-        app._log(f"[yellow]Failed to save haul search defaults: {escape(str(exc))}[/]")
-    history_params = {
-        "mode": "search",
-        "near_system": system_name,
-        **{str(key): str(value) for key, value in query_params.items()},
-    }
-    app._record_history_entry(
-        CommandHistoryEntry(
-            raw=raw_command
-            or f"{'!' if skip_delay else ''}haul search {system_name}".strip(),
-            command="haul",
-            params=history_params,
-            timestamp=now_iso(),
-        )
-    )
-
-    def on_start() -> None:
-        app._log(f"Searching Inara trade routes for [cyan]{escape(system_name)}[/]...")
-        _set_trade_routes_loading(app, system_name=system_name, query_url=query_url)
-
-    def run_search() -> None:
-        try:
-            result = search_trade_routes(
-                system_name,
-                query_params=query_params,
-                debug_hook=getattr(app, "_debug_log", None),
-            )
-        except Exception as exc:
-            _set_trade_routes_error(
-                app, system_name=system_name, query_url=query_url, message=str(exc)
-            )
-            app._log(
-                f"[red]Failed to load Inara routes for {escape(system_name)}: {escape(str(exc))}[/]"
-            )
-            return None
-        _set_trade_routes_loaded(app, result)
-        app._log(
-            f"[green]Loaded {len(result.routes)} Inara route(s) for [cyan]{escape(system_name)}[/].[/]"
-        )
-        return None
-
-    app._start_delayed_routine(
-        description=f"haul search {system_name}",
-        start_message="",
-        skip_delay=skip_delay,
-        fn=run_search,
-        active_routine_name="haul_search",
-        on_start=on_start,
-    )
 
 
 def dispatch_haul_loop(

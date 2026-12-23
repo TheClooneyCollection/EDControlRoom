@@ -169,8 +169,6 @@ class ControlRoomHaulWebTests(unittest.TestCase):
 
     def test_haul_web_search_exposes_only_eddn(self) -> None:
         html = _haul_web_source()
-        self.assertNotIn('id="inara-search-link"', html)
-        self.assertNotIn("command.search_haul_routes", html)
         self.assertIn("/api/eddn-routes", html)
         self.assertNotIn('"ship_range"', html)
 
@@ -508,9 +506,8 @@ class ControlRoomHaulWebTests(unittest.TestCase):
 
     def test_haul_web_route_table_uses_eddn_estimates(self) -> None:
         html = _haul_web_source()
-        self.assertIn('data-label="Profit / hr">${profitCompareCell(route)}</td>', html)
+        self.assertIn('data-label="Profit / hr">${profitPerHourCell(route)}</td>', html)
         self.assertIn("route.edcrTrip || edcrTrips.get(routeKey(route))", html)
-        self.assertNotIn("Inara: ${", html)
         self.assertIn("commodity name unknown", html)
 
     def test_haul_web_failed_search_says_why_in_the_results_table(self) -> None:
@@ -519,7 +516,7 @@ class ControlRoomHaulWebTests(unittest.TestCase):
         self.assertIn("`Search failed: ${searchError}`", html)
         self.assertIn("searchError = error.message;", html)
 
-    def test_haul_route_table_shows_inara_supply_levels_as_arrows(self) -> None:
+    def test_haul_route_table_shows_supply_levels_as_arrows(self) -> None:
         html = _haul_web_source()
 
         self.assertIn('.replace(/\\ue84e\\ufe0e?/g, " ▲")', html)

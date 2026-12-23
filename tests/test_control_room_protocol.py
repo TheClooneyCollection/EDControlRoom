@@ -16,8 +16,8 @@ from edcr.control_room.protocol.events import (
     AnnouncementEvent,
 )
 from edcr.control_room.protocol.sink import ControlRoomEventSink
-from edcr.inara.trade_routes import TradeRoute
 from edcr.runtime import RuntimeContext
+from edcr.trade_route import TradeRoute
 from edcr.tts import AnnouncementId
 from tests.builders import (
     FakeVersionSource as _FakeVersionSource,

@@ -460,7 +460,7 @@ class ControlRoomCommandTests(unittest.TestCase):
             "1b 234.57M CR",
         )
 
-    def test_parse_credit_amount_handles_inara_profit_formats(self) -> None:
+    def test_parse_credit_amount_handles_route_profit_formats(self) -> None:
         self.assertEqual(parse_credit_amount("17,435,380 Cr"), 17_435_380)
         self.assertEqual(parse_credit_amount("43.1m"), 43_100_000)
         self.assertEqual(parse_credit_amount("1.2 billion credits"), 1_200_000_000)

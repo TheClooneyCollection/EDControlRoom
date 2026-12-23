@@ -10,9 +10,9 @@ from edcr.control_room.history import now_iso
 from edcr.control_room.routine_stop import RoutineStopMode
 from edcr.control_room_state import CommandHistoryEntry
 from edcr.eddn.messages import EddnUpdate
-from edcr.inara.trade_routes import TradeRoute
 from edcr.routing.types import Route
 from edcr.runtime import RuntimeContext
+from edcr.trade_route import TradeRoute
 from edcr.tts import SpeechBackend, TTSAnnouncer
 
 _CLIENT_LOCAL_REMOTE_VERBS = {

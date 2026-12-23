@@ -299,7 +299,7 @@ function timeModelLabel(timeModel) {
   return timeModel.source === "fitted" ? "configured trip time (too few legs to fit)" : "configured trip time";
 }
 
-// Inara's trade route view: profit per ton, profit per trip and profit per hour, plus our measured runs.
+// Trade route view: profit per ton, profit per trip and profit per hour, plus our measured runs.
 function dealMetrics(perTon, perTrip, perHour, trip, payload) {
   let hourNote;
   if (perHour !== null) {

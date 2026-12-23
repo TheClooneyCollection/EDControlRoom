@@ -26,7 +26,6 @@
         "command.dispatch_mission_route",
         "command.dispatch_spansh_route",
         "command.dispatch_route_all_in_one",
-        "command.search_haul_routes",
         "command.select_trade_route",
         "command.dismiss_route_recommendation",
         "command.cancel_active_routine",
@@ -145,18 +144,6 @@
       "then": {
         "properties": {
           "payload": { "$ref": "#/$defs/command_dispatch_route_all_in_one_payload" }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "message_type": { "const": "command.search_haul_routes" }
-        }
-      },
-      "then": {
-        "properties": {
-          "payload": { "$ref": "#/$defs/command_search_haul_routes_payload" }
         }
       }
     },
@@ -403,21 +390,6 @@
         "station": { "type": "string" },
         "skip_delay": { "type": "boolean" },
         "raw_command": { "type": ["string", "null"] }
-      }
-    },
-    "command_search_haul_routes_payload": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "origin": { "type": "string" },
-        "system_name": { "type": "string" },
-        "destination": { "type": "string" },
-        "destination_filter": { "type": "string" },
-        "cargo_capacity": { "type": "string" },
-        "max_route_distance_ly": { "type": "string" },
-        "max_station_distance_ls": { "type": "string" },
-        "metric": { "type": "string" },
-        "order_by": { "type": "string" }
       }
     },
     "command_select_trade_route_payload": {

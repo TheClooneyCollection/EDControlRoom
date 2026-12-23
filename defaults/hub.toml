@@ -23,7 +23,7 @@ journal_events_file = ".control_room_journal.sqlite3"
 journal_sync_file = ".control_room_journal_sync.json"
 # Seconds to wait for the hub on route, status and station fact requests.
 timeout_s = 10.0
-# Seconds to wait for an Inara haul search, which drives a browser on the hub.
+# Seconds to wait for slow reads on the hub.
 search_timeout_s = 180.0
 # Seconds of quiet on the link before the peer pings the hub; twice that without an answer redials.
 heartbeat_s = 30.0

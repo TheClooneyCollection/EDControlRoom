@@ -9,7 +9,7 @@ from tempfile import NamedTemporaryFile
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from edcr.inara.trade_routes import TradeRoute
+    from edcr.trade_route import TradeRoute
 
 
 @dataclass
@@ -224,7 +224,7 @@ def write_text_atomically(path: Path, text: str) -> None:
 
 
 def _trade_route_from_payload(payload: object) -> TradeRoute | None:
-    from edcr.inara.trade_routes import TradeRoute, manual_landing_from_payload
+    from edcr.trade_route import TradeRoute, manual_landing_from_payload
 
     if not isinstance(payload, dict):
         return None

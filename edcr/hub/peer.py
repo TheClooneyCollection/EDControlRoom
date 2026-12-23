@@ -114,7 +114,7 @@ class PeerLink:
         search_timeout_s: float,
     ) -> None:
         self.hello = hello
-        # How long route, status and station fact requests wait; Inara searches drive a browser and take longer.
+        # Slow reads have a separate timeout from ordinary requests.
         self.request_timeout_s = request_timeout_s
         self.search_timeout_s = search_timeout_s
         # The configured hub, or the one discovery dialled last (`edcr.hub.discovery.DiscoveredHub`).

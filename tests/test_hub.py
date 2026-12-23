@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import json
 import sqlite3
 import unittest
@@ -26,7 +25,6 @@ from edcr.config import ConfigError, load_config, with_hub_role
 from edcr.control_room.models import ShipState
 from edcr.control_room.server.auth import SharedAccessTokenAuth
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
-from edcr.control_room.server.session_ws import _handle_session_message_async
 from edcr.eddn.messages import CarrierName, CarrierSighting, StationInfo, SystemPosition
 from edcr.eddn.route_query import parse_route_query, resolve_route_params
 from edcr.eddn.routes import TimeModel
@@ -51,7 +49,6 @@ from edcr.hub.protocol import (
 )
 from edcr.hub.relay import HubRelay
 from edcr.hub.voice import HubVoice, node_muter
-from edcr.inara.trade_routes import TradeRoute, TradeRouteSearchResult
 from edcr.journal_store import JournalLine, JournalStore
 from edcr.journal_sync import JournalBatch, SyncPosition, read_batches
 from edcr.recent_markets import (
@@ -1462,93 +1459,6 @@ class LinkedServerTests(unittest.TestCase):
                 self.assertEqual(answer(body).status, 400)
         self.assertEqual(
             self.hub_app.state.link_handlers["haul_stats"]({"ship": "Cutter"}).status,
-            400,
-        )
-
-    def test_haul_search_runs_on_the_hub_and_reports_it_unreachable(self) -> None:
-        result = TradeRouteSearchResult(
-            system_name="Sol",
-            query_url="https://inara.cz/x",
-            searched_at="",
-            routes=(
-                TradeRoute(
-                    index=1,
-                    from_station="A",
-                    from_system="Sol",
-                    to_station="B",
-                    to_system="Alioth",
-                ),
-            ),
-        )
-
-        def search() -> dict[str, Any]:
-            return asyncio.run(
-                _handle_session_message_async(
-                    {
-                        "message_type": "command.search_haul_routes",
-                        "message_id": "m1",
-                        "payload": {
-                            "max_route_distance_ly": "40 ly",
-                            "use_surface_stations": "no",
-                        },
-                    },
-                    session_id="s",
-                    client_role="active_operator",
-                    command_handler=None,
-                    broker=InMemoryObserverSessionBroker(),
-                    data_provider=ship_data,
-                    peer_link=self.r.peer,
-                )
-            )
-
-        with (
-            patch(
-                "edcr.control_room.server.haul_search.search_trade_routes",
-                return_value=result,
-            ) as inara,
-            patch(
-                "edcr.control_room.server.haul_search.save_haul_search_config"
-            ) as save_defaults,
-        ):
-            self.r.attach()
-            found = search()
-            self.r.drop(self.r.links[-1])
-            down = search()
-
-        self.assertEqual(
-            save_defaults.call_count, 2
-        )  # only the peer's own form defaults, never the hub's
-        self.assertEqual(found["payload"]["result"]["hub"], "Home")
-        self.assertEqual(found["payload"]["result"]["routes"][0]["to_system"], "Alioth")
-        self.assertEqual(
-            inara.call_args.kwargs["query_params"]["cargo_capacity"], "784"
-        )
-        self.assertEqual(down["payload"]["error_code"], "hub_unreachable")
-        self.assertIn("Hub Home is unreachable", down["payload"]["error_message"])
-
-    def test_a_bad_search_from_a_peer_is_refused_by_the_hub(self) -> None:
-        answer = self.hub_app.state.link_handlers["haul_search"]
-        with (
-            patch(
-                "edcr.control_room.server.haul_search.search_trade_routes",
-                side_effect=RuntimeError("Inara is down"),
-            ),
-            self.assertLogs("edcr.control_room.server.haul_search", "ERROR"),
-        ):
-            not_an_object = answer([])
-            failed = answer({})
-        self.assertEqual(
-            (not_an_object.status, not_an_object.body["error_code"]),
-            (400, "invalid_search"),
-        )
-        self.assertEqual(
-            (failed.status, failed.body),
-            (502, {"detail": "Inara is down", "error_code": "haul_search_failed"}),
-        )
-        self.assertEqual(
-            self.hub_app.state.link_handlers["station_facts"](
-                {"stations": [{}]}
-            ).status,
             400,
         )
 

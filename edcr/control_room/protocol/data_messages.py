@@ -17,7 +17,7 @@ from edcr.control_room.dependencies import (
 )
 from edcr.control_room.models import HaulStats, MarketData, ShipState
 from edcr.control_room_state import CommandHistoryEntry
-from edcr.inara.trade_routes import TradeRoute, manual_landing_from_payload
+from edcr.trade_route import TradeRoute, manual_landing_from_payload
 
 DATA_MESSAGE_SCHEMA = "edcontrolroom.control_room_data_message"
 DATA_MESSAGE_VERSION = 1

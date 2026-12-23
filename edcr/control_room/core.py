@@ -77,12 +77,12 @@ from edcr.eddn.route_query import DEFAULT_LADEN_JUMP_RANGE_LY, laden_jump_range
 from edcr.haul_phase_times import session_seconds
 from edcr.haul_search_config import HaulSearchConfigError, load_haul_search_config
 from edcr.haul_stats_cache import TodayHaulCache
-from edcr.inara.trade_routes import TradeRoute
 from edcr.runtime import (
     RuntimeContext,
 )
 from edcr.ship_controls import DEFAULT_SHIP_CONTROL_ACTIONS, ShipControls
 from edcr.state import JournalWatcher
+from edcr.trade_route import TradeRoute
 from edcr.tts import (
     AnnouncementId,
     TTSAnnouncer,

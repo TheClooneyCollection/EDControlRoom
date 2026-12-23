@@ -11,7 +11,7 @@ from edcr.control_room_state import (
     save_control_room_state,
     write_text_atomically,
 )
-from edcr.inara.trade_routes import TradeRoute, manual_landing_from_payload
+from edcr.trade_route import TradeRoute, manual_landing_from_payload
 
 
 class ControlRoomStateTests(unittest.TestCase):

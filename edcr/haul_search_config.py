@@ -8,7 +8,6 @@ DEFAULT_HAUL_SEARCH_CONFIG_PATH = Path("haul_search.toml")
 DEFAULT_HAUL_SEARCH_DEFAULTS_PATH = (
     Path(__file__).resolve().parent.parent / "defaults" / "haul_search.toml"
 )
-GENERATED_HAUL_SEARCH_FIELDS = ("cargo_capacity",)
 
 _STRING_FIELDS = (
     "max_route_distance_ly",

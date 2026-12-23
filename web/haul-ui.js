@@ -170,7 +170,7 @@ let routes = [];
       return skipped ? `Updated; ${skipped} invalid lines skipped` : "Updated";
     }
 
-    // Inara marks supply and demand with its own icon font: U+E84E high, U+E84D low. Show them as arrows and
+    // Legacy routes may use the Inara icon font: U+E84E high, U+E84D low. Show them as arrows and
     // drop any other private-use glyph, which would render as a box.
     // A fleet carrier's station name is its callsign; its display name comes from the market database
     // (`/api/carrier-names`), asked once per callsign, and the rows redraw when it answers.
@@ -632,7 +632,7 @@ let routes = [];
       };
     }
 
-    // Copy only what another Control Room needs to run the route; index, Inara text and market snapshots stay local.
+    // Copy only what another Control Room needs to run the route; index, raw text and market snapshots stay local.
     const ROUTE_TRANSFER_FIELDS = [
       "from_system", "from_station", "source_buy_commodity", "from_station_distance",
       "to_system", "to_station", "target_buy_commodity", "to_station_distance",
@@ -777,8 +777,7 @@ let routes = [];
         routes: wanted.map((route) => ({
           from_station: route.buyStation, from_system: route.buySystem,
           to_station: route.sellStation, to_system: route.sellSystem,
-          from_station_distance: route.buyStationDistance, to_station_distance: route.sellStationDistance,
-          profit_per_trip: route.profitTrip, profit_per_hour: route.profitHour
+          profit_per_trip: route.profitTrip
         }))
       };
       try {
@@ -811,7 +810,7 @@ let routes = [];
     }
 
     // EDDN rows already carry the EDCR estimate; imported routes request it separately.
-    function profitCompareCell(route) {
+    function profitPerHourCell(route) {
       const trip = route.edcrTrip || edcrTrips.get(routeKey(route));
       let edcr;
       if (!trip) {
@@ -1322,7 +1321,7 @@ let routes = [];
       tbody.innerHTML = visibleRoutes.map((route) => `
         <tr class="${route.index === selectedRouteIndex ? "selected" : ""}" data-index="${route.index}" aria-disabled="${route.selectable === false}">
           <td class="mono" data-label="#">${escapeHtml(route.index)}</td>
-          <td class="num profit" data-label="Profit / hr">${profitCompareCell(route)}</td>
+          <td class="num profit" data-label="Profit / hr">${profitPerHourCell(route)}</td>
           <td class="num profit" data-label="Profit / trip">${escapeHtml(route.profitTrip || "-")}</td>
           <td class="cargo-legs" data-label="Cargo">
             ${cargoCellHtml(route)}

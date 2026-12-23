@@ -15,7 +15,6 @@ from starlette.responses import JSONResponse
 
 from edcr.control_room.server import (
     eddn_api,
-    haul_search,
     hub_api,
     markets_api,
     missions_api,
@@ -45,7 +44,6 @@ from edcr.hub.protocol import (
     REQUEST_EDDN_ROUTES,
     REQUEST_EDDN_STATUS,
     REQUEST_FLEET_CARRIERS,
-    REQUEST_HAUL_SEARCH,
     REQUEST_HAUL_STATS,
     REQUEST_MARKET_PRICES,
     REQUEST_MEASURED,
@@ -223,7 +221,6 @@ def build_observer_server_app(
 
     ctx.link_handlers.update(
         {
-            REQUEST_HAUL_SEARCH: partial(haul_search.answer_haul_search, ctx),
             REQUEST_EDDN_ROUTES: partial(eddn_api.answer_peer_eddn_routes, ctx),
             REQUEST_CHEAPEST_MARKETS: partial(eddn_api.answer_cheapest_markets, ctx),
             REQUEST_NEAREST_SERVICES: partial(eddn_api.answer_nearest_services, ctx),
@@ -272,7 +269,6 @@ def build_observer_server_app(
     routes = [
         *pages.register(ctx),
         *session_ws.register(ctx),
-        *haul_search.register(ctx),
         *route_compare_api.register(ctx),
         *markets_api.register(ctx),
         *eddn_api.register(ctx),

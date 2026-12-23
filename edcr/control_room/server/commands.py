@@ -3,8 +3,8 @@ from __future__ import annotations
 from typing import Protocol
 
 from edcr.control_room.routine_stop import RoutineStopMode
-from edcr.inara.trade_routes import TradeRoute, manual_landing_from_payload
 from edcr.routing.types import Route
+from edcr.trade_route import TradeRoute, manual_landing_from_payload
 
 
 class ObserverSessionCommandHandler(Protocol):

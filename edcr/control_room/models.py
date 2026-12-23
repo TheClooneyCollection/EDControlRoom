@@ -4,8 +4,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from edcr.haul_phase_times import PhaseTimes
-from edcr.inara.trade_routes import TradeRoute
 from edcr.routines.mission_route import MissionRoutePlan
+from edcr.trade_route import TradeRoute
 
 
 @dataclass
@@ -85,7 +85,6 @@ class HaulStats:
 @dataclass
 class TradeRoutesData:
     system_name: str = ""
-    query_url: str = ""
     searched_at: str = ""
     loading: bool = False
     error: str | None = None

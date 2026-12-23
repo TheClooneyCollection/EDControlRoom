@@ -22,9 +22,9 @@ from edcr.control_room import (
     workers as _workers,
 )
 from edcr.control_room_state import CommandHistoryEntry
-from edcr.inara.trade_routes import TradeRoute
 from edcr.progress_controls import ProgressShipControls
 from edcr.routing.types import Route
+from edcr.trade_route import TradeRoute
 
 if TYPE_CHECKING:
     from edcr.control_room.core import ControlRoomCore
@@ -244,22 +244,6 @@ class ControlRoomFacade:
             raw_command=raw_command,
         )
 
-    def dispatch_haul_search(
-        self,
-        *,
-        system_name: str,
-        query_params: dict[str, str],
-        skip_delay: bool = False,
-        raw_command: str | None = None,
-    ) -> None:
-        routines_haul.dispatch_haul_search(
-            self._app,
-            system_name=system_name,
-            query_params=query_params,
-            skip_delay=skip_delay,
-            raw_command=raw_command,
-        )
-
     def load_trade_route(
         self,
         route: TradeRoute,
@@ -298,7 +282,6 @@ FACADE_METHOD_MAP = {
     "_cmd_multi_leg_haul": "cmd_multi_leg_haul",
     "_cmd_travel": "cmd_travel",
     "_dispatch_haul_loop": "dispatch_haul_loop",
-    "_dispatch_haul_search": "dispatch_haul_search",
     "_dispatch_travel": "dispatch_travel",
     "_load_trade_route": "load_trade_route",
     "_dispatch_command": "dispatch_command",

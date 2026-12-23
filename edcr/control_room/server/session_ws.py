@@ -4,7 +4,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from functools import partial
 from pathlib import Path
@@ -21,7 +21,7 @@ from edcr.control_room.protocol.data_messages import (
     control_room_data_message,
 )
 from edcr.control_room.routine_stop import normalize_routine_stop_mode
-from edcr.control_room.server import haul_search, route_compare
+from edcr.control_room.server import route_compare
 from edcr.control_room.server.broker import InMemoryObserverSessionBroker
 from edcr.control_room.server.commands import (
     ObserverSessionCommandHandler,
@@ -29,17 +29,17 @@ from edcr.control_room.server.commands import (
 )
 from edcr.control_room.server.context import ServerContext
 from edcr.control_room.server.messages import protocol_message
-from edcr.hub.peer import PeerLink
+from edcr.control_room.server.payloads import payload_string
 from edcr.hub.relay import (
     NodeOffline,
     relay_error,
 )
-from edcr.inara.trade_routes import (
-    TradeRoute,
-)
 from edcr.platform.local_time import SystemLocalTimezone
 from edcr.routing.web import (
     route_payload,
+)
+from edcr.trade_route import (
+    TradeRoute,
 )
 
 logger = logging.getLogger(__name__)
@@ -73,7 +73,6 @@ async def session(ctx: ServerContext, websocket: WebSocket) -> None:
                 broker=ctx.broker,
                 data_provider=ctx.data_provider,
                 journal_dir=ctx.journal_dir,
-                peer_link=ctx.peer_link,
                 route_compare_navroute_wait_seconds=ctx.route_compare_navroute_wait_seconds,
                 route_compare_compare_retry_attempts=ctx.route_compare_compare_retry_attempts,
             )
@@ -112,7 +111,6 @@ def answer_node_command(
             broker=ctx.broker,
             data_provider=ctx.data_provider,
             journal_dir=ctx.journal_dir,
-            peer_link=ctx.peer_link,
             route_compare_navroute_wait_seconds=ctx.route_compare_navroute_wait_seconds,
             route_compare_compare_retry_attempts=ctx.route_compare_compare_retry_attempts,
         )
@@ -455,34 +453,6 @@ def _persist_route_state(
         )
 
 
-async def _handle_search_haul_routes_message_async(
-    message: dict[str, object],
-    *,
-    client_role: str,
-    data_provider: Callable[[], object] | None,
-    peer_link: PeerLink | None,
-) -> dict[str, object]:
-    message_id_value = message.get("message_id")
-    correlation_message_id = (
-        message_id_value if isinstance(message_id_value, str) else None
-    )
-    payload_value = message.get("payload", {})
-    payload = payload_value if isinstance(payload_value, dict) else {}
-    if data_provider is None:
-        return _transport_unavailable_error(correlation_message_id)
-    try:
-        search = haul_search._haul_search_from_payload(payload, data=data_provider())
-        await asyncio.to_thread(
-            haul_search._save_haul_search_defaults, search.query_params
-        )
-        result = await asyncio.to_thread(
-            haul_search._run_haul_search, search, peer_link=peer_link
-        )
-    except haul_search._HaulSearchError as exc:
-        return haul_search._haul_search_error_response(exc, correlation_message_id)
-    return haul_search._haul_search_success_response(result, correlation_message_id)
-
-
 async def _handle_dispatch_route_all_in_one_async(
     message: dict[str, object],
     *,
@@ -501,8 +471,8 @@ async def _handle_dispatch_route_all_in_one_async(
     if command_handler is None:
         return _transport_unavailable_error(correlation_message_id)
 
-    source_system = haul_search._payload_string(payload, "from")
-    destination_system = haul_search._payload_string(payload, "to")
+    source_system = payload_string(payload, "from")
+    destination_system = payload_string(payload, "to")
     if not source_system or not destination_system:
         return _response_error(
             "invalid_command",
@@ -538,7 +508,7 @@ async def _handle_dispatch_route_all_in_one_async(
             correlation_message_id=correlation_message_id,
         )
     galaxy_map_settle = float(galaxy_map_settle_value)
-    haul_search._payload_string(payload, "station")
+    payload_string(payload, "station")
 
     navroute_wait_value = payload.get("navroute_wait_seconds")
     navroute_wait_seconds = (
@@ -691,7 +661,6 @@ async def _receive_session_messages(
     broker: InMemoryObserverSessionBroker,
     data_provider: Callable[[], object],
     journal_dir: Path | None,
-    peer_link: PeerLink | None,
     route_compare_navroute_wait_seconds: float,
     route_compare_compare_retry_attempts: int,
 ) -> None:
@@ -705,7 +674,6 @@ async def _receive_session_messages(
             broker=broker,
             data_provider=data_provider,
             journal_dir=journal_dir,
-            peer_link=peer_link,
             route_compare_navroute_wait_seconds=route_compare_navroute_wait_seconds,
             route_compare_compare_retry_attempts=route_compare_compare_retry_attempts,
         )
@@ -723,17 +691,9 @@ async def _handle_session_message_async(
     broker: InMemoryObserverSessionBroker,
     data_provider: Callable[[], object] | None = None,
     journal_dir: Path | None = None,
-    peer_link: PeerLink | None = None,
     route_compare_navroute_wait_seconds: float = 6.0,
     route_compare_compare_retry_attempts: int = 3,
 ) -> dict[str, object] | None:
-    if message.get("message_type") == "command.search_haul_routes":
-        return await _handle_search_haul_routes_message_async(
-            message,
-            client_role=client_role,
-            data_provider=data_provider,
-            peer_link=peer_link,
-        )
     if message.get("message_type") == "command.dispatch_route_all_in_one":
         return await _handle_dispatch_route_all_in_one_async(
             message,
@@ -1177,7 +1137,7 @@ def _handle_session_message(
                 {
                     "error_code": "invalid_command",
                     "error_message": "Trade-route selection commands must include a valid route object.",
-                    "recommended_action": "Send a route returned by command.search_haul_routes.",
+                    "recommended_action": "Send a route with both stations and systems.",
                     "retryable": True,
                 },
                 correlation_message_id=correlation_message_id,
@@ -1193,23 +1153,10 @@ def _handle_session_message(
             {
                 "accepted": True,
                 "message_text": "Trade route selection stored.",
-                "result": {"route": haul_search._trade_route_to_payload(trade_route)},
+                "result": {"route": asdict(trade_route)},
             },
             correlation_message_id=correlation_message_id,
         )
-
-    if message_type == "command.search_haul_routes":
-        if data_provider is None:
-            return _transport_unavailable_error(correlation_message_id)
-        try:
-            search = haul_search._haul_search_from_payload(
-                payload, data=data_provider()
-            )
-            haul_search._save_haul_search_defaults(search.query_params)
-            result = haul_search._run_haul_search(search, peer_link=None)
-        except haul_search._HaulSearchError as exc:
-            return haul_search._haul_search_error_response(exc, correlation_message_id)
-        return haul_search._haul_search_success_response(result, correlation_message_id)
 
     if message_type == "command.cancel_active_routine":
         if command_handler is None:

@@ -16,9 +16,9 @@ from starlette.routing import BaseRoute, Route
 
 from edcr import fleet_carrier
 from edcr.control_room.haul_tracking import parse_credit_amount
-from edcr.control_room.server import haul_search
 from edcr.control_room.server import time_model as time_model_api
 from edcr.control_room.server.context import ServerContext, link_reply_response
+from edcr.control_room.server.payloads import coords
 from edcr.eddn.route_query import (
     laden_jump_range,
 )
@@ -71,7 +71,6 @@ from edcr.trade_trip import (
     measured_route,
     route_profit_per_hour,
     store_lookup,
-    with_inara_dist_ls,
 )
 
 logger = logging.getLogger(__name__)
@@ -382,9 +381,7 @@ def read_station_facts(
                 timeout_s=ctx.peer_link.request_timeout_s,
             )
             return [
-                StationFacts(
-                    **{**entry, "coords": haul_search._coords(entry.get("coords"))}
-                )
+                StationFacts(**{**entry, "coords": coords(entry.get("coords"))})
                 for entry in reply.body["stations"]
             ], None
         except (HubUnreachable, KeyError, TypeError) as exc:
@@ -403,9 +400,7 @@ def read_station_facts(
 
 
 async def haul_trips(ctx: ServerContext, request: Request) -> JSONResponse:
-    """EDCR's own trip time and profit per hour for `/haul`'s Inara routes, for the viewed ship
-    (`viewed_ship`), beside Inara's figures. Body: {"routes": [{from_station, from_system, to_station,
-    to_system, from_station_distance, to_station_distance, profit_per_trip, profit_per_hour}, ...]}."""
+    """Estimate trip time and hourly profit from route endpoints and profit per trip for the viewed ship."""
     auth_failure = ctx.require_http_auth(request)
     if auth_failure is not None:
         return auth_failure
@@ -443,7 +438,6 @@ async def haul_trips(ctx: ServerContext, request: Request) -> JSONResponse:
     ship_id = getattr(ship, "ship_id", None)
 
     def estimate() -> dict[str, Any]:
-        # Inara gives no market ids; the store and Ardent match the stations by name.
         stations = [
             {
                 "market_id": 0,
@@ -457,26 +451,15 @@ async def haul_trips(ctx: ServerContext, request: Request) -> JSONResponse:
         time_model, time_model_payload = time_model_api._read_time_model(ctx, ship_id)
         trips = []
         for i, route in enumerate(routes):
-            x, y = (
-                with_inara_dist_ls(
-                    facts[2 * i + n], route.get(f"{end}_station_distance")
-                )
-                for n, end in enumerate(("from", "to"))
-            )
+            x, y = facts[2 * i : 2 * i + 2]
             found = estimate_trip(
                 x, y, laden_jump_range_ly=laden, time_model=time_model
             )
             per_trip = parse_credit_amount(route.get("profit_per_trip"))
-            inara_per_hour = parse_credit_amount(route.get("profit_per_hour"))
             trips.append(
                 {
                     **asdict(found),
                     "profit_per_hour": route_profit_per_hour(per_trip, found.trip_s),
-                    "inara_profit_per_hour": inara_per_hour,
-                    # Inara's own trip time, from its profit per trip and per hour.
-                    "inara_trip_s": round(per_trip * 3600 / inara_per_hour)
-                    if per_trip and inara_per_hour
-                    else None,
                 }
             )
         name = (getattr(ship, "ship_name", None) or "").strip()

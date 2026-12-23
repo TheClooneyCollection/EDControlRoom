@@ -30,7 +30,6 @@ ITEM_HAUL_RUN = "haul_run"
 ITEM_JOURNAL_EVENTS = "journal_events"
 
 # Requests a peer asks the hub.
-REQUEST_HAUL_SEARCH = "haul_search"
 REQUEST_EDDN_ROUTES = "eddn_routes"
 REQUEST_CHEAPEST_MARKETS = "cheapest_markets"
 REQUEST_NEAREST_SERVICES = "nearest_services"
