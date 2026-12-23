@@ -1,6 +1,6 @@
 # Missions and Wayfinder
 
-The Missions sidebar section has two pages. Overview shows active and completed missions from all families. Wayfinder automates courier, delivery, mining, on-foot, commute, and passenger VIP destinations. Assassination, donations, sourcing, battle, sightseeing and unknown families remain visible with exclusion reasons. Assassination is deferred because the target system alone omits the issuing-station turn-in. Missing systems and body-only targets are also listed with reasons; body-only surface travel is manual. System-only stops hand off on arrival without requiring docking; complete the objective manually before resuming.
+The Missions sidebar section has two pages. Overview shows active and completed missions from all families. Wayfinder automates courier, delivery, mining, on-foot, commute, and passenger VIP destinations. Assassination, donations, battle, sightseeing and unknown families remain visible with exclusion reasons. Assassination is deferred because the target system alone omits the issuing-station turn-in. Missing systems and body-only targets are also listed with reasons; body-only surface travel is manual. System-only stops hand off on arrival without requiring docking; complete the objective manually before resuming.
 
 ## Plan a route
 
@@ -45,3 +45,11 @@ Fuel economy does not calculate fuel tonnes or change the galaxy map's routing s
 Restart Control Room after installing this update so the standalone mission API receives the journal writer's stable node ID for location, mission and ship-range lookups.
 
 At a stop, Resume waits for a complete coordinate plan. If coordinates are missing, refresh and retry Resume after enrichment completes. If launch-menu focus changes during a pause, automation stops safely; confirm the menu before restarting.
+
+## Sourcing at a mission stop
+
+When docked, accept missions and use Refresh to preview the new itinerary. Resume at a landed handoff reads the missions and markets again before departure. Newly accepted jobs appear after journal ingestion, normally within five seconds.
+
+Wayfinder combines outstanding purchases by commodity and accounts for eligible cargo aboard and recorded depot deliveries. It checks the current station and existing mission destinations first, then other markets in those systems and nearby sellers through the hub and Spansh. The initial nearby search covers 100 Ly and expands when reported supply is short. The sourcing selector includes fleet carriers on request. Buy the displayed quantities manually and refresh after trading. Issuer returns follow their pickups. Missing data and outstanding quantities appear beside the route.
+
+At a station, the optional trade line shows the highest estimated total profit for the next station using reported stock, demand, spare hold space and known credits. Mission purchases take priority. An empty line means there is no qualifying deal in the available data.

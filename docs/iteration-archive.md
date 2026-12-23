@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `482`
-- Latest generated iteration number: `615`
+- Generated iteration count: `484`
+- Latest generated iteration number: `617`
 
 ## Iteration 134
 
@@ -13782,3 +13782,54 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 ## Follow-ups
 
 - If PR #29 receives further commits, rebase Standings onto its final head before landing.
+
+## Iteration 616
+
+- When: `2026-12-22 23:26`
+- Area: `control-room`
+- Title: `wayfinder-sourcing`
+- Source: [2026-12-22-23-26_control-room_wayfinder-sourcing.md](iteration-logs/2026-12-22-23-26_control-room_wayfinder-sourcing.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `wayfinder-sourcing`
+- Started: `2026-12-22 23:26`
+
+## Summary
+
+- Added mission sourcing and next-leg market comparisons to landed Wayfinder planning.
+
+## Changes
+
+- Retain journal issuer and depot progress, compare hub markets with Spansh sellers, group manual purchases and place issuer returns after pickups. Station B refresh fixture checks a new job, on-route purchase and spare-capacity trade.
+
+## Follow-ups
+
+- Check live journal ingestion, market coverage and landed replanning on the selected hub node.
+- Windows verification includes a green 1,514-test run (7 skipped) and a passing Station B replay. One repeat hit an intermittent file replacement error in the EDDN import test. The suite remains above the timing budget.
+
+## Iteration 617
+
+- When: `2026-12-23 11:13`
+- Area: `control-room`
+- Title: `rebuild-sourcing-on-main`
+- Source: [2026-12-23-11-13_control-room_rebuild-sourcing-on-main.md](iteration-logs/2026-12-23-11-13_control-room_rebuild-sourcing-on-main.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `rebuild-sourcing-on-main`
+- Started: `2026-12-23 11:13`
+
+## Summary
+
+- Rebuilt PR 31 as a sourcing implementation followed by operator and handoff documentation on main at b398799.
+
+## Changes
+
+- Carried only sourcing code and tests. The standings implementation, permit award precedence, empty-history UI, synthetic fixtures, historical logs and status archive come directly from main.
+
+## Follow-ups
+
+- Verify manual shopping and landed replanning in game. Publish the replacement history with an explicit lease on the previously reviewed PR tip.
