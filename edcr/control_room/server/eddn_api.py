@@ -504,19 +504,19 @@ def answer_cheapest_markets(ctx: ServerContext, body: Any) -> LinkReply:
     payload = cheapest_payload(result, query, name, now=now)
     if query.nearest:
         points = {
-            name: hub_system_coordinates(ctx.market_database_file, name)
-            for name in {o.system_name for o in offers}
+            system_name: hub_system_coordinates(ctx.market_database_file, system_name)
+            for system_name in {o.system_name for o in offers}
         }
         cached = cached_system_coordinates(
-            [name for name, point in points.items() if point is None]
+            [system_name for system_name, point in points.items() if point is None]
         )
         for offer in payload["offers"]:
-            name = offer["system_name"]
-            point = points[name]
+            system_name = offer["system_name"]
+            point = points[system_name]
             offer["point"] = (
                 dict(zip(("x", "y", "z"), point, strict=False))
                 if point
-                else cached.get(name.casefold())
+                else cached.get(system_name.casefold())
             )
     return LinkReply(200, payload)
 

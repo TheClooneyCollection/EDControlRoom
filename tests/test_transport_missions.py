@@ -30,6 +30,34 @@ def line(number: int, event: str, **values: object) -> JournalLine:
 
 
 class TransportMissionTests(unittest.TestCase):
+    def test_issuer_uses_latest_event_at_acceptance_and_excludes_flight_scan(self):
+        self.store.add(
+            "node-a",
+            "Journal.log",
+            [
+                line(1, "Docked", StarSystem="Sol", StationName="Port"),
+                line(2, "Undocked"),
+                line(
+                    3,
+                    "MissionAccepted",
+                    MissionID=99,
+                    Name="Mission_Collect",
+                    Commodity="Gold",
+                    Count=4,
+                ),
+            ],
+        )
+        queries = []
+        self.db.set_trace_callback(queries.append)
+        try:
+            mission = read_transport_missions(self.db, "node-a")[0]
+        finally:
+            self.db.set_trace_callback(None)
+        self.assertIsNone(mission["issuer_station"])
+        self.assertNotIn("'Docked'", queries[0])
+        self.assertTrue(any("LIMIT 1" in q for q in queries))
+        self.assertIn("manual hand-in", mission["route_exclusion_reason"])
+
     def test_new_source_at_second_station_retains_issuer_and_depot_progress(self):
         self.store.add(
             "node-a",

@@ -51,7 +51,7 @@ function missionStops(rows = null) {
     const system = String(mission.destination_system || "").trim();
     const station = String(mission.destination_station || mission.destination_settlement || "").trim();
     if (!system) continue;
-    const key = `${system.toLocaleLowerCase()}\u0000${station.toLocaleLowerCase()}`;
+    const key = `${system.toLowerCase()}\u0000${station.toLowerCase()}`;
     if (!seen.has(key)) seen.set(key, { system, station, missions: [], manual_landing: false });
     const stop = seen.get(key);
     stop.missions.push(mission);
@@ -113,6 +113,7 @@ function renderRoute() {
   const trade = legTrade(markets,{system:routeEstimate.origin || "",station:routeEstimate.origin_station || ""},stops[0],shopping.tradeSpace,shopping.credits,shopping.reservedStock);
   const dockedTrade = (!shipState.status || shipState.status === "in_station") ? trade : "";
   text("leg-trade",dockedTrade); field("leg-trade").hidden = !dockedTrade;
+  text("trade-status", dockedTrade ? "" : "No qualifying trade: check destination market coverage, cargo capacity and credits.");
   const included = new Set(stops.map(stopKey));
   const pendingStops = active && !landedPreview ? planned.filter(stop => !included.has(stopKey(stop))) : [];
   const pending = pendingStops.length;

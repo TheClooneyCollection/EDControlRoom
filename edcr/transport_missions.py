@@ -9,11 +9,6 @@ from typing import Any
 
 _EVENTS = (
     "MissionAccepted",
-    "Docked",
-    "Location",
-    "FSDJump",
-    "CarrierJump",
-    "Undocked",
     "CargoDepot",
     "MissionRedirected",
     "MissionCompleted",
@@ -67,13 +62,13 @@ def read_transport_missions(
     marks = ",".join("?" for _ in _EVENTS)
     if node_id:
         rows = db.execute(
-            f"SELECT node_id, timestamp, event, body FROM journal_event WHERE node_id=? AND event IN ({marks}) "
+            f"SELECT node_id, timestamp, event, body, file, line FROM journal_event WHERE node_id=? AND event IN ({marks}) "
             "ORDER BY timestamp, file, line",
             (node_id, *_EVENTS),
         ).fetchall()
     else:
         rows = db.execute(
-            f"SELECT node_id, timestamp, event, body FROM journal_event WHERE event IN ({marks}) "
+            f"SELECT node_id, timestamp, event, body, file, line FROM journal_event WHERE event IN ({marks}) "
             "ORDER BY timestamp, file, line",
             _EVENTS,
         ).fetchall()
@@ -82,18 +77,11 @@ def read_transport_missions(
     failed_ids_by_node: dict[str, set[int]] = {}
     snapshot_stamp_by_node: dict[str, float] = {}
     status_stamp_by_node: dict[str, dict[int, float]] = {}
-    docks = {}
-    for source_node, row_stamp, event_name, body in rows:
+    for source_node, row_stamp, event_name, body, source_file, source_line in rows:
         missions = missions_by_node.setdefault(source_node, {})
         try:
             event = json.loads(body)
         except (TypeError, ValueError):
-            continue
-        if event_name in {"Docked", "Location", "FSDJump", "CarrierJump", "Undocked"}:
-            if event_name == "Docked" or event.get("Docked") is True:
-                docks[source_node] = (event.get("StarSystem"), event.get("StationName"))
-            else:
-                docks.pop(source_node, None)
             continue
         mission_id = event.get("MissionID")
         if event_name == "CargoDepot":
@@ -170,6 +158,21 @@ def read_transport_missions(
             continue
         mission_type = _mission_type(event)
         if event_name == "MissionAccepted" and mission_type:
+            issuer = {}
+            if mission_type == "Sourcing":
+                row = db.execute(
+                    "SELECT event, body FROM journal_event WHERE node_id=? "
+                    "AND event IN ('Docked','Location','Undocked','FSDJump','CarrierJump') "
+                    "AND (timestamp,file,line)<(?,?,?) ORDER BY timestamp DESC,file DESC,line DESC LIMIT 1",
+                    (source_node, row_stamp, source_file, source_line),
+                ).fetchone()
+                if row:
+                    try:
+                        location = json.loads(row[1])
+                        if row[0] == "Docked" or location.get("Docked") is True:
+                            issuer = location
+                    except (TypeError, ValueError):
+                        pass
             missions[mission_id] = {
                 "mission_id": mission_id,
                 "node_id": source_node,
@@ -177,8 +180,8 @@ def read_transport_missions(
                 or event.get("Name")
                 or "Transport mission",
                 "mission_type": mission_type,
-                "issuer_system": docks.get(source_node, (None, None))[0],
-                "issuer_station": docks.get(source_node, (None, None))[1],
+                "issuer_system": issuer.get("StarSystem"),
+                "issuer_station": issuer.get("StationName"),
                 "commodity_key": event.get("Commodity"),
                 # Don't infer requested mass from reward or total ship cargo.
                 "cargo_tonnes": _positive_number(
@@ -282,7 +285,9 @@ def read_transport_missions(
             "Other",
         }:
             mission["route_exclusion_reason"] = (
-                f"{family}: objective handling is not automated"
+                "Sourcing: purchase planning and manual hand-in required"
+                if family == "Sourcing"
+                else f"{family}: objective handling is not automated"
             )
     return active + history
 

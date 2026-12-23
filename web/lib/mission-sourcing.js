@@ -7,6 +7,7 @@ const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 
 export async function sourceMissions({missions, estimate, markets, ship, pad, carriers, lookup, ordered}) {
   const actions = [], returns = [], notes = [], groups = new Map();
+  for (const [station, market] of Object.entries(markets)) if (market.reason) notes.push(station.replace("\0", " / ") + " · " + market.reason);
   const current = endpoint(estimate.origin, estimate.origin_station);
   const stops = [current, ...ordered];
   const carried = new Map();
@@ -46,12 +47,15 @@ export async function sourceMissions({missions, estimate, markets, ship, pad, ca
   }
   for (const [key,{m,need,missions:jobs}] of groups) {
     const offers = new Map();
+    const skipped = new Map();
     const targets = stops.map(stopKey);
     function include(o) {
-      if (o.is_carrier && !carriers || !(o.buy_price>0 && o.supply>0)) return;
+
       const stop = endpoint(o.system_name,o.station_name);
       const id = stopKey(stop);
-      if (o.max_pad && "SML".indexOf(o.max_pad) < "SML".indexOf(pad)) return;
+      const reason = o.is_carrier && !carriers ? "carrier" : !(o.buy_price>0 && o.supply>0) ? "price/supply" : o.max_pad && "SML".indexOf(o.max_pad)<"SML".indexOf(pad) ? "pad" : "";
+      if (reason) { skipped.set(id,reason); return; }
+      skipped.delete(id);
       if (!offers.has(id) || o.updated_at > offers.get(id).updated_at) offers.set(id,{...o,stop,id});
       if (o.point) estimate.coordinates[stop.system.toLowerCase()] = o.point;
     }
@@ -65,6 +69,7 @@ export async function sourceMissions({missions, estimate, markets, ship, pad, ca
       try {
         const result = await lookup(key,system,radius,m.commodity);
         for (const offer of result.offers || []) include(offer);
+        for (const [reason,count] of Object.entries(result.hidden || {})) if (count) notes.push(count+" sellers skipped in "+system+": "+reason);
         if (result.spansh?.error) notes.push(m.commodity + " · external market lookup incomplete");
       } catch { notes.push(m.commodity + " · market lookup unavailable in " + system); }
     }
@@ -73,6 +78,7 @@ export async function sourceMissions({missions, estimate, markets, ship, pad, ca
       if (onRouteStock()<need) await search(current.system,100);
       if ([...offers.values()].reduce((n,o)=>n+o.supply,0)<need) await search(current.system,"");
     }
+    for (const reason of new Set(skipped.values())) notes.push([...skipped.values()].filter(r=>r===reason).length+" sellers skipped: "+reason);
     const points = estimate.coordinates;
     function detour(o) {
       const p = points[o.stop.system.toLowerCase()];
@@ -112,7 +118,7 @@ export function legTrade(markets,origin,next,space,balance,reservedStock = {}) {
     const qty = Math.min(space,p.stock-(reservedStock[name] || 0),sale.demand,Number.isFinite(balance)?Math.floor(balance/p.buy):Infinity);
     const profit=qty*(sale.sell-p.buy);
     if (profit>best) {
-      best=profit; label="Buy "+qty+" t of "+name+" here, sell at "+next.station+" · estimated profit "+profit.toLocaleString()+" Cr";
+      best=profit; label="Buy "+qty+" t of "+(p.name || name.replace(/\b\w/g,c=>c.toUpperCase()))+" here, sell at "+next.station+" · estimated profit "+profit.toLocaleString()+" Cr";
     }
   }
   return label;

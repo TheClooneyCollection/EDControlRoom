@@ -5,6 +5,7 @@ import json
 import logging
 import math
 import sqlite3
+from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
 from typing import Any, TypedDict
@@ -13,12 +14,14 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import BaseRoute, Route
 
+from edcr.control_room.server import markets_api
 from edcr.control_room.server.context import ServerContext, link_reply_response
 from edcr.destination_distances import DestinationKind, cached_destination_distances
 from edcr.hub.protocol import (
     REQUEST_TRANSPORT_MISSIONS,
     LinkReply,
 )
+from edcr.recent_markets import market_items
 from edcr.ship_range import loadout_jump_range_for_cargo
 from edcr.ship_types import ship_pad_size
 from edcr.sourcing_markets import station_markets
@@ -33,6 +36,21 @@ class MissionRouteEstimate(TypedDict):
     origin_station: str | None
     coordinates: dict[str, dict[str, float]]
     station_distances_ls: dict[str, float]
+
+
+def _named_station_markets(
+    ctx: ServerContext, missions: list[dict[str, Any]], estimate: Mapping[str, Any]
+) -> dict[str, Any]:
+    markets = station_markets(ctx.market_database_file, missions, estimate)
+    names = {
+        item.commodity: item.name
+        for snapshot in markets_api.read_recent_markets(ctx)
+        for item in market_items(snapshot)
+    }
+    for market in markets.values():
+        for commodity, price in market["prices"].items():
+            price["name"] = names.get(commodity, commodity.title())
+    return markets
 
 
 def answer_transport_missions(ctx: ServerContext, body: Any) -> LinkReply:
@@ -53,8 +71,8 @@ def answer_transport_missions(ctx: ServerContext, body: Any) -> LinkReply:
             return LinkReply(
                 200,
                 {
-                    "markets": station_markets(
-                        ctx.market_database_file,
+                    "markets": _named_station_markets(
+                        ctx,
                         [],
                         {"origin": system, "origin_station": station},
                     )
@@ -128,9 +146,7 @@ def answer_transport_missions(ctx: ServerContext, body: Any) -> LinkReply:
             {
                 "missions": missions,
                 "ship_estimate": ship,
-                "markets": station_markets(
-                    ctx.market_database_file, missions, route_estimate
-                )
+                "markets": _named_station_markets(ctx, missions, route_estimate)
                 if body.get("sourcing")
                 else {},
                 "route_estimate": route_estimate,

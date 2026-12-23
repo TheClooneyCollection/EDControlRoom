@@ -2,15 +2,22 @@
 
 import sqlite3
 import time
+from collections.abc import Mapping, Sequence
 from contextlib import closing
+from pathlib import Path
+from typing import Any
 
 
-def station_markets(path, missions, estimate):
+def station_markets(
+    path: Path | None,
+    missions: Sequence[Mapping[str, Any]],
+    estimate: Mapping[str, Any],
+) -> dict[str, Any]:
     if not path or not path.exists():
         return {}
     stations = {(estimate.get("origin"), estimate.get("origin_station"))}
     for mission in missions:
-        if mission["status"].startswith("Active"):
+        if str(mission.get("status") or "").startswith("Active"):
             stations.add(
                 (
                     mission.get("destination_system"),
@@ -28,9 +35,15 @@ def station_markets(path, missions, estimate):
             if not system or not station:
                 continue
             row = db.execute(
-                "SELECT m.market_id, m.is_carrier, s.max_pad, m.updated_at FROM market m LEFT JOIN station s USING(market_id) WHERE m.system_name=? COLLATE NOCASE AND station_name=? COLLATE NOCASE AND m.updated_at>=? ORDER BY m.updated_at DESC LIMIT 1",
-                (system, station, time.time() - 168 * 3600),
+                "SELECT m.market_id, m.is_carrier, s.max_pad, m.updated_at FROM market m LEFT JOIN station s USING(market_id) WHERE m.system_name=? COLLATE NOCASE AND m.station_name=? COLLATE NOCASE ORDER BY m.updated_at DESC LIMIT 1",
+                (system, station),
             ).fetchone()
+            if row and row[3] < time.time() - 168 * 3600:
+                result[system.lower() + "\0" + station.lower()] = {
+                    "prices": {},
+                    "reason": "Market older than 168 hours",
+                }
+                continue
             if row:
                 result[system.lower() + "\0" + station.lower()] = {
                     "carrier": bool(row[1]),

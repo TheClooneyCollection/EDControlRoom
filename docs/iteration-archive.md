@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `484`
-- Latest generated iteration number: `617`
+- Generated iteration count: `485`
+- Latest generated iteration number: `618`
 
 ## Iteration 134
 
@@ -13833,3 +13833,28 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 ## Follow-ups
 
 - Verify manual shopping and landed replanning in game. Publish the replacement history with an explicit lease on the previously reviewed PR tip.
+
+## Iteration 618
+
+- When: `2026-12-23 13:35`
+- Area: `control-room`
+- Title: `address-sourcing-review`
+- Source: [2026-12-23-13-35_control-room_address-sourcing-review.md](iteration-logs/2026-12-23-13-35_control-room_address-sourcing-review.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `address-sourcing-review`
+- Started: `2026-12-23 13:35`
+
+## Summary
+
+- Addressed sourcing review with bounded issuer reads, explicit market exclusion reasons and regression tests.
+
+## Changes
+
+- Kept location events out of the mission stream. Typed the station query, qualified JOIN columns and retained stale-market reasons. Added tests for freshness, filters, purchase constraints, lookup expansion/failure, sorting, coordinate enrichment, validation and forwarding.
+
+## Follow-ups
+
+- Live hub/peer checks remain pending. Issuer return insertion still uses the existing landed-route regression. The full-suite runtime exceeds the repository target.

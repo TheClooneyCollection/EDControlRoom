@@ -73,7 +73,7 @@ const displayed = get("route-stops").innerHTML;
 assert.match(displayed, /New courier/);
 assert.match(displayed, /Buy 8 t of Palladium/);
 assert.ok(displayed.indexOf("Buy 8 t") < displayed.indexOf("Return Palladium"));
-assert.match(get("leg-trade").textContent,/Buy 12 t of tea.*84 Cr/);
+assert.match(get("leg-trade").textContent,/Buy 12 t of Tea.*84 Cr/);
 assert.ok(displayed.indexOf("New courier") < displayed.indexOf("Old courier"));
 assert.match(get("route-status").textContent, /Previewing the recalculated remaining route/);
 """,
