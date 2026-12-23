@@ -1,6 +1,6 @@
 # Trade Routes (EDDN)
 
-The web **Two-way haul** (`/haul`) and **Routes** (`/routes`) pages find two-way trade routes from EDDN market prices. `/haul` uses EDDN only; the Inara search code remains available to other callers.
+**Two-way haul** (`/haul`) and **Routes** (`/routes`) find round trips in the local EDDN market database. The same database supplies route recommendations and market snapshots.
 
 ## Where the prices come from
 
@@ -70,7 +70,7 @@ A changed best route, or another 15% increase in its estimated earnings, can tri
 - Carriers that have moved on are hidden: one whose signal was seen in another system after its market was read, one a `CarrierJump` put elsewhere, or one missing from the carrier list your own journal wrote for its system later. The game writes that list once per visit, at login or your first drop from supercruise there, so jumping through a system in supercruise does not check it.
 - Demand is not filtered: a station buys anything it lists a sell price for, even with a tiny demand (for example a station that also produces it).
 - Routes are ranked by profit per hour. The trip time is an estimate fitted from real haul runs: jumps, supercruise distance and time docked.
-- Profit per trip should match Inara's for the same hold. Profit per hour usually comes out lower than Inara's, because this trip time is more cautious (for example 930 s where Inara implies about 770 s). It was fitted on real runs, so trust it over Inara's.
+- Routes and Best deal use the same formula for profit per trip. Multiply the profit per ton on each leg by the tons you can carry and buy, then add the two legs.
 - **Copy** puts the route on the clipboard as JSON; paste it into the **Copy / paste route** box on the haul page to run it. Routes with a commodity whose in-game name is not known yet show "name unknown" instead; visiting a market that sells it teaches the name.
 
 Prices are only as fresh as the last commander who docked there; the **Data age** column shows how old each route's prices are.
@@ -79,7 +79,7 @@ The haul page and the Markets page show fleet carriers the same way, `NAME (CALL
 
 ## Best deal on the Markets page
 
-The **Best deal** panel on `/markets` compares two stations whose market you opened and shows the numbers Inara's trade route view shows:
+The **Best deal** panel on `/markets` compares two markets you visited. It shows estimated profits alongside your measured earnings.
 
 - **Profit per ton**: both legs added (Cr/t).
 - **Profit per trip**: a full-hold round trip, the hold capped by the seller's stock.

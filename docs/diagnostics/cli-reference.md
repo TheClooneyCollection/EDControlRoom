@@ -41,8 +41,6 @@ uv run python3 tools/ship_controls.py --sequence "SetSpeedZero; RollLeftButton t
 ## Scratch Probes
 
 ```sh
-uv run python3 tools/scratch/scratch_inara_trade_routes.py "https://inara.cz/elite/market-traderoutes/?..."
-uv run python3 tools/scratch/scratch_inara_trade_routes.py "https://inara.cz/elite/market-traderoutes/?..." --show-browser
 uv run python3 tools/scratch/scratch_market.py --raw
 uv run python3 tools/scratch/scratch_cgevent.py x --modifier ctrl --hold 0.2
 ```

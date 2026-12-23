@@ -21,7 +21,6 @@ uv run python3 control_room.py peer   # on every other machine
 |---|---|---|---|
 | Market and station database | yes | yes | none |
 | EDDN listener | when `[eddn] enabled` | when `[eddn] enabled` | never |
-| Inara haul search | runs it | runs it | asks the hub |
 | Haul history | every machine's runs | its own | writes its own file, sends every run up |
 | Station facts from its journal | into its database | into its database | sent up |
 | Journal events (chat and friends left out) | every machine's | its own | sent up |
@@ -54,8 +53,6 @@ uv run python3 control_room.py lan --token <page-token>
 `--token` protects the hub's own pages and API, like on any server. `[hub] token` is a separate secret only for peer links.
 
 `lan` binds every LAN interface address (it skips VPN and CGNAT ranges such as `100.64.0.0/10` and `198.18.0.0/15`) and advertises them all in one record, so a hub on Wi-Fi and Ethernet on two subnets is found from both. A peer dials the address on its own subnet first, then the others. Set `[control_room] lan_all_interfaces = false` to bind and advertise only the default-route address. Interfaces are read when the server starts: after joining or leaving a network, restart it. `serve --host 0.0.0.0` also works and advertises the detected LAN address. `local` and `serve` on `127.0.0.1` are not advertised, because no other machine could reach them. The log says which: `Listening on 192.168.1.20, 192.168.2.20, 127.0.0.1 (port 8765)` and `Hub advertised over mDNS as Desk at 192.168.1.20, 192.168.2.20 (port 8765)`. A LAN-bound server also listens on `127.0.0.1`, so a local tunnel such as `tailscale serve` can proxy to `http://127.0.0.1:8765`; set `[control_room] lan_also_localhost = false` to bind the LAN address only.
-
-The hub needs Playwright and Chromium for Inara searches ([install.md](install.md)).
 
 ## Set up a peer
 
@@ -100,7 +97,7 @@ All under `[hub]`; defaults in `defaults/hub.toml`.
 | `journal_sync_file` | all | how far this node's journal files have been passed on (`.control_room_journal_sync.json`) |
 | `voice_file` | hub | the voiced node, the hub speaker switch and the mute (`.control_room_hub_voice.json`) |
 | `timeout_s` | peer | seconds to wait for the hub on routes, status and station facts (10) |
-| `search_timeout_s` | peer | seconds to wait for an Inara search on the hub (180) |
+| `search_timeout_s` | peer | timeout in seconds for slow reads from the hub (180) |
 | `heartbeat_s` | peer | seconds of quiet before the peer pings the hub; twice that without an answer redials (30) |
 
 ## Using the hub's pages

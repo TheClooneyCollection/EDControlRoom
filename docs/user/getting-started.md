@@ -49,17 +49,13 @@ On any device on the same LAN, open the URL from the startup log in a browser (o
 
 Top of the page is the two-way haul dashboard: home / current system, destination, cargo, session profit, and the five stages of the active haul routine (Buy, Undock, Depart, Transit, Sell). Header controls let you pause / resume / stop the routine and toggle the pre-command safety delay (**Instant off**).
 
-### Web Haul Search
+### Find a haul route
 
-The `/haul` view searches Inara for profitable station-to-station routes near your origin and lets you dispatch one straight into the two-way haul routine.
+On **Two-way haul** (`/haul`), choose an origin and set your cargo capacity and distance limits. Click **Search routes** to find round trips in the local EDDN market database. A peer uses the hub's database. **Profit / hr** uses the same [trip time model](trade-routes.md) as Routes and Best deal for the selected ship.
 
-![Haul search](../assets/haul-search.png)
+Use **Surface stations** to include planetary ports in your results. The docking computer handles planetary ports. If you cannot glide close enough after the drop, enable **Manual landing** for that station in the paste box.
 
-Fill in the origin (and optionally destination), max route distance, cargo capacity, min supply / demand, then **Search routes**. Click a result and use **Set destination** or **Start route** to dispatch it. **Surface stations** defaults to No (orbital stations and carriers only); pick "Yes, exclude Odyssey settlements" for planetary ports, or "Yes, with Odyssey settlements" for everything. The docking computer handles planetary ports like orbital ones. Only if you cannot glide close to a station after the drop, turn on its **Manual landing** flag yourself (paste box).
-
-**Profit / hr** shows two lines per route: Inara's own figure and trip time, then EDCR's for the ship you fly (or the node picked on a hub), from the same trip time model as the Routes page and Best deal. When EDCR cannot estimate a route it names what it is missing instead.
-
-If a search fails, the results table says why. Inara sometimes asks for an access check, which the background browser cannot pass; the message names the computer that searched (the hub, for a peer) and the command that opens a visible browser there. Pass the check once and search again.
+Select a result and choose **Set destination** or **Start route**. Use **Track only** to fly and trade by hand while EDCR records your progress.
 
 ### Spansh Route Fetch and Comparison
 

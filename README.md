@@ -19,8 +19,7 @@
     <td width="50%" align="center" valign="top"><a href="docs/assets/screenshots/intro-routes.png"><img src="docs/assets/screenshots/intro-routes.png" alt="Routes page ranking round trips"></a><br><sub>Routes page</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center" valign="top"><a href="docs/assets/screenshots/intro-inara-search.png"><img src="docs/assets/screenshots/intro-inara-search.png" alt="Integrated Inara haul search"></a><br><sub>Integrated Inara search</sub></td>
-    <td width="50%" align="center" valign="top"><a href="docs/assets/screenshots/intro-two-way-haul.png"><img src="docs/assets/screenshots/intro-two-way-haul.png" alt="Two-way haul page with a haul running"></a><br><sub>Two-way haul</sub></td>
+    <td colspan="2" align="center" valign="top"><a href="docs/assets/screenshots/intro-two-way-haul.png"><img src="docs/assets/screenshots/intro-two-way-haul.png" width="50%" alt="Two-way haul page with a haul running"></a><br><sub>Two-way haul</sub></td>
   </tr>
 </table>
 
@@ -29,7 +28,6 @@ A control room for Elite Dangerous traders and haulers, on any device on your LA
 - **Live market data, locally.** Your own EDDN database: about 40 MB for 10,000+ markets.
 - **Routes page.** Powered by that database: round trips ranked by profit per hour, near you or galaxy-wide.
 - **Markets page.** The best deal between any two markets you visited, priced for your ship.
-- **Inara search.** Built into the haul page, one click to a route.
 - **Hub.** Every machine in one place: one tab, one database, one haul history (see [Hub](#hub-connected-intelligence)).
 - **Haul history.** Profit per hour by route, commodity and ship. **Track only** counts the trips you fly and trade by hand, with no keys sent.
 - **Voice callouts.** Piper or system voice, on the game machine, the hub or a phone.
@@ -51,7 +49,7 @@ A control room for Elite Dangerous traders and haulers, on any device on your LA
 
 ## What You Get
 
-A LAN web frontend (markets and Best deal, EDDN trade routes, haul search, two-way haul, one-tap controls, Spansh travel), haul history, TTS callouts, a multi-machine hub, and journal-driven `dock`, `undock`, `jump`, `buy`, `sell`, and route dispatch.
+A LAN web frontend (markets and Best deal, EDDN trade routes, two-way haul, one-tap controls, Spansh travel), haul history, TTS callouts, a multi-machine hub, and journal-driven `dock`, `undock`, `jump`, `buy`, `sell`, and route dispatch.
 
 _(Expand a section for details.)_
 
@@ -62,18 +60,10 @@ _(Expand a section for details.)_
 - Active routine board with the five haul stages (Buy, Undock, Depart, Transit, Sell) plus session elapsed, current / accumulated credits, cargo moved, and this run / last run / average run times.
 - **History** panel: every run is saved, completed or aborted. Today / 48h / Week / Month / All tabs show total profit, profit per hour, time and runs, with routes, commodities and a journal trade ledger under Details.
 - Header controls: **Pause**, **Resume**, **Stop after run**, **Stop now**, **Save** the current haul as the default, **Reconnect**, and **Instant off** for the 5-second safety delay.
-- **Copy / paste route** moves a route between Control Rooms, for example from a machine that can run the Inara search to a Steam Deck, or to a friend.
+- **Copy / paste route** moves a route between Control Rooms, for example from a desktop to a Steam Deck.
+- **Surface stations** controls whether planetary ports appear in route results.
 
 <img src="docs/assets/screenshots/two-way-haul.png" alt="Web dashboard with haul session stats and history" width="50%">
-</details>
-
-<details>
-<summary><strong>Haul search</strong> — Inara-backed profitable route finder with one-click dispatch.</summary>
-
-- Filter by origin (and optional destination), max route distance with presets, station distance, cargo capacity, profit metric, surface stations, and min supply / demand.
-- Results sort by profit / hour or profit / trip and show cargo, both stations, distance, and route LY.
-- **Start route** hands the selected pair to the two-way haul routine; **Track only** just tracks it while you fly and trade by hand (session stats, stages and history from the journal, no keys sent); **Set destination** just routes there; **Travel assist** flies to an arbitrary system + station without hauling.
-- **Surface stations** picks Inara's planetary filter: No (default), Yes excluding Odyssey settlements, or Yes with them.
 </details>
 
 <details>
@@ -87,7 +77,7 @@ _(Expand a section for details.)_
 </details>
 
 <details>
-<summary><strong>Trade routes (EDDN)</strong> — round-trip routes from live market prices, no Inara needed.</summary>
+<summary><strong>Trade routes (EDDN)</strong> — round trips ranked using prices from the local market database.</summary>
 
 - The `lan` server listens to EDDN by default and keeps a local price database; the server log prints a status line every 30 s. Set `[eddn] enabled = false` to opt out. Peers use their hub instead of listening locally.
 - `/routes` ranks round trips by profit / hour: **Near** (from your system) or **Global**, sized by 1 / 2 / 4 jumps or 100 / 250 Ly, with supply, station distance and data age filters (demand is not filtered: any listed sell price counts).
@@ -188,7 +178,7 @@ A co-pilot, not an autopilot. You fly the jumps; the routine takes over the part
 
 When your ship drops near a station, the **two-way haul routine** handles the station cycle end to end: request docking, work through station services, sell, refuel and repair, buy the return cargo, set the next-leg route, undock, clear mass lock, and prime the FSD. When the drive is primed it calls the commander by title or name and announces the ship is ready to jump. That is your cue to take over for alignment and the next jump.
 
-It fits high-volume A↔B cargo work like community goal loops or long chill hauls, where the station cycle is the repetitive part and your attention is better spent flying. Pick the pair from the Routes page, the Markets page's Best deal or an Inara search, and **Open in haul**.
+It fits high-volume A↔B cargo work like community goal loops or long chill hauls, where the station cycle is the repetitive part and your attention is better spent flying. Pick a pair on the Routes page or in **Best deal** on the Markets page, then choose **Open in haul**.
 
 > [!WARNING]
 > **The assisted haul loops break the Elite Dangerous Terms of Use.** You still fly the jumps, but at each station the routine does the station work for you from one click: request docking, sell, buy, plot the next leg, undock and prime the FSD. Frontier counts more than one in-game action per button press as automation and does not permit it ([source](https://forums.frontier.co.uk/threads/does-anyone-has-experience-using-tools-called-fleet-carrier-macros.604481/)). **Do not run them on an account you'd mind losing.** No warranty, no assurance of account safety.

@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `485`
-- Latest generated iteration number: `618`
+- Generated iteration count: `486`
+- Latest generated iteration number: `619`
 
 ## Iteration 134
 
@@ -13858,3 +13858,25 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 ## Follow-ups
 
 - Live hub/peer checks remain pending. Issuer return insertion still uses the existing landed-route regression. The full-suite runtime exceeds the repository target.
+
+## Iteration 619
+
+- When: `2026-12-23 21:18`
+- Area: `haul`
+- Title: `remove-inara-search`
+- Source: [2026-12-23-21-18_____haul_____remove-inara-search.md](iteration-logs/2026-12-23-21-18_____haul_____remove-inara-search.md)
+
+# Iteration Log
+
+- Area: `haul`
+- Title: `remove-inara-search`
+- Started: `2026-12-23 21:18`
+
+## Summary
+
+- Document the local EDDN database as the source for route recommendations and snapshots.
+
+## Changes
+
+- Replace Inara setup, search and comparison instructions with the EDDN haul workflow and shared profit calculation.
+- Remove obsolete screenshots and scratch probe references. Keep the peer timeout for slow hub reads.
