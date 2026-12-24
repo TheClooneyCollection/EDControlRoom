@@ -48,11 +48,11 @@ assert.equal(requests.length, 1);
 const reply = missions => ({ ok: true, json: async () => ({ missions,
   route_estimate: { origin: "Tum", origin_station: "Station B", coordinates: {
     tum: { x: 0, y: 0, z: 0 }, old: { x: 20, y: 0, z: 0 },
-    new: { x: 2, y: 0, z: 0 },
-  }, station_distances_ls: {}, neutron_systems: ["new"] },
+    straße: { x: 2, y: 0, z: 0 },
+  }, station_distances_ls: {}, neutron_systems: ["straße"] },
   markets: {
     ["tum\0station b"]: {prices:{tea:{buy:3,stock:20},gold:{buy:90,stock:15}}},
-    ["new\0gateway"]: {prices:{palladium:{buy:20,stock:8},tea:{sell:10,demand:15},gold:{sell:100,demand:1}}},
+    ["straße\0gateway"]: {prices:{palladium:{buy:20,stock:8},tea:{sell:10,demand:15},gold:{sell:100,demand:1}}},
   },
   ship_estimate: { laden_jump_range_ly: 10 },
 }) });
@@ -64,14 +64,14 @@ requests[1].resolve(reply([
   { status:"Active", mission_type:"Sourcing", name:"Source palladium", commodity:"Palladium", cargo_tonnes:8,
     issuer_system:"Tum", issuer_station:"Station B", route_exclusion_reason:"Plan pickup" },
   { status: "Active", name: "New courier", mission_type: "Courier",
-    destination_system: "New", destination_station: "Gateway" },
+    destination_system: "Straße", destination_station: "Gateway" },
   { status: "Active", name: "Old courier", mission_type: "Courier",
     destination_system: "Old", destination_station: "Port" },
 ]));
 await clicked;
 const displayed = get("route-stops").innerHTML;
 assert.match(displayed, /New courier/);
-assert.match(displayed, /New \(Neutron Star\)<\/span>/);
+assert.match(displayed, /Straße \(Neutron Star\)<\/span>/);
 assert.doesNotMatch(displayed, /Old \(Neutron Star\)/);
 assert.match(displayed, /Buy 8 t of Palladium/);
 assert.ok(displayed.indexOf("Buy 8 t") < displayed.indexOf("Return Palladium"));

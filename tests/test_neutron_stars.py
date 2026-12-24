@@ -63,6 +63,13 @@ class NeutronStarTests(unittest.TestCase):
             )
             background.start.assert_called_once()
 
+    def test_casefolded_hit_returns_each_browser_spelling(self):
+        with patch.object(stars, "_SNAPSHOT", {"strasse": (float("inf"), True)}):
+            self.assertEqual(
+                stars.cached_neutron_systems(["Straße", "STRASSE", "straße"]),
+                ["strasse", "straße"],
+            )
+
     def test_cache_reuses_success_retries_unknown_and_bounds_entries(self):
         cache = OrderedDict((str(i), (200, False)) for i in range(512))
         with (

@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `488`
-- Latest generated iteration number: `621`
+- Generated iteration count: `489`
+- Latest generated iteration number: `622`
 
 ## Iteration 134
 
@@ -13903,13 +13903,12 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 - EDSM bodies lookup checks primary and secondary stars, rejects wrong-system responses, caches results for one day and failures for five minutes, and bounds memory to 512 systems. Background lookups use at most four concurrent requests.
 - Mission API returns confirmed neutron system names for active destinations, sourcing issuers and origin, including systems with locally known coordinates. Hub owns peer enrichment. Labels are display-only; no routing or jump-range changes.
 - Regression coverage: primary/secondary stars, white dwarfs, unavailable data, cache expiry/bounds, API enrichment and rendered Wayfinder labels.
-- Full suite: 1,518 tests in 13.337 s, OK (7 skipped), using plain Windows TEMP/TMP to avoid sandbox-path SQLite URI failures. Pyright: zero errors. Runtime exceeds the 1.0626 s repository budget; timing report also passed (13.597 s); slowest were existing snapshot/migration and permit CLI tests (0.261 s and 0.237 s).
+- The [publication log](2026-12-24-10-10_control-room_publish-wayfinder-neutron-label.md) supersedes this draft for verification results.
 
 ## Follow-ups
 
 - Restart the serving hub/standalone and refresh Wayfinder after background lookup completes. Live EDSM validation remains pending; this session cannot resolve external API DNS.
 - EDSM coverage is incomplete: no label does not prove absence. Newly chosen sourcing pickup systems outside the API's mission/issuer/origin set are not enriched yet.
-- Existing uncommitted work was preserved. Feature remains uncommitted; this session cannot write Git metadata.
 
 ## Iteration 621
 
@@ -13936,3 +13935,30 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 ## Follow-ups
 
 - Above the 1.056 s budget. Timing report passed in 6.208 s with snapshot import and permit CLI startup slowest. Live Wayfinder verification remains pending.
+
+## Iteration 622
+
+- When: `2026-12-24 13:32`
+- Area: `control-room`
+- Title: `neutron-name-matching`
+- Source: [2026-12-24-13-32_control-room_neutron-name-matching.md](iteration-logs/2026-12-24-13-32_control-room_neutron-name-matching.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `neutron-name-matching`
+- Started: `2026-12-24 13:32`
+
+## Summary
+
+- Wayfinder now labels confirmed systems whose lowercase spelling differs from Python casefold.
+
+## Changes
+
+- Keep one casefolded EDSM lookup and return lowercase keys for each requested spelling. Python and browser tests cover Straße.
+- Corrected the draft neutron label log to point to the publication results.
+- Ruff and Pyright passed. The suite passed in 1.380 s (1,509 tests, one skipped).
+
+## Follow-ups
+
+- The suite exceeded the 1.056 s budget. The timing report passed in 1.383 s with permit CLI startup and snapshot import slowest.

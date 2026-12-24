@@ -20,17 +20,21 @@ _BACKGROUND = BackgroundRefresh()
 
 def cached_neutron_systems(names: list[str]) -> list[str]:
     """Return confirmed system names; unknown/missing data never implies absence."""
-    names = sorted({name.strip().casefold() for name in names if name.strip()})
+    # Wayfinder uses toLowerCase(), so preserve each spelling for display keys
+    # even when several spellings share one casefolded EDSM lookup.
+    spellings = {name.strip() for name in names if name.strip()}
+    names = sorted({name.casefold() for name in spellings})
     snapshot, now = _SNAPSHOT, time.monotonic()
     if any(name not in snapshot or snapshot[name][0] <= now for name in names):
         _BACKGROUND.start(lambda: _refresh(names))
-    return [
+    confirmed = {
         name
         for name in names
         if (entry := snapshot.get(name)) is not None
         and entry[0] > now
         and entry[1] is True
-    ]
+    }
+    return sorted({name.lower() for name in spellings if name.casefold() in confirmed})
 
 
 def _fetch(name: str) -> bool | None:
