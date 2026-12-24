@@ -88,7 +88,8 @@ export async function sourceMissions({missions, estimate, markets, ship, pad, ca
       return Math.min(...costs);
     }
     const rank = o => targets.includes(o.id) ? (o.id===targets[0]?0:1) : stops.some(s=>s.system.toLowerCase()===o.stop.system.toLowerCase()) ? 2 : 3;
-    const ranked = [...offers.values()].sort((a,b)=>rank(a)-rank(b) || (rank(a)>=2 ? detour(a)-detour(b) : 0) || (rank(a)>=2 ? Math.min(need,b.supply)-Math.min(need,a.supply) : 0) || a.buy_price-b.buy_price);
+    const ranked = [...offers.values()].sort((a,b)=>rank(a)-rank(b) || (rank(a)>=2 ? detour(a)-detour(b) : 0) || (rank(a)>=2 ? Math.min(need,b.supply)-Math.min(need,a.supply) : 0) || a.buy_price-b.buy_price
+      || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     const pickupIds = [];
     let left = need;
     for (const o of ranked) {

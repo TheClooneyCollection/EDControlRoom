@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `496`
-- Latest generated iteration number: `629`
+- Generated iteration count: `498`
+- Latest generated iteration number: `631`
 
 ## Iteration 134
 
@@ -13938,6 +13938,31 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 
 ## Iteration 622
 
+- When: `2026-12-24 10:22`
+- Area: `control-room`
+- Title: `stabilize-wayfinder-refresh`
+- Source: [2026-12-24-10-22_control-room_stabilize-wayfinder-refresh.md](iteration-logs/2026-12-24-10-22_control-room_stabilize-wayfinder-refresh.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `stabilize-wayfinder-refresh`
+- Started: `2026-12-24 10:22`
+
+## Summary
+
+- Started the route-refresh fix in the isolated `fix/wayfinder-route-refresh` worktree; implementation was left uncommitted for continuation.
+
+## Changes
+
+- Drafted atomic preview publication, relevant ship-change refresh gating, deterministic seller ties and an offline refresh regression.
+
+## Follow-ups
+
+- Continued and validated in `2026-12-24-15-51_control-room_finish-route-refresh-fix.md`.
+
+## Iteration 623
+
 - When: `2026-12-24 13:32`
 - Area: `control-room`
 - Title: `neutron-name-matching`
@@ -13963,7 +13988,37 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 
 - The suite exceeded the 1.056 s budget. The timing report passed in 1.383 s with permit CLI startup and snapshot import slowest.
 
-## Iteration 623
+## Iteration 624
+
+- When: `2026-12-24 15:51`
+- Area: `control-room`
+- Title: `finish-route-refresh-fix`
+- Source: [2026-12-24-15-51_control-room_finish-route-refresh-fix.md](iteration-logs/2026-12-24-15-51_control-room_finish-route-refresh-fix.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `finish-route-refresh-fix`
+- Started: `2026-12-24 15:51`
+
+## Summary
+
+- GitHub inspection found neutron-star PR #32 but no route-refresh fix PR. Resumed the existing isolated `fix/wayfinder-route-refresh` worktree from main `b010997`.
+
+## Changes
+
+- Missions, coordinates, sourcing, trade markets and route now publish as one completed preview after revision validation. Renders reuse that plan during pending lookups instead of recomputing from partial state.
+- Unchanged hydrates do not trigger sourcing. Relevant ship changes debounce a refresh and invalidate older results; manual refresh and the existing 30-second poll remain available and requests coalesce.
+- Market lookups capture request context and carrier settings. Equal-ranked sellers use normalized system/station identity as their final tie-break. Start rejects an invalidated preview; landed Resume refreshes before dispatch and in-flight execution ordering is retained.
+- Offline regression covers delayed sourcing with hydrate, unchanged hydrates, cargo changes during fetch, stale-result rejection, mission/market failures, stale Start and reversed seller completion order.
+- Full Windows suite: 1,504 tests, seven skipped, passed in 9.047 s. Ruff format/check and Pyright passed. Cleared host SSLKEYLOGFILE for tests because its antivirus device path caused eight unrelated permission errors; used ordinary Windows TEMP/TMP and a writable uv cache.
+
+## Follow-ups
+
+- Full-suite runtime remains above the 1.0528 s repository budget. Timing report passed in 8.963 s; existing permit CLI startup (0.193 s) and snapshot/migration tests led the report. Live hub/peer validation remains pending. Seller selection remains greedy; this fixes refresh consistency, not global pickup/delivery optimization.
+- Local Git metadata is read-only and gh cannot reach GitHub; use the available GitHub connector to publish the reviewed change as a separate PR.
+
+## Iteration 625
 
 - When: `2026-12-25 13:11`
 - Area: `eddn`
@@ -13991,7 +14046,7 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 
 - Plan 0017 still tracks the status Worker and Discord alarm.
 
-## Iteration 624
+## Iteration 626
 
 - When: `2026-12-25 13:21`
 - Area: `control-room`
@@ -14016,7 +14071,7 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 
 - Calculate still creates sample data. Validate a real multi-leg run in game.
 
-## Iteration 625
+## Iteration 627
 
 - When: `2026-12-25 13:24`
 - Area: `control-room`
@@ -14041,7 +14096,7 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 
 - Verify the prompt and keymap reload with a live peer. Multi-haul Start remains separate work.
 
-## Iteration 626
+## Iteration 628
 
 - When: `2026-12-25 13:29`
 - Area: `control-room`
@@ -14066,7 +14121,7 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 
 - Verify multi-leg Start on a live node after acknowledgement and keymap setup.
 
-## Iteration 627
+## Iteration 629
 
 - When: `2026-12-25 13:49`
 - Area: `control-room`
@@ -14091,7 +14146,7 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 
 - Check the dialog against a live node after upgrading both the server and web assets.
 
-## Iteration 628
+## Iteration 630
 
 - When: `2026-12-25 14:02`
 - Area: `haul`
@@ -14116,7 +14171,7 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 
 - New or unmatched commodities still require a localised market entry. No live game input was exercised.
 
-## Iteration 629
+## Iteration 631
 
 - When: `2026-12-25 14:14`
 - Area: `release`
