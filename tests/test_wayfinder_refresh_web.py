@@ -4,7 +4,7 @@ from tests.node_flow import NodeFlow
 
 
 class WayfinderRefreshWebTests(unittest.TestCase):
-    def test_manual_refresh_waits_for_inflight_fetch_and_shows_new_mission(self):
+    def test_refresh_publishes_complete_plans_and_rejects_stale_results(self):
         FLOW.assert_passes(self)
 
 
@@ -20,7 +20,7 @@ const get = id => {
   return elements.get(id);
 };
 const requests = [];
-let socket;
+let socket, timer;
 class WebSocket {
   constructor() { socket = this; }
   addEventListener(kind, callback) { this[kind] = callback; }
@@ -32,7 +32,7 @@ Object.assign(globalThis, {
     location: { search: "", protocol: "http:", host: "localhost", origin: "http://localhost" },
     localStorage: { getItem() { return null; } },
     EDCRNode: { addTo() {} },
-    setTimeout() { return 1; }, clearTimeout() {}, setInterval() {},
+    setTimeout(fn) { timer = fn; return 1; }, clearTimeout() { timer = null; }, setInterval() {},
   },
   fetch: (url, options) => new Promise(resolve => requests.push({ url, options, resolve })),
 });
@@ -76,6 +76,73 @@ assert.ok(displayed.indexOf("Buy 8 t") < displayed.indexOf("Return Palladium"));
 assert.match(get("leg-trade").textContent,/Buy 12 t of Tea.*84 Cr/);
 assert.ok(displayed.indexOf("New courier") < displayed.indexOf("Old courier"));
 assert.match(get("route-status").textContent, /Previewing the recalculated remaining route/);
+
+const tick = () => new Promise(resolve => setImmediate(resolve));
+const hydrate = cargo_inventory => socket.message({data: JSON.stringify({
+  message_type:"control_room.hydrate",
+  payload:{ship:{cargo_inventory, cargo_capacity:20, credits:10000}},
+})});
+const sourcing = {status:"Active", mission_type:"Sourcing", name:"Source tea",
+  commodity:"Tea", cargo_tonnes:20, issuer_system:"Tum", issuer_station:"Station B",
+  route_exclusion_reason:"Plan pickup"};
+const pending = get("refresh").click();
+requests[2].resolve(reply([{...sourcing, commodity:"Silver"}]));
+await tick();
+assert.match(requests[3].url, /cheapest-markets/);
+hydrate([]);
+assert.equal(timer, null);
+assert.equal(get("route-stops").innerHTML, displayed);
+hydrate([{Name:"silver", Count:20}]);
+assert.equal(get("route-stops").innerHTML, displayed);
+const updated = timer();
+requests[3].resolve({ok:true,json:async()=>({offers:[
+  {system_name:"Tum",station_name:"Station B",buy_price:1,supply:20}
+]})});
+assert.equal(await pending,false);
+await tick();
+assert.match(requests.at(-1).url,/cargo_tonnes=20/);
+requests.at(-1).resolve(reply([{...sourcing, commodity:"Silver"}]));
+await updated;
+assert.match(get("shopping").textContent,/Hand in 20 t of Silver/);
+
+// Failed mission refresh retains the complete previous plan and blocks Start.
+const beforeFailure = get("route-stops").innerHTML;
+const failed = get("refresh").click();
+requests.at(-1).resolve({ok:false,status:503});
+assert.equal(await failed,false);
+assert.equal(get("route-stops").innerHTML,beforeFailure);
+assert.equal(get("route-start").disabled,true);
+await get("route-start").click();
+assert.match(get("route-status").textContent,/Waiting for an updated route/);
+
+// Publish only after delayed sourcing completes, including explicit failure notes.
+hydrate([]);
+const recovering = timer();
+requests.at(-1).resolve(reply([{...sourcing,commodity:"Silver"}]));
+await tick();
+assert.match(requests.at(-1).url,/cheapest-markets/);
+hydrate([]);
+assert.equal(timer,null);
+assert.equal(get("route-stops").innerHTML,beforeFailure);
+for (let i=0;i<3;i++) {
+  requests.at(-1).resolve({ok:false,status:503});
+  await tick();
+}
+assert.equal(await recovering,true);
+assert.match(get("shopping").textContent,/market lookup unavailable/);
+assert.match(get("shopping").textContent,/outstanding/);
+
+const {sourceMissions} = await import(pathToFileURL("web/lib/mission-sourcing.js"));
+for (const first of ["A","B"]) {
+  const callbacks = {};
+  const plan = sourceMissions({missions:[sourcing], estimate:{origin:"A",coordinates:{}},
+    markets:{}, ship:{cargo_inventory:[],cargo_capacity:20}, ordered:[{system:"B",station:"Port"}],
+    lookup:(key,system,radius)=>radius === 0 ? new Promise(resolve => callbacks[system]=resolve) : {offers:[]}});
+  for (const system of [first,first==="A"?"B":"A"]) {
+    callbacks[system]({offers:[{system_name:system,station_name:"Shop",buy_price:1,supply:20}]});
+  }
+  assert.equal((await plan).actions[0].destination_system,"A");
+}
 """,
     module=True,
 )
