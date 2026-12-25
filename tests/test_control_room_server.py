@@ -32,6 +32,7 @@ from edcr.control_room.dependencies import (
     ServerStatusReadModel,
     SessionReadModel,
 )
+from edcr.control_room.input_gate import INPUT_WARNING_VERSION
 from edcr.control_room.models import HaulStats, MarketData, ShipState
 from edcr.control_room.protocol import (
     SUPPORTED_COMMAND_MESSAGE_TYPES,
@@ -66,6 +67,7 @@ from edcr.tts import AnnouncementId, NullSpeechBackend
 from tests.fakes import write_text_plain
 from tests.server_app import build_observer_server_app
 from tests.shared_loop import TestClient
+from tests.test_input_gate import lookup_for
 
 
 def setUpModule() -> None:
@@ -783,6 +785,8 @@ class ControlRoomServerTests(unittest.TestCase):
                 record_station_facts=_drop_facts,
                 write_state_file=write_text_plain,
             )
+            host._ctx = replace(host._ctx, binding_lookup=lookup_for("undock", "jump"))
+            host._saved_state.input_ack_version = INPUT_WARNING_VERSION
             host._controls = object()
             host._routine_active = True
             host._active_routine_name = "haul"
@@ -862,6 +866,8 @@ class ControlRoomServerTests(unittest.TestCase):
                 record_station_facts=_drop_facts,
                 write_state_file=write_text_plain,
             )
+            host._ctx = replace(host._ctx, binding_lookup=lookup_for("undock", "jump"))
+            host._saved_state.input_ack_version = INPUT_WARNING_VERSION
             host._controls = object()
             host._routine_active = True
             host._haul_stats.active = True

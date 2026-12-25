@@ -26,6 +26,7 @@ class ControlRoomState:
     haul_pending_runs: list[dict[str, Any]] = field(default_factory=list)
     default_haul: dict[str, str] = field(default_factory=dict)
     history: list[CommandHistoryEntry] = field(default_factory=list)
+    input_ack_version: int = 0
     instant_mode: bool = False
     session_profit: int = 0
     session_elapsed_seconds: float = 0.0
@@ -104,6 +105,7 @@ def load_control_room_state(path: Path) -> ControlRoomState:
                 )
             )
 
+    ack = raw.get("input_ack_version", 0)
     instant_mode = raw.get("instant_mode", False)
     if not isinstance(instant_mode, bool):
         instant_mode = False
@@ -153,6 +155,7 @@ def load_control_room_state(path: Path) -> ControlRoomState:
         haul_pending_runs=raw.get("haul_pending_runs", []),
         default_haul={str(key): str(value) for key, value in default_haul.items()},
         history=history,
+        input_ack_version=ack if type(ack) is int else 0,
         instant_mode=instant_mode,
         session_profit=session_profit,
         session_elapsed_seconds=float(session_elapsed_seconds),
@@ -182,6 +185,7 @@ def save_control_room_state(
         "haul_current_run": state.haul_current_run,
         "haul_pending_runs": state.haul_pending_runs,
         "default_haul": state.default_haul,
+        "input_ack_version": state.input_ack_version,
         "instant_mode": state.instant_mode,
         "session_profit": state.session_profit,
         "session_elapsed_seconds": state.session_elapsed_seconds,

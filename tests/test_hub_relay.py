@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 from starlette.websockets import WebSocketDisconnect
 
+from edcr.control_room.input_gate import INPUT_WARNING_VERSION
 from edcr.control_room.protocol import ActivityLogEntry
 from edcr.control_room.protocol.events import AnnouncementEvent
 from edcr.control_room.routine_runner import (
@@ -40,6 +41,7 @@ from tests.test_hub import (
     rig,
     server,
 )
+from tests.test_input_gate import input_host
 
 PAGE = {"access_token": TOKEN}
 
@@ -962,6 +964,68 @@ class RelayTests(unittest.TestCase):
             (offline_time_model.status_code, offline_time_model.json()["ship_id"]),
             (200, 8),
         )
+
+    def test_input_warning_and_binding_errors_belong_to_peer(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        host = input_host(Path(temp.name))
+        self.addCleanup(host.close)
+        self.peer_app = server(
+            data_provider=host.dependencies.data_source.current,
+            broker=self.peer_broker,
+            peer_link=self.r.peer,
+            command_handler=host,
+        )
+        self.r.attach()
+        params = {**PAGE, "node": "peer-node"}
+        with TestClient(self.hub_app) as hub:
+
+            def post(**body):
+                return hub.post("/api/command", params=params, json=body)
+
+            blocked = post(raw_input="boost")
+            self.assertEqual(blocked.status_code, 409)
+            self.assertEqual(blocked.json()["code"], "input_ack_required")
+            self.assertEqual(post(command="ack_input", version=0).status_code, 409)
+            with hub.websocket_connect("/session", params=params) as page:
+                page.receive_json()
+                snapshot = page.receive_json()["payload"]
+                self.assertFalse(snapshot["input_warning"]["acked"])
+
+                def send(kind, **payload):
+                    page.send_json(
+                        {
+                            "message_type": "command." + kind,
+                            "message_id": "gate",
+                            "payload": payload,
+                        }
+                    )
+                    return page.receive_json()["payload"]
+
+                self.assertEqual(
+                    send("submit_input", raw_input="boost")["warning"],
+                    blocked.json()["warning"],
+                )
+                self.assertTrue(
+                    send("ack_input", version=INPUT_WARNING_VERSION)["result"][
+                        "input_warning"
+                    ]["acked"]
+                )
+                missing = post(raw_input="boost")
+                self.assertEqual(missing.status_code, 409)
+                self.assertEqual(missing.json()["code"], "bindings_missing")
+                self.assertEqual(
+                    missing.json()["missing"][0]["action"], "UseBoostJuice"
+                )
+                self.assertEqual(
+                    send("submit_input", raw_input="boost")["missing"],
+                    missing.json()["missing"],
+                )
+            self.assertTrue(
+                post(command="ack_input", version=INPUT_WARNING_VERSION).json()[
+                    "input_warning"
+                ]["acked"]
+            )
 
     def test_command_and_stop_posts_run_on_the_peer_with_its_own_refusals(self) -> None:
         self.r.attach()

@@ -13,6 +13,7 @@ from typing import Any
 from starlette.routing import BaseRoute, WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
+from edcr.control_room.input_gate import InputGateError
 from edcr.control_room.protocol import (
     hydrate_message,
 )
@@ -537,7 +538,6 @@ async def _handle_dispatch_route_all_in_one_async(
             raw_command=raw_command,
         )
     except Exception as exc:
-        logger.exception("route all-in-one: dispatch_destination failed")
         return _command_execution_failed_error(exc, correlation_message_id)
     phases.append(
         {
@@ -740,6 +740,23 @@ def _handle_session_message(
             correlation_message_id=correlation_message_id,
         )
 
+    if message_type == "command.ack_input":
+        if command_handler is None:
+            return _transport_unavailable_error(correlation_message_id)
+        try:
+            snapshot = command_handler.ack_input(payload.get("version"))
+        except Exception as exc:
+            return _command_execution_failed_error(exc, correlation_message_id)
+        return protocol_message(
+            "response.success",
+            {
+                "accepted": True,
+                "message_text": "Input warning acknowledged.",
+                "result": snapshot,
+            },
+            correlation_message_id=correlation_message_id,
+        )
+
     if message_type == "command.submit_input":
         raw_input = payload.get("raw_input")
         if not isinstance(raw_input, str):
@@ -771,17 +788,7 @@ def _handle_session_message(
             )
             command_handler.submit_input(raw_input, skip_delay=skip_delay)
         except Exception as exc:
-            logger.exception("submit_input dispatch failed")
-            return protocol_message(
-                "response.error",
-                {
-                    "error_code": "command_execution_failed",
-                    "error_message": str(exc) or "Remote command execution failed.",
-                    "recommended_action": "Check the command and server activity log, then try again.",
-                    "retryable": True,
-                },
-                correlation_message_id=correlation_message_id,
-            )
+            return _command_execution_failed_error(exc, correlation_message_id)
         return protocol_message(
             "response.success",
             {
@@ -833,7 +840,6 @@ def _handle_session_message(
                 raw_command=raw_command,
             )
         except Exception as exc:
-            logger.exception("dispatch_destination failed")
             return _command_execution_failed_error(exc, correlation_message_id)
         return protocol_message(
             "response.success",
@@ -893,7 +899,6 @@ def _handle_session_message(
                 raw_command=raw_command,
             )
         except Exception as exc:
-            logger.exception("dispatch_travel failed")
             return _command_execution_failed_error(exc, correlation_message_id)
         return protocol_message(
             "response.success",
@@ -966,7 +971,6 @@ def _handle_session_message(
                 raw_command=str(payload.get("raw_command") or "web mission route"),
             )
         except Exception as exc:
-            logger.exception("dispatch_mission_route failed")
             return _command_execution_failed_error(exc, correlation_message_id)
         return protocol_message(
             "response.success",
@@ -1031,7 +1035,6 @@ def _handle_session_message(
                 raw_command=raw_command,
             )
         except Exception as exc:
-            logger.exception("dispatch_spansh_route failed")
             return _command_execution_failed_error(exc, correlation_message_id)
         broker.server_state.set_active_spansh_route(route_id_value.strip())
         _publish_route_hydrate(broker=broker, data_provider=data_provider)
@@ -1124,7 +1127,6 @@ def _handle_session_message(
                 raw_command=raw_command,
             )
         except Exception as exc:
-            logger.exception("dispatch_haul_loop failed")
             return _command_execution_failed_error(exc, correlation_message_id)
         if trade_route is not None:
             broker.server_state.set_selected_trade_route(trade_route)
@@ -1264,6 +1266,18 @@ def _command_execution_failed_error(
     exc: Exception,
     correlation_message_id: str | None,
 ) -> dict[str, object]:
+    if isinstance(exc, InputGateError):
+        return protocol_message(
+            "response.error",
+            {
+                **exc.payload,
+                "error_code": exc.payload["code"],
+                "error_message": str(exc),
+                "retryable": True,
+            },
+            correlation_message_id=correlation_message_id,
+        )
+    logger.exception("Command dispatch failed")
     return protocol_message(
         "response.error",
         {

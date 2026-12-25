@@ -12,6 +12,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import BaseRoute, Route, WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
+from edcr.control_room.input_gate import InputGateError
 from edcr.control_room.protocol import (
     ACCESS_TOKEN_QUERY_PARAMETER,
     build_remote_observer_capabilities_payload,
@@ -270,7 +271,8 @@ async def peer_link_endpoint(ctx: ServerContext, websocket: WebSocket) -> None:
 
 async def run_command(ctx: ServerContext, body: Any) -> JSONResponse:
     raw_input = body.get("raw_input") if isinstance(body, dict) else None
-    if not isinstance(raw_input, str) or not raw_input.strip():
+    ack = isinstance(body, dict) and body.get("command") == "ack_input"
+    if not ack and (not isinstance(raw_input, str) or not raw_input.strip()):
         return JSONResponse(
             {"detail": "raw_input must be a non-empty command string"},
             status_code=400,
@@ -285,10 +287,14 @@ async def run_command(ctx: ServerContext, body: Any) -> JSONResponse:
             {"detail": "command execution is not available on this server"},
             status_code=503,
         )
-    raw_input = raw_input.strip()
     try:
+        if ack:
+            return JSONResponse(ctx.command_handler.ack_input(body.get("version")))
+        raw_input = raw_input.strip()
         # Same synchronous call as the websocket command.submit_input path.
         accepted = ctx.command_handler.submit_input(raw_input, skip_delay=skip_delay)
+    except InputGateError as exc:
+        return JSONResponse(exc.payload, status_code=409)
     except Exception as exc:
         logger.exception("submit_input dispatch failed")
         return JSONResponse(

@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol
 
 from edcr.config import PIPER_TUNING_KEYS
+from edcr.control_room.input_gate import input_warning as warning_snapshot
 from edcr.control_room.models import HaulStats, MarketData, ShipState
 from edcr.control_room.routine_stop import RoutineStopMode
 from edcr.control_room_state import CommandHistoryEntry
@@ -107,6 +108,7 @@ class ControlRoomDataReadModel:
     routine: RoutineReadModel
     session: SessionReadModel
     server_status: ServerStatusReadModel
+    input_warning: dict[str, Any] = field(default_factory=warning_snapshot)
     home_system: str = ""
     voice: VoiceReadModel = field(default_factory=VoiceReadModel)
     selected_trade_route: TradeRoute | None = None
@@ -207,6 +209,7 @@ class LocalControlRoomDataSource:
             else ([], False)
         )
         return ControlRoomDataReadModel(
+            input_warning=warning_snapshot(app._saved_state.input_ack_version),
             ship=_copy_ship_state(app._ship),
             market=_copy_market_data(app._market),
             haul_session=_copy_haul_stats(app._haul_stats, now=now),

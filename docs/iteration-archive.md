@@ -14015,3 +14015,28 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 ## Follow-ups
 
 - Calculate still creates sample data. Validate a real multi-leg run in game.
+
+## Iteration 624
+
+- When: `2026-12-25 13:24`
+- Area: `control-room`
+- Title: `node-input-gate`
+- Source: [2026-12-25-13-24_control-room_node-input-gate.md](iteration-logs/2026-12-25-13-24_control-room_node-input-gate.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `node-input-gate`
+- Started: `2026-12-25 13:24`
+
+## Summary
+
+- Gate game input on the executing node, including commands relayed through a hub.
+
+## Changes
+
+- Publish versioned account risk text in hydrate, persist explicit acknowledgement and report missing keyboard actions by routine. Cover raw and structured commands, Track only, the relay and routine call paths.
+
+## Follow-ups
+
+- Verify the prompt and keymap reload with a live peer. Multi-haul Start remains separate work.

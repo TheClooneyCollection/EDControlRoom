@@ -1,14 +1,21 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import asdict, replace
 from pathlib import Path
 
 from rich.markup import escape
 
 from edcr.control_room.core import ControlRoomCore, VersionSource
 from edcr.control_room.history import now_iso
+from edcr.control_room.input_gate import (
+    INPUT_WARNING_VERSION,
+    ROUTINE_ACTIONS,
+    InputAckRequired,
+    check_input,
+)
 from edcr.control_room.routine_stop import RoutineStopMode
-from edcr.control_room_state import CommandHistoryEntry
+from edcr.control_room_state import CommandHistoryEntry, save_control_room_state
 from edcr.eddn.messages import EddnUpdate
 from edcr.routing.types import Route
 from edcr.runtime import RuntimeContext
@@ -67,11 +74,36 @@ class HeadlessControlRoomHost(ControlRoomCore):
         """Stop or resume speaking this node's own callouts; the hub voices them meanwhile."""
         self._tts.muted = muted
 
+    def ack_input(self, version: object) -> dict[str, object]:
+        if type(version) is not int or version != INPUT_WARNING_VERSION:
+            raise InputAckRequired()
+        # Publish consent only after the node has actually saved it.
+        save_control_room_state(
+            self._state_path,
+            replace(self._saved_state, input_ack_version=version),
+            self._write_state_file,
+        )
+        self._saved_state.input_ack_version = version
+        self._publish_protocol_data_refresh()
+        return asdict(self.dependencies.data_source.current())
+
+    def _check_input(self, routine: str) -> None:
+        check_input(
+            routine, self._saved_state.input_ack_version, self._ctx.binding_lookup
+        )
+
     def submit_input(self, raw_input: str, *, skip_delay: bool | None = None) -> bool:
         """Run one command; returns False when it was refused because a routine was already running."""
         resolved = raw_input
         if skip_delay is True and not raw_input.startswith("!"):
             resolved = f"!{raw_input}"
+        parts = resolved.removeprefix("!").lower().split(None, 1)
+        if parts:
+            verb = {"mult": "multi_leg_haul", "set_dest": "dest"}.get(
+                parts[0], parts[0]
+            )
+            if verb in ROUTINE_ACTIONS:
+                self._check_input(verb)
         if self._is_client_local_remote_command(resolved):
             self._record_web_only_command(resolved)
             self._publish_protocol_data_refresh()
@@ -96,6 +128,7 @@ class HeadlessControlRoomHost(ControlRoomCore):
             skip_delay=skip_delay,
             raw_command=raw_command,
         )
+        self._check_input("dest")
         self._backend.dispatch_destination(
             destination,
             galaxy_map_settle,
@@ -126,6 +159,8 @@ class HeadlessControlRoomHost(ControlRoomCore):
         skip_delay: bool = False,
         raw_command: str | None = None,
     ) -> None:
+        if not params or params.get("mode") != "track":
+            self._check_input("haul")
         self._backend.dispatch_haul_loop(
             params=params,
             skip_delay=skip_delay,
@@ -142,6 +177,7 @@ class HeadlessControlRoomHost(ControlRoomCore):
         skip_delay: bool = False,
         raw_command: str | None = None,
     ) -> None:
+        self._check_input("travel")
         self._backend.dispatch_travel(
             system=system,
             station=station,
@@ -158,6 +194,7 @@ class HeadlessControlRoomHost(ControlRoomCore):
         skip_delay: bool = False,
         raw_command: str | None = None,
     ) -> None:
+        self._check_input("mission_route")
         self._backend.dispatch_mission_route(
             stops=stops, skip_delay=skip_delay, raw_command=raw_command
         )
@@ -171,6 +208,7 @@ class HeadlessControlRoomHost(ControlRoomCore):
         skip_delay: bool = False,
         raw_command: str | None = None,
     ) -> None:
+        self._check_input("spansh_route")
         self._backend.dispatch_spansh_route(
             route=route,
             station=station,

@@ -8,6 +8,8 @@ from edcr.trade_route import TradeRoute, manual_landing_from_payload
 
 
 class ObserverSessionCommandHandler(Protocol):
+    def ack_input(self, version: object) -> dict[str, object]: ...
+
     def submit_input(
         self, raw_input: str, *, skip_delay: bool | None = None
     ) -> bool: ...

@@ -11,6 +11,7 @@ MINIMUM_CLIENT_VERSION = "1"
 SUPPORTED_CLIENT_ROLES = ["active_operator", "observer"]
 SUPPORTED_COMMAND_MESSAGE_TYPES = [
     "command.request_active_operator",
+    "command.ack_input",
     "command.submit_input",
     "command.dispatch_destination",
     "command.dispatch_haul_loop",

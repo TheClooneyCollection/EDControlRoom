@@ -19,6 +19,7 @@
         "event.activity_log_appended",
         "event.announcement_emitted",
         "command.request_active_operator",
+        "command.ack_input",
         "command.submit_input",
         "command.dispatch_destination",
         "command.dispatch_haul_loop",
@@ -61,6 +62,18 @@
       "then": {
         "properties": {
           "payload": { "$ref": "#/$defs/command_request_active_operator_payload" }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "message_type": { "const": "command.ack_input" }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": { "$ref": "#/$defs/command_ack_input_payload" }
         }
       }
     },
@@ -305,6 +318,14 @@
     "command_request_active_operator_payload": {
       "type": "object",
       "additionalProperties": false
+    },
+    "command_ack_input_payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version"],
+      "properties": {
+        "version": { "type": "integer", "minimum": 1 }
+      }
     },
     "command_submit_input_payload": {
       "type": "object",
@@ -664,7 +685,48 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["error_code", "error_message", "retryable"],
+      "allOf": [
+        {
+          "if": { "properties": { "error_code": { "const": "input_ack_required" } } },
+          "then": {
+            "required": ["code", "message", "warning"],
+            "properties": { "code": { "const": "input_ack_required" } }
+          }
+        },
+        {
+          "if": { "properties": { "error_code": { "const": "bindings_missing" } } },
+          "then": {
+            "required": ["code", "message", "routine", "docs", "missing"],
+            "properties": { "code": { "const": "bindings_missing" } }
+          }
+        }
+      ],
       "properties": {
+        "code": { "enum": ["input_ack_required", "bindings_missing"] },
+        "message": { "type": "string" },
+        "warning": {
+          "type": "object",
+          "required": ["version", "text"],
+          "properties": {
+            "version": { "type": "integer", "minimum": 1 },
+            "text": { "type": "string" }
+          }
+        },
+        "routine": { "type": "string" },
+        "docs": { "const": "docs/user/bindings-setup.md" },
+        "missing": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["action", "label", "reason"],
+            "properties": {
+              "action": { "type": "string" },
+              "label": { "type": "string" },
+              "reason": { "type": "string" }
+            }
+          }
+        },
         "error_code": { "type": "string", "minLength": 1 },
         "error_message": { "type": "string", "minLength": 1 },
         "recommended_action": { "type": ["string", "null"] },

@@ -102,6 +102,7 @@ def data_read_model_from_payload(payload: dict[str, Any]) -> ControlRoomDataRead
         routine=_routine(_mapping(payload.get("routine", {}))),
         session=_session(_mapping(payload.get("session", {}))),
         server_status=_server_status(_mapping(payload.get("server_status", {}))),
+        input_warning=_mapping(payload.get("input_warning")),
         home_system=str(payload.get("home_system", "")),
         voice=_voice(_mapping(payload.get("voice", {}))),
         route_recommendations=_mapping(payload.get("route_recommendations")) or None,
