@@ -16,7 +16,6 @@ This is the recommended way to run EDControlRoom day to day: one process serves 
 ## Before You Start
 
 - Finished [install.md](install.md).
-- Set the arrow-key secondaries described in [bindings-setup.md](bindings-setup.md). This is easy to skip and will silently break galaxy-map automation.
 - Elite Dangerous is running.
 
 ## Start Control Room in LAN Mode
@@ -48,6 +47,14 @@ On any device on the same LAN, open the URL from the startup log in a browser (o
 ![Web quick stats](../assets/quick-stats.png)
 
 Top of the page is the two-way haul dashboard: home / current system, destination, cargo, session profit, and the five stages of the active haul routine (Buy, Undock, Depart, Transit, Sell). Header controls let you pause / resume / stop the routine and toggle the pre-command safety delay (**Instant off**).
+
+### The first time you send keys to Elite
+
+You can browse markets, search routes and use **Track only** without key bindings or a confirmation dialog.
+
+The first time you start an assisted haul, start Travel or Wayfinder, set a destination, run a Spansh route or send keys from Controls, a dialog shows the [Terms of Use warning](../../README.md#assisted-haul-loop). Read it and acknowledge it only if you accept the risk. The machine that sends the keys remembers your choice across restarts. If you use a hub, each node needs its own acknowledgement. Control Room asks again when the warning changes.
+
+After acknowledgement, Control Room checks the bindings each time you start an action that sends keys. If any required keys are missing, the action won’t start. Follow the [bindings guide](bindings-setup.md) to fix the listed actions and try again.
 
 ### Find a haul route
 

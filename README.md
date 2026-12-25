@@ -126,7 +126,7 @@ uv run python3 control_room.py lan
 
 Live-validated on **macOS** (Elite through CrossOver), **Windows** (community-validated) and the **Steam Deck** (Elite under Proton, Desktop and Game Mode).
 
-**Before your first run:** set arrow-key secondaries on `UI_Up / UI_Down / UI_Left / UI_Right` in Elite. See [docs/user/bindings-setup.md](docs/user/bindings-setup.md).
+You can browse routes and use **Track only** without setting up key bindings. The first time you ask Control Room to send keys to Elite, it asks you to acknowledge the [Terms of Use warning](#assisted-haul-loop). It then checks the [bindings](docs/user/bindings-setup.md) required for the action you chose.
 
 Full walkthrough: [docs/user/getting-started.md](docs/user/getting-started.md).
 
@@ -182,8 +182,6 @@ It fits high-volume A↔B cargo work like community goal loops or long chill hau
 
 > [!WARNING]
 > **The assisted haul loops break the Elite Dangerous Terms of Use.** You still fly the jumps, but at each station the routine does the station work for you from one click: request docking, sell, buy, plot the next leg, undock and prime the FSD. Frontier counts more than one in-game action per button press as automation and does not permit it ([source](https://forums.frontier.co.uk/threads/does-anyone-has-experience-using-tools-called-fleet-carrier-macros.604481/)). **Do not run them on an account you'd mind losing.** No warranty, no assurance of account safety.
->
-> Other buttons that send keys to the game are single actions you trigger yourself; judge those for yourself.
 
 **See it in action:** [live stream demo: the co-pilot handling a station cycle](https://www.youtube.com/live/YKbz7xtc22Q?t=6014s)
 

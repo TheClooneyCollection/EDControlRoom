@@ -1,6 +1,10 @@
 # Elite Dangerous Bindings Setup
 
-EDControlRoom drives Elite by looking up your live `.binds` file and pressing whatever keys those actions are bound to. Two things need to be true before your first run.
+You can open Control Room, browse routes and use **Track only** without a `.binds` file.
+
+Once you [acknowledge the Terms of Use warning](getting-started.md#the-first-time-you-send-keys-to-elite), Control Room checks your active Elite keyboard bindings before each routine or command that sends keys. It checks only the actions that operation needs. If a binding is missing or unusable, Control Room lists the affected actions and explains why it cannot start. Fix the bindings on the machine running Elite and try again.
+
+For galaxy-map navigation, also check the arrow keys below. A key can be bound and still move the camera instead of the menu cursor.
 
 On a Steam Deck (or any controller preset), `tools/deck_keymap.py` covers both steps for you: see [install.md](install.md#steam-deck--linux).
 
