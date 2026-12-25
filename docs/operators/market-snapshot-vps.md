@@ -80,12 +80,14 @@ are deployment configuration; this section does not install them.
    file copied from `deploy/market-snapshot/market-publish.env.example`.
    Restrict access to that file; never commit credentials.
    See [R2 authentication](https://developers.cloudflare.com/r2/api/tokens/).
-3. In the dashboard, add an object lifecycle deletion rule after 5 days.
+3. In the dashboard, add an object lifecycle deletion rule after 2 days.
    Filter by the literal prefix `markets-` at the bucket root, or
    `<prefix>/markets-` when `EDCR_SNAPSHOT_PREFIX` is set. R2 filters by prefix,
    not a wildcard suffix: this keeps `manifest.json` and `status.json` outside
    the rule. Reserve that prefix for snapshots. The tool does not delete remote
    objects. See [R2 object lifecycles](https://developers.cloudflare.com/r2/buckets/object-lifecycles/).
+
+Clients read only the file named in the manifest, so older files only cover downloads in flight. At about 81 MB per hourly snapshot, 2 days take about 3.9 GB, well within R2's 10 GB free tier.
 
 Required environment values are `EDCR_SNAPSHOT_ENDPOINT_URL`,
 `EDCR_SNAPSHOT_BUCKET`, `EDCR_SNAPSHOT_ACCESS_KEY_ID` and

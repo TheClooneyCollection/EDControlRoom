@@ -10,7 +10,7 @@ A fresh install opens an empty market DB (`.eddn_markets.sqlite3`), so `/routes`
 
 Measured on a hub DB, 2026-11-13: 18,985 markets, 1.56M prices, all within the 7 day `max_age_days`, 7,645 updated in the last 24 hours. `VACUUM INTO` gives 70 MB; gzip -9 gives 27 MB, zstd -19 gives 21 MB.
 
-Measured again with the step 1 tool on the same hub DB, 2026-11-15: 24,597 markets, 2.03M prices, 35.5 MB gzip, 6.8 s read-only against the live WAL file while the hub kept writing.
+The current VPS snapshot contains about 27,000 markets and measures about 81 MB gzip.
 
 ## Decisions (confirmed with the user)
 
@@ -18,7 +18,7 @@ Measured again with the step 1 tool on the same hub DB, 2026-11-15: 24,597 marke
 - Public: anyone can download the snapshot, with no token. It is the starting data for every install (2026-11-13).
 - The live listener stays on by default (`eddn.enabled = true`). A new installation fetches one snapshot at startup and its own listener keeps markets current. Later starts fetch only if the database is empty or its newest market is over an hour old.
 - With the listener off, clients refresh in the background every 3 hours by default. Set `snapshot_url = ""` to disable downloads independently.
-- Full snapshots only, no delta packs (2026-11-13). The VPS DB already holds the newest copy of every market within 7 days, each upload replaces the full file, and 27 MB is small enough to download whole every time. Deltas would add a base/delta chain to build and test for a few MB saved.
+- Each upload contains the newest data for each market seen in the last 7 days. Full snapshots let clients catch up in one download.
 
 ## Design
 
@@ -35,8 +35,8 @@ Measured again with the step 1 tool on the same hub DB, 2026-11-15: 24,597 marke
 
 - Served from a custom domain on the bucket, so Cloudflare's cache fronts it; the `r2.dev` URL is rate-limited and not meant for production.
 - Snapshot file names carry the time (`markets-20261113T2300Z.sqlite3.gz`) and are cached as `immutable`; `manifest.json` has a short TTL (about 60 s) and holds `file`, `created_at`, `newest_market_at`, `markets`, `prices`, `bytes`, `sha256`, `schema`.
-- R2 deletes objects with the `markets-` prefix after 5 days, leaving the manifest and status file in place.
-- R2 egress is free; the free tier's storage and write operations cover a few uploads a day.
+- R2 deletes objects with the `markets-` prefix after 2 days, leaving the manifest and status file in place.
+- Clients read only the file named in the manifest, so older files only cover downloads in flight. At about 81 MB per hourly snapshot, 2 days take about 3.9 GB, well within R2's 10 GB free tier.
 
 ### Status page and alarm
 
@@ -66,7 +66,7 @@ Measured again with the step 1 tool on the same hub DB, 2026-11-15: 24,597 marke
 
 ## Rejected ideas (with the user's reasons)
 
-- Delta packs (a daily base plus hourly cumulative deltas): rejected; the full file is always current and small enough (27 MB) to download whole, and deltas add a base/delta chain to build and test.
+- Delta packs would require clients to assemble a daily base and hourly updates. A single full snapshot (about 81 MB) keeps imports simple.
 - A token-gated or private snapshot: rejected; the point is starting data for every install, including a sudden wave of new players.
 - Free always-on hosts for the listener (Oracle Cloud Always Free, a Google Cloud e2-micro, back-to-back 6 hour GitHub Actions jobs): set aside for an existing VPS; the Actions relay also sits in a grey area of GitHub's terms.
 - The hub publishing its own DB: replaced by the VPS, which holds EDDN data only, so no pilot's own markets or carrier sightings go public.
@@ -74,8 +74,8 @@ Measured again with the step 1 tool on the same hub DB, 2026-11-15: 24,597 marke
 
 ## Open points
 
-- How often to publish, resolved 2026-11-15: hourly (about 650 MB a day uploaded from the VPS), see Decisions. Revisit only if the VPS traffic allowance turns out tight.
-- Client traffic resolved 2026-11-15: refresh every 3 h by default only without a listener (about 216 MB/day at 27 MB per snapshot); with a listener, only the startup gap fetch described in Decisions.
+- Hourly uploads at about 81 MB each use about 1.94 GB per day of VPS traffic.
+- Without a listener, a client checking every 3 hours downloads about 648 MB per day if every check finds a new file. With a listener, downloads only fill startup gaps.
 
 ## Validation
 
