@@ -706,10 +706,28 @@
         "message": { "type": "string" },
         "warning": {
           "type": "object",
-          "required": ["version", "text"],
+          "additionalProperties": false,
+          "required": ["version", "title", "lead", "bullets", "link", "footnote"],
           "properties": {
             "version": { "type": "integer", "minimum": 1 },
-            "text": { "type": "string" }
+            "title": { "type": "string" },
+            "lead": { "type": "string" },
+            "bullets": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": { "type": "string" }
+            },
+            "link": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["text", "url"],
+              "properties": {
+                "text": { "type": "string" },
+                "url": { "type": "string", "format": "uri" }
+              }
+            },
+            "footnote": { "type": "string" }
           }
         },
         "routine": { "type": "string" },

@@ -6,15 +6,27 @@ from edcr.binding_lookup import DEFAULT_MISSING_REASON, BindingLookup
 from edcr.binding_names import get_binding_action_info
 
 # Bump whenever the wording changes so existing operators see it again.
-INPUT_WARNING_VERSION = 1
-INPUT_WARNING_TEXT = (
-    "The assisted haul loops break the Elite Dangerous Terms of Use. "
-    "You still fly the jumps, but at each station the routine does the station work for you "
-    "from one click: request docking, sell, buy, plot the next leg, undock and prime the FSD. "
-    "Frontier counts more than one in-game action per button press as automation and does not permit it "
-    "(https://forums.frontier.co.uk/threads/does-anyone-has-experience-using-tools-called-fleet-carrier-macros.604481/). "
-    "Do not run them on an account you'd mind losing. No warranty, no assurance of account safety."
-)
+INPUT_WARNING_VERSION = 2
+
+
+def _warning_content() -> dict[str, Any]:
+    return {
+        "version": INPUT_WARNING_VERSION,
+        "title": "Automated game input",
+        "lead": "This feature presses keys in Elite Dangerous for you.",
+        "bullets": [
+            "One click can run many in-game actions: dock, trade, plot a route, undock and jump.",
+            "Frontier treats this as automation, which breaks the Elite Dangerous Terms of Use.",
+            "Your account could be suspended or banned. Only use it on an account you are willing to lose.",
+            "EDControlRoom comes with no warranty and no promise of account safety.",
+        ],
+        "link": {
+            "text": "Frontier forum thread",
+            "url": "https://forums.frontier.co.uk/threads/does-anyone-has-experience-using-tools-called-fleet-carrier-macros.604481/",
+        },
+        "footnote": "You are asked once on this computer, and again if this warning changes.",
+    }
+
 
 _MARKET = frozenset({"UI_Up", "UI_Down", "UI_Left", "UI_Right", "UI_Select", "UI_Back"})
 _BOOST = frozenset({"UseBoostJuice"})
@@ -48,8 +60,7 @@ ROUTINE_ACTIONS = {
 
 def input_warning(ack_version: int) -> dict[str, Any]:
     return {
-        "version": INPUT_WARNING_VERSION,
-        "text": INPUT_WARNING_TEXT,
+        **_warning_content(),
         "acked": ack_version == INPUT_WARNING_VERSION,
     }
 
@@ -65,7 +76,7 @@ class InputAckRequired(InputGateError):
         super().__init__(
             "input_ack_required",
             "Acknowledge the current account risk warning before sending game input.",
-            warning={"version": INPUT_WARNING_VERSION, "text": INPUT_WARNING_TEXT},
+            warning=_warning_content(),
         )
 
 

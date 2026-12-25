@@ -1,4 +1,3 @@
-import re
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -16,7 +15,6 @@ from edcr.control_room import (
     routines_travel,
 )
 from edcr.control_room.input_gate import (
-    INPUT_WARNING_TEXT,
     INPUT_WARNING_VERSION,
     ROUTINE_ACTIONS,
     BindingsMissing,
@@ -108,9 +106,41 @@ class InputGateTests(unittest.TestCase):
             encoding="utf-8"
         )
         block = readme.split("> [!WARNING]\n", 1)[1].split("\n\n", 1)[0]
-        text = " ".join(line.removeprefix("> ") for line in block.splitlines())
-        text = re.sub(r"\[source\]\(([^)]+)\)", r"\1", text.replace("**", ""))
-        self.assertEqual(INPUT_WARNING_TEXT, text)
+        warning = self.host.dependencies.data_source.current().input_warning
+        bullets = list(warning["bullets"])
+        bullets[1] += " [{text}]({url})".format(**warning["link"])
+        self.assertEqual(
+            block.splitlines(),
+            [
+                f"> **{warning['title']}**",
+                ">",
+                f"> {warning['lead']}",
+                ">",
+                *(f"> - {bullet}" for bullet in bullets),
+                ">",
+                f"> {warning['footnote']}",
+            ],
+        )
+
+    def test_previous_warning_requires_new_ack_and_matches_error(self):
+        self.host._saved_state.input_ack_version = 1
+        with self.assertRaises(InputAckRequired) as error:
+            self.host.submit_input("boost")
+        warning = error.exception.payload["warning"]
+        self.assertEqual(
+            set(warning), {"version", "title", "lead", "bullets", "link", "footnote"}
+        )
+        self.assertGreater(warning["version"], 1)
+        self.assertEqual(len(warning["bullets"]), 4)
+        self.assertEqual(set(warning["link"]), {"text", "url"})
+        self.assertEqual(
+            self.host.dependencies.data_source.current().input_warning,
+            {**warning, "acked": False},
+        )
+        self.assertEqual(
+            self.host.ack_input(warning["version"])["input_warning"],
+            {**warning, "acked": True},
+        )
 
     def test_failed_write_keeps_input_blocked(self):
         host = self.host
@@ -122,7 +152,13 @@ class InputGateTests(unittest.TestCase):
 
     def test_ack_is_versioned_and_durable(self):
         host = self.host
-        for version in (True, None, "1", INPUT_WARNING_VERSION + 1):
+        for version in (
+            True,
+            None,
+            1,
+            str(INPUT_WARNING_VERSION),
+            INPUT_WARNING_VERSION + 1,
+        ):
             with self.assertRaises(InputAckRequired):
                 host.ack_input(version)
         self.assertFalse(host.dependencies.data_source.current().input_warning["acked"])

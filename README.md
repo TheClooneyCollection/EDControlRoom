@@ -181,7 +181,16 @@ When your ship drops near a station, the **two-way haul routine** handles the st
 It fits high-volume A↔B cargo work like community goal loops or long chill hauls, where the station cycle is the repetitive part and your attention is better spent flying. Pick a pair on the Routes page or in **Best deal** on the Markets page, then choose **Open in haul**.
 
 > [!WARNING]
-> **The assisted haul loops break the Elite Dangerous Terms of Use.** You still fly the jumps, but at each station the routine does the station work for you from one click: request docking, sell, buy, plot the next leg, undock and prime the FSD. Frontier counts more than one in-game action per button press as automation and does not permit it ([source](https://forums.frontier.co.uk/threads/does-anyone-has-experience-using-tools-called-fleet-carrier-macros.604481/)). **Do not run them on an account you'd mind losing.** No warranty, no assurance of account safety.
+> **Automated game input**
+>
+> This feature presses keys in Elite Dangerous for you.
+>
+> - One click can run many in-game actions: dock, trade, plot a route, undock and jump.
+> - Frontier treats this as automation, which breaks the Elite Dangerous Terms of Use. [Frontier forum thread](https://forums.frontier.co.uk/threads/does-anyone-has-experience-using-tools-called-fleet-carrier-macros.604481/)
+> - Your account could be suspended or banned. Only use it on an account you are willing to lose.
+> - EDControlRoom comes with no warranty and no promise of account safety.
+>
+> You are asked once on this computer, and again if this warning changes.
 
 **See it in action:** [live stream demo: the co-pilot handling a station cycle](https://www.youtube.com/live/YKbz7xtc22Q?t=6014s)
 

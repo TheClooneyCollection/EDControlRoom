@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `492`
-- Latest generated iteration number: `625`
+- Generated iteration count: `493`
+- Latest generated iteration number: `626`
 
 ## Iteration 134
 
@@ -14065,3 +14065,28 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 ## Follow-ups
 
 - Verify multi-leg Start on a live node after acknowledgement and keymap setup.
+
+## Iteration 626
+
+- When: `2026-12-25 13:49`
+- Area: `control-room`
+- Title: `structured-input-warning`
+- Source: [2026-12-25-13-49_control-room_structured-input-warning.md](iteration-logs/2026-12-25-13-49_control-room_structured-input-warning.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `structured-input-warning`
+- Started: `2026-12-25 13:49`
+
+## Summary
+
+- Use the same version 2 account risk warning for every game input path.
+
+## Changes
+
+- Share structured content across the node snapshot and gate errors. Test the README block, link placement and renewed acknowledgement after version 1.
+
+## Follow-ups
+
+- Check the dialog against a live node after upgrading both the server and web assets.
