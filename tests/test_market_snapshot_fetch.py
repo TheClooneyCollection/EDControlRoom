@@ -22,6 +22,7 @@ from edcr.eddn.messages import (
 )
 from edcr.eddn.store import SCHEMA_VERSION, EddnStore
 from edcr.market_snapshot import download_snapshot, fetch_and_import
+from edcr.version import get_current_version
 from tests.test_eddn import memory_store
 from tools.market_snapshot import main
 
@@ -86,7 +87,8 @@ class SnapshotFetchTests(unittest.TestCase):
         payload = self.compressed if compressed is None else compressed
         requested = []
 
-        def open_url(url):
+        def open_url(request):
+            url = request.full_url
             requested.append(url)
             if url == URL:
                 return io.BytesIO(json.dumps(metadata).encode())
@@ -140,7 +142,8 @@ class SnapshotFetchTests(unittest.TestCase):
     def test_schema_mismatch_is_refused_before_downloading(self):
         requested = []
 
-        def open_url(url):
+        def open_url(request):
+            url = request.full_url
             requested.append(url)
             return io.BytesIO(json.dumps(dict(self.manifest, schema=999)).encode())
 
@@ -384,6 +387,30 @@ class SnapshotFetchTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Unsupported market schema"):
                 self.fetch(store, compressed=data, manifest=manifest)
             self.assertEqual(store.counts().markets, 0)
+
+    def test_cli_identifies_client_on_manifest_and_snapshot_requests(self):
+        with (
+            TemporaryDirectory() as tmp,
+            redirect_stdout(io.StringIO()),
+            patch(
+                "tools.market_snapshot.urlopen",
+                side_effect=[
+                    io.BytesIO(json.dumps(self.manifest).encode()),
+                    io.BytesIO(self.compressed),
+                ],
+            ) as opener,
+        ):
+            self.assertEqual(main(["fetch", URL, str(Path(tmp) / "cli.sqlite3")]), 0)
+        requests = [call.args[0] for call in opener.call_args_list]
+        self.assertEqual(
+            [request.full_url for request in requests],
+            [URL, "https://snapshots.example/data/markets-test.sqlite3.gz"],
+        )
+        for request in requests:
+            self.assertEqual(
+                request.get_header("User-agent"),
+                f"EDControlRoom/{get_current_version()}",
+            )
 
     def test_cli_reports_one_line_on_download_failure(self):
         with (

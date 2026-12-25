@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 from edcr.eddn.store import SCHEMA_VERSION, EddnStore, SnapshotImport
 from edcr.market_snapshot_refresh import start_snapshot_refresh
+from edcr.version import get_current_version
 
 
 class ControlledStop:
@@ -74,13 +75,16 @@ class SnapshotRefreshTests(unittest.TestCase):
         self.clock = 10000.0
         self.filename = "first.sqlite3.gz"
         self.requests = []
+        self.user_agents = []
         self.logs = []
         self.logged = threading.Event()
         self.store = RecordingStore(newest)
         self.stop = ControlledStop(steps)
         self.fail = fail
 
-        def open_url(url):
+        def open_url(request):
+            self.user_agents.append(request.get_header("User-agent"))
+            url = request.full_url
             self.requests.append(url)
             if self.fail:
                 raise OSError("offline\nretry later")
@@ -137,6 +141,9 @@ class SnapshotRefreshTests(unittest.TestCase):
         refresh = self.start(listener=True)
         self.assertTrue(self.logged.wait(2))
         refresh.stop()
+        self.assertEqual(
+            self.user_agents, [f"EDControlRoom/{get_current_version()}"] * 2
+        )
         self.assertEqual(self.stop.waits, [])
         status = refresh.status()
         self.assertEqual(

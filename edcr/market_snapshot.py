@@ -21,8 +21,10 @@ from tempfile import NamedTemporaryFile, TemporaryDirectory
 from time import perf_counter
 from typing import ContextManager, Protocol, TypedDict, cast
 from urllib.parse import urljoin
+from urllib.request import Request
 
 from edcr.eddn.store import SCHEMA_VERSION, SnapshotImport, migrate_file
+from edcr.version import get_current_version
 
 MAX_UNCOMPRESSED_BYTES = 4 * 1024**3
 
@@ -125,7 +127,13 @@ class DownloadStream(Protocol):
     def read(self, size: int = -1) -> bytes: ...
 
 
-UrlOpen = Callable[[str], ContextManager[DownloadStream]]
+UrlOpen = Callable[[Request], ContextManager[DownloadStream]]
+
+
+def _snapshot_request(url: str) -> Request:
+    return Request(
+        url, headers={"User-Agent": f"EDControlRoom/{get_current_version()}"}
+    )
 
 
 @dataclass(frozen=True)
@@ -140,7 +148,7 @@ class FetchResult:
 
 def read_manifest(url: str, *, urlopen: UrlOpen) -> Manifest:
     """Reject incompatible or malformed metadata before requesting its artifact."""
-    with urlopen(url) as response:
+    with urlopen(_snapshot_request(url)) as response:
         value = json.loads(response.read())
     if not isinstance(value, dict):
         raise ValueError("Snapshot manifest must be an object")
@@ -202,7 +210,9 @@ def download_snapshot(
     path = Path(temporary.name)
     try:
         with temporary as output:
-            with urlopen(urljoin(base_url, manifest["file"])) as response:
+            with urlopen(
+                _snapshot_request(urljoin(base_url, manifest["file"]))
+            ) as response:
                 with gzip.GzipFile(
                     fileobj=HashingReader(response), mode="rb"
                 ) as source:
