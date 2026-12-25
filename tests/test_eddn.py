@@ -783,9 +783,10 @@ class EddnConfigTests(unittest.TestCase):
             eddn = load_config(path).eddn
             self.assertTrue(eddn.enabled)
             self.assertTrue(EddnConfig().enabled)
-            self.assertEqual(eddn.snapshot_url, "")
             path.write_text("[eddn]\nenabled = false\n", encoding="utf-8")
-            self.assertFalse(load_config(path).eddn.enabled)
+            disabled = load_config(path).eddn
+            self.assertFalse(disabled.enabled)
+            self.assertEqual(disabled.snapshot_url, eddn.snapshot_url)
             self.assertEqual(eddn.status_every_s, 30.0)
             self.assertEqual(eddn.relay, "tcp://eddn.edcd.io:9500")
             self.assertEqual(eddn.database_file, Path(".eddn_markets.sqlite3"))

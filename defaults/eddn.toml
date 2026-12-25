@@ -2,7 +2,7 @@
 # Listen to the EDDN relay for live market prices (used by the /routes trade route search).
 enabled = true
 # Hosted manifest URL; empty disables snapshot downloads. Peers use their hub.
-snapshot_url = ""
+snapshot_url = "https://snapshots.edcr.clooney.io/manifest.json"
 # Background interval without a listener; with a listener only fill the startup gap.
 snapshot_refresh_hours = 3.0
 relay = "tcp://eddn.edcd.io:9500"

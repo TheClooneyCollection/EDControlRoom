@@ -2,7 +2,7 @@
 
 ## Status
 
-In progress; Decisions approved 2026-11-15. Step 1 built 2026-11-15: `tools/market_snapshot.py write <db_path> <out_dir>` (local snapshot and manifest). Step 2 built 2026-11-15: `tools/market_snapshot.py publish`, optional boto3 upload, status JSON and VPS deployment templates (validated locally; no live deployment yet). Step 4 built 2026-11-15: client fetch/import, startup gap filling, refresh timer and status panel; step 5 player docs included. Step 3 remains pending. [Plan 0018](0018-static-routes-website.md) builds a static routes website on the same setup.
+The VPS publisher follows `main` and publishes hourly to Cloudflare R2. Hub and standalone clients use `https://snapshots.edcr.clooney.io/manifest.json` by default. Steps 1, 2, 4 and 5 are complete. Step 3 (status Worker and Discord alarm) remains pending. [Plan 0018](0018-static-routes-website.md) proposes a static routes website on the same setup.
 
 ## Why
 
@@ -16,8 +16,8 @@ Measured again with the step 1 tool on the same hub DB, 2026-11-15: 24,597 marke
 
 - A VPS runs the listener and publishes; Cloudflare R2 stores and serves the snapshot. Downloads go out through Cloudflare, not the VPS.
 - Public: anyone can download the snapshot, with no token. It is the starting data for every install (2026-11-13).
-- Refresh policy (2026-11-15): the VPS publishes hourly. With the listener off (default), clients refresh every 3 h by default, configurable. With the listener on, there is no periodic refresh: at start only, fetch once if the DB is empty or its newest market is over 1 h old, then let the listener keep it current.
-- The snapshot replaces each client's own listener: a client keeps its DB current by fetching new snapshots in the background, so `eddn.enabled` stays `false` by default and the listener stays an opt-in for players who want live data.
+- The live listener stays on by default (`eddn.enabled = true`). A new installation fetches one snapshot at startup and its own listener keeps markets current. Later starts fetch only if the database is empty or its newest market is over an hour old.
+- With the listener off, clients refresh in the background every 3 hours by default. Set `snapshot_url = ""` to disable downloads independently.
 - Full snapshots only, no delta packs (2026-11-13). The VPS DB already holds the newest copy of every market within 7 days, each upload replaces the full file, and 27 MB is small enough to download whole every time. Deltas would add a base/delta chain to build and test for a few MB saved.
 
 ## Design
@@ -35,7 +35,7 @@ Measured again with the step 1 tool on the same hub DB, 2026-11-15: 24,597 marke
 
 - Served from a custom domain on the bucket, so Cloudflare's cache fronts it; the `r2.dev` URL is rate-limited and not meant for production.
 - Snapshot file names carry the time (`markets-20261113T2300Z.sqlite3.gz`) and are cached as `immutable`; `manifest.json` has a short TTL (about 60 s) and holds `file`, `created_at`, `newest_market_at`, `markets`, `prices`, `bytes`, `sha256`, `schema`.
-- An R2 lifecycle rule deletes snapshots older than a few days.
+- R2 deletes objects with the `markets-` prefix after 5 days, leaving the manifest and status file in place.
 - R2 egress is free; the free tier's storage and write operations cover a few uploads a day.
 
 ### Status page and alarm
@@ -52,14 +52,14 @@ Measured again with the step 1 tool on the same hub DB, 2026-11-15: 24,597 marke
 - Import uses SQLite ATTACH and set-based SQL in one transaction, avoiding Python loops over prices. The import uses the existing rule: newest timestamp wins and a newer snapshot replaces the whole station, so it never overwrites fresher local data and an existing DB can use it to fill gaps. Re-importing the same file changes nothing.
 - With the listener off, refresh every 3 h by default (configurable) in the background while the Control Room runs: read the manifest on a timer and download only when `file` changed. With the listener on, check only at start and fetch once when the DB is empty or the newest local market is over 1 h old (after time offline); the listener keeps it current after that.
 - Import on a background thread so start-up never waits for the download. The store lock serializes database access during the SQL import. Measured 2026-11-15 on a frozen copy: 25,018 markets and 2,065,946 prices imported into an empty store in 1.014 s; re-import took 0.459 s with zero market/price updates and unchanged store counts.
-- Skip markets older than `max_age_days`; refuse a manifest whose `schema` does not match.
+- Skip markets older than `max_age_days`. Upgrade older snapshots on import and refuse manifests with a newer schema.
 - Configure `[eddn] snapshot_url` with the manifest URL (empty disables downloads), and positive `snapshot_refresh_hours` (default 3). The last imported filename is remembered in memory only; restarting may safely re-import it. Peers do not fetch; they ask the hub as today.
 - On demand: `uv run python3 tools/market_snapshot.py fetch <manifest_url> <db_path>`; normal server and local TUI refreshes run in the background. The log reports size, age, imported counts and duration; `/api/eddn-status` and the Routes panel expose the source and age.
 
 ## Build steps
 
 1. Built 2026-11-15: snapshot tool (`tools/market_snapshot.py write`): `VACUUM INTO`, gzip, manifest; local only, no upload.
-2. Built 2026-11-15: `tools/market_snapshot.py publish` uploads to an S3-compatible bucket; `--dry-run` writes local artifacts and lists uploads. VPS systemd services, timer and env template in `deploy/market-snapshot/`, [operator note](../operators/market-snapshot-vps.md). Local S3 stand-in verified; real R2/VPS deployment pending.
+2. Deployed: `tools/market_snapshot.py publish` uploads to R2. Use `--dry-run` to write local artifacts and list uploads. See the [operator guide](../operators/market-snapshot-vps.md) and templates in `deploy/market-snapshot/`.
 3. Status Worker: `/status` page and the cron alarm to Discord.
 4. Built 2026-11-15: `tools/market_snapshot.py fetch <manifest_url> <db_path>` and `[eddn] snapshot_url` / `snapshot_refresh_hours` enable client import and background refresh, with size and age shown in the log and the EDDN listener panel.
 5. Built 2026-11-15 alongside step 4. Docs: `docs/user/trade-routes.md` and the haul status.
@@ -68,7 +68,6 @@ Measured again with the step 1 tool on the same hub DB, 2026-11-15: 24,597 marke
 
 - Delta packs (a daily base plus hourly cumulative deltas): rejected; the full file is always current and small enough (27 MB) to download whole, and deltas add a base/delta chain to build and test.
 - A token-gated or private snapshot: rejected; the point is starting data for every install, including a sudden wave of new players.
-- Turning `eddn.enabled` on by default: not needed; background snapshot refreshes keep a client's DB current without its own listener.
 - Free always-on hosts for the listener (Oracle Cloud Always Free, a Google Cloud e2-micro, back-to-back 6 hour GitHub Actions jobs): set aside for an existing VPS; the Actions relay also sits in a grey area of GitHub's terms.
 - The hub publishing its own DB: replaced by the VPS, which holds EDDN data only, so no pilot's own markets or carrier sightings go public.
 - A rolling GitHub Release as the host: kept only as a fallback; R2 behind a custom domain has free egress and Cloudflare's cache.

@@ -119,6 +119,19 @@ class LoadConfigTests(unittest.TestCase):
                 (0, 0, 0),
             )
 
+    def test_snapshot_downloads_default_to_public_manifest_and_allow_opt_out(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "config.toml"
+            _write_config(path, "")
+            self.assertEqual(
+                load_config(path).eddn.snapshot_url,
+                "https://snapshots.edcr.clooney.io/manifest.json",
+            )
+            _write_config(path, '[eddn]\nsnapshot_url = ""\n')
+            eddn = load_config(path).eddn
+            self.assertEqual(eddn.snapshot_url, "")
+            self.assertTrue(eddn.enabled)
+
     def test_snapshot_settings_load_and_reject_nonpositive_or_nonfinite_interval(
         self,
     ) -> None:

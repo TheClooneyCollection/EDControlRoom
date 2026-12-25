@@ -7,6 +7,8 @@ The tool copies every table verbatim: publish only the dedicated EDDN-only VPS
 database, never a hub database containing a pilot's markets or journal sightings.
 The status Worker and Discord alarm are a later step, not installed here.
 
+The separate Ansible `lighthouse` role deploys the VPS listener and hourly publisher from `main`. The steps below describe a manual setup.
+
 ## Prepare the checkout
 
 Install `uv` and clone the checkout on a VPS. Create a dedicated `edcontrolroom`
@@ -78,7 +80,7 @@ are deployment configuration; this section does not install them.
    file copied from `deploy/market-snapshot/market-publish.env.example`.
    Restrict access to that file; never commit credentials.
    See [R2 authentication](https://developers.cloudflare.com/r2/api/tokens/).
-3. In the dashboard, add an object lifecycle deletion rule after about 7 days.
+3. In the dashboard, add an object lifecycle deletion rule after 5 days.
    Filter by the literal prefix `markets-` at the bucket root, or
    `<prefix>/markets-` when `EDCR_SNAPSHOT_PREFIX` is set. R2 filters by prefix,
    not a wildcard suffix: this keeps `manifest.json` and `status.json` outside

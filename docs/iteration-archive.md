@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `490`
-- Latest generated iteration number: `623`
+- Generated iteration count: `491`
+- Latest generated iteration number: `624`
 
 ## Iteration 134
 
@@ -13964,6 +13964,31 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 - The suite exceeded the 1.056 s budget. The timing report passed in 1.383 s with permit CLI startup and snapshot import slowest.
 
 ## Iteration 623
+
+- When: `2026-12-25 13:11`
+- Area: `eddn`
+- Title: `default-snapshot-url`
+- Source: [2026-12-25-13-11_____eddn_____default-snapshot-url.md](iteration-logs/2026-12-25-13-11_____eddn_____default-snapshot-url.md)
+
+# Iteration Log
+
+- Area: `eddn`
+- Title: `default-snapshot-url`
+- Started: `2026-12-25 13:11`
+
+## Summary
+
+- Hub and standalone servers use the public market snapshot by default alongside live EDDN.
+
+## Changes
+
+- Updated shipped and example settings, tested independent opt-outs, and documented deployment, retention and schema compatibility.
+
+## Follow-ups
+
+- Plan 0017 still tracks the status Worker and Discord alarm.
+
+## Iteration 624
 
 - When: `2026-12-25 13:21`
 - Area: `control-room`
