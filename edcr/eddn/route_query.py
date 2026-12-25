@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import math
 import sqlite3
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,7 @@ from edcr.eddn.routes import (
     find_routes,
     load_route_market_selection,
 )
+from edcr.recent_markets import MarketSnapshot, commodity_key, market_items
 from edcr.trade_route import parse_surface_stations
 
 DEFAULT_ROUTE_JUMPS = 4
@@ -275,6 +277,22 @@ def run_route_query(
     }
 
 
+# English game names from EDCD/EDDI. See EDDI-LICENSE.md.
+_BUNDLED_NAMES: dict[str, str] = json.loads(
+    Path(__file__).with_name("commodity_names.json").read_text(encoding="utf-8")
+)
+
+
+def route_display_names(markets: Iterable[MarketSnapshot]) -> dict[str, str]:
+    """Prefer observed names over English defaults, ignoring raw key placeholders."""
+    names = _BUNDLED_NAMES.copy()
+    for snapshot in markets:
+        for item in market_items(snapshot):
+            if item.name != item.commodity and item.name.strip():
+                names[item.commodity] = item.name
+    return names
+
+
 def route_payload(
     route: FoundRoute,
     *,
@@ -304,10 +322,11 @@ def route_payload(
     def leg(trade: RouteLeg | None) -> dict[str, Any] | None:
         if trade is None:
             return None
+        key = commodity_key(trade.commodity)
         return {
             **asdict(trade),
-            "name": display_names.get(trade.commodity, trade.commodity),
-            "name_known": trade.commodity in display_names,
+            "name": display_names.get(key, trade.commodity),
+            "name_known": key in display_names,
         }
 
     outbound, inbound = leg(route.outbound), leg(route.inbound)

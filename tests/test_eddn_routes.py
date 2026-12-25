@@ -22,6 +22,7 @@ from edcr.eddn.messages import CarrierSighting
 from edcr.eddn.route_query import (
     parse_route_query,
     resolve_route_params,
+    route_display_names,
     run_route_query,
 )
 from edcr.eddn.routes import (
@@ -32,6 +33,7 @@ from edcr.eddn.routes import (
     load_route_markets,
 )
 from edcr.eddn.store import EddnStore
+from edcr.recent_markets import MarketSnapshot
 from edcr.trip_time_fit import TripTimeModels
 from tests.server_app import build_observer_server_app
 from tests.shared_loop import TestClient
@@ -721,6 +723,26 @@ class EddnRoutesApiTests(unittest.TestCase):
             self.assertIn("PilotsFederation", custom["allegiances"])
             self.assertEqual(len(custom["routes"]), 1)
 
+    def test_route_names_prefer_localised_names_and_skip_placeholders(self) -> None:
+        market = MarketSnapshot(
+            1,
+            "Port",
+            "System",
+            "",
+            "",
+            (
+                {"Name": "$gold_name;", "Name_Localised": "Or"},
+                {"Name": "$lowtemperaturediamond_name;"},
+                {"Name": "$novel_name;"},
+            ),
+            "",
+        )
+        names = route_display_names([market])
+        self.assertEqual(names["gold"], "Or")
+        self.assertEqual(names["lowtemperaturediamond"], "Low Temperature Diamonds")
+        self.assertNotIn("novel", names)
+        self.assertEqual(route_display_names([])["gold"], "Gold")
+
     def test_api_runs_near_search_from_the_database_file(self) -> None:
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "eddn.sqlite3"
@@ -872,6 +894,11 @@ class EddnRoutesApiTests(unittest.TestCase):
                 )
                 self.assertEqual(
                     found.json()["routes"][0]["station_2"]["station"], "Alpha Port"
+                )
+                trade = found.json()["routes"][0]["trade_route"]
+                self.assertEqual(
+                    {trade["source_buy_commodity"], trade["target_buy_commodity"]},
+                    {"Gold", "Silver"},
                 )
                 # The configured time model sets the trip time: no docked time is 180s shorter.
                 configured = global_view("Nowhere", TimeModel(docked_s=0.0))["routes"][

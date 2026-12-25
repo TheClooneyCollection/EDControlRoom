@@ -2,6 +2,8 @@
 
 **Two-way haul** (`/haul`) and **Routes** (`/routes`) find round trips in the local EDDN market database. The same database supplies route recommendations and market snapshots.
 
+You can select a route on **Two-way haul** as soon as the snapshot loads, even before visiting a market. Routes use bundled English commodity names when recent markets have no localised name. A missing name on either leg keeps the route visible but unavailable for haul until a market supplies it.
+
 ## Where the prices come from
 
 A standalone or hub Control Room always keeps a local SQLite market database, `.eddn_markets.sqlite3` in the repo folder (about 3.5 KB per market); a peer keeps none and asks the hub. Your own visited markets and the systems and stations in your journal always go into it. With `[eddn]` on, the `lan` server also listens to [EDDN](https://github.com/EDCD/EDDN), the feed other commanders' tools upload market data to, and every market update goes into the same file. Markets not updated for 7 days are dropped.

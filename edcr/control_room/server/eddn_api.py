@@ -39,6 +39,7 @@ from edcr.eddn.route_query import (
     RouteQueryError,
     parse_route_query,
     resolve_route_params,
+    route_display_names,
     run_route_query,
 )
 from edcr.haul_search_config import (
@@ -322,11 +323,7 @@ def answer_eddn_routes(
         )
     except ValueError as exc:
         return LinkReply(400, {"detail": str(exc)})
-    names = {
-        item.commodity: item.name
-        for snapshot in markets_api.read_recent_markets(ctx)
-        for item in market_items(snapshot)
-    }
+    names = route_display_names(markets_api.read_recent_markets(ctx))
     active = ctx.time_models.active(ship_id)
     try:
         payload = run_route_query(

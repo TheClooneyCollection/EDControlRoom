@@ -49,6 +49,7 @@ from edcr.control_room.server.sink import (
 from edcr.control_room_state import write_text_atomically
 from edcr.eddn.game_markets import import_game_markets_every
 from edcr.eddn.listener import open_zmq_socket
+from edcr.eddn.route_query import route_display_names
 from edcr.eddn.service import EddnService, EddnServiceHolder, start_eddn_service
 from edcr.haul_history import load_runs
 from edcr.haul_search_config import load_haul_search_config
@@ -85,7 +86,6 @@ from edcr.market_snapshot_refresh import start_snapshot_refresh
 from edcr.platform.lan import local_ipv4_interfaces
 from edcr.recent_markets import (
     load_recent_markets,
-    market_items,
     record_market,
     watch_file,
 )
@@ -670,11 +670,9 @@ def serve_observer_mode(
                 settings=eddn_config.recommend,
                 database_file=eddn_config.database_file,
                 now=now,
-                display_names={
-                    item.commodity: item.name
-                    for snapshot in load_recent_markets(recent_markets_file)
-                    for item in market_items(snapshot)
-                },
+                display_names=route_display_names(
+                    load_recent_markets(recent_markets_file)
+                ),
             ),
             deliver=deliver_recommendation,
             log=recommend_logger.warning,

@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `494`
-- Latest generated iteration number: `627`
+- Generated iteration count: `495`
+- Latest generated iteration number: `628`
 
 ## Iteration 134
 
@@ -14090,3 +14090,28 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 ## Follow-ups
 
 - Check the dialog against a live node after upgrading both the server and web assets.
+
+## Iteration 628
+
+- When: `2026-12-25 14:02`
+- Area: `haul`
+- Title: `snapshot-route-names`
+- Source: [2026-12-25-14-02_____haul_____snapshot-route-names.md](iteration-logs/2026-12-25-14-02_____haul_____snapshot-route-names.md)
+
+# Iteration Log
+
+- Area: `haul`
+- Title: `snapshot-route-names`
+- Started: `2026-12-25 14:02`
+
+## Summary
+
+- Chrome with a synthetic 200 t ship, no recent markets and the public snapshot returned 50 routes on /haul. All 50 were disabled before the fix. All 50 became selectable and selecting one enabled Start, Track only and Set destination.
+
+## Changes
+
+- Bundled 447 English names from Apache-2.0 EDCD/EDDI and retained its license and attribution. FDevIDs had no declared license. Search and recommendations prefer observed localised names and normalise journal keys. Added API and precedence coverage.
+
+## Follow-ups
+
+- New or unmatched commodities still require a localised market entry. No live game input was exercised.
