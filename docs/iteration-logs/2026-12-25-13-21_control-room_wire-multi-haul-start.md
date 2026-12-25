@@ -10,7 +10,7 @@
 
 ## Changes
 
-- Added the capability, schema and dispatch path through the existing readiness check. Browser and headless-host tests cover acceptance and rejection. Inline JSON bypasses filesystem probes.
+- Added the capability, schema and dispatch path through the existing readiness check. Browser and headless-host tests cover acceptance and rejection. The host publishes a data refresh before returning the dispatch result so observers see the queued routine. Inline JSON bypasses filesystem probes.
 
 ## Follow-ups
 

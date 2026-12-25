@@ -111,12 +111,13 @@ class HeadlessControlRoomHost(ControlRoomCore):
         skip_delay: bool = False,
         raw_command: str | None = None,
     ) -> bool:
-        return self._backend.dispatch_multi_leg_haul(
+        accepted = self._backend.dispatch_multi_leg_haul(
             source=source,
             skip_delay=skip_delay,
             raw_command=raw_command,
         )
-        return self._publish_protocol_data_refresh()
+        self._publish_protocol_data_refresh()
+        return accepted
 
     def dispatch_haul_loop(
         self,

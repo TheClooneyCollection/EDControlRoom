@@ -2840,7 +2840,10 @@ class ControlRoomServerTests(unittest.TestCase):
             host._controls = object()
             self.assertEqual(start({"source": "{}"})["message_type"], "response.error")
             self.assertFalse(queued)
+            sink = _EventSinkRecorder()
+            host._protocol_event_sink = sink
             self.assertEqual(start(route)["message_type"], "response.success")
+            self.assertGreater(sink.data_refresh_count, 0)
             self.assertTrue(queued)
             self.assertEqual(
                 host.dependencies.data_source.current().routine.active_routine_name,
