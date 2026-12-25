@@ -1,3 +1,4 @@
+import { commandError, withInputGate } from "./lib/input-gate.js";
 import { createSessionConnection, sessionUrl } from "./lib/socket.js";
 import { roleLabel, serverVersionLabel } from "./lib/format.js";
 import { escapeHtml } from "./lib/dom.js";
@@ -134,6 +135,10 @@ function websocketUrl() {
 }
 
 function sendCommand(messageType, payload) {
+  return withInputGate(sendOnce, () => socket, messageType, payload);
+}
+
+function sendOnce(messageType, payload) {
   if (!socket || socket.readyState !== WebSocket.OPEN) {
     return Promise.reject(new Error("Websocket is not connected."));
   }
@@ -182,7 +187,7 @@ function connectWebsocket() {
     window.clearTimeout(pending.timeout);
     pendingCommands.delete(message.correlation_message_id);
     if (message.message_type === "response.error") {
-      pending.reject(new Error(message.payload.error_message || "Backend command failed."));
+      pending.reject(commandError(message.payload));
     } else {
       pending.resolve(message.payload);
     }

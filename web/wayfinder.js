@@ -1,3 +1,4 @@
+import { commandError, withInputGate } from "./lib/input-gate.js";
 import { createSessionConnection, sessionUrl } from "./lib/socket.js";
 import { escapeHtml } from "./lib/dom.js";
 import {sourceMissions, legTrade} from "./lib/mission-sourcing.js";
@@ -177,6 +178,10 @@ function renderCargoManifest(ship) {
 }
 
 function sendCommand(messageType, payload) {
+  return withInputGate(sendOnce, () => socket, messageType, payload);
+}
+
+function sendOnce(messageType, payload) {
   if (!socket || socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error("Operator connection is not ready."));
   const messageId = `web-missions-${commandSequence++}`;
   return new Promise((resolve, reject) => {
@@ -256,7 +261,7 @@ function connect() {
     if (pending) {
       window.clearTimeout(pending.timeout);
       pendingCommands.delete(message.correlation_message_id);
-      if (message.message_type === "response.error") pending.reject(new Error(payload.error_message || "Backend command failed."));
+      if (message.message_type === "response.error") pending.reject(commandError(payload));
       else pending.resolve(payload);
     }
     if (message.message_type === "control_room.hydrate") {

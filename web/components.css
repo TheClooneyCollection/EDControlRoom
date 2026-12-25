@@ -2206,3 +2206,27 @@
 
 :where(.page-travel) .carrier + .carrier,
 :where(.page-controls) .voice-model { margin-top: 14px; }
+
+    .input-gate {
+      width: min(540px, calc(100vw - 32px));
+      overflow-wrap: anywhere;
+      font: 14px/1.5 var(--sans);
+    }
+
+    .input-gate p {
+      white-space: pre-line;
+    }
+
+    .input-gate ul {
+      max-height: 40vh;
+      overflow-y: auto;
+      padding-left: 20px;
+    }
+
+    .input-gate li + li {
+      margin-top: 6px;
+    }
+
+    .input-gate a {
+      color: var(--amber);
+    }
