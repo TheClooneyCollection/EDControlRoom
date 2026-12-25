@@ -494,14 +494,14 @@ def cmd_multi_leg_haul(
     *,
     skip_delay: bool = False,
     raw_command: str | None = None,
-) -> None:
+) -> bool:
     if not app._check_routine_ready():
-        return
+        return False
     source = rest.strip()
     if not source:
         app._log("[red]Usage: multi_leg_haul <route.json | spansh-url>[/]")
-        return
-    dispatch_multi_leg_haul(
+        return False
+    return dispatch_multi_leg_haul(
         app,
         source=source,
         skip_delay=skip_delay,
@@ -515,12 +515,12 @@ def dispatch_multi_leg_haul(
     source: str,
     skip_delay: bool = False,
     raw_command: str | None = None,
-) -> None:
+) -> bool:
     try:
         definition = load_multi_leg_haul_definition(source)
     except Exception as exc:
         app._log(f"[red]Failed to load multi-leg haul source: {escape(str(exc))}[/]")
-        return
+        return False
 
     progress = app._make_progress()
     controls = app._make_controls(progress)
@@ -570,3 +570,4 @@ def dispatch_multi_leg_haul(
         active_routine_name="multi_leg_haul",
         on_start=on_start,
     )
+    return True

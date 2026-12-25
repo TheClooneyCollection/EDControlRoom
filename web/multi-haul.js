@@ -240,7 +240,7 @@ function buildMultiLegPreviewRoute() {
   };
 }
 
-function multiLegCommandPayload() {
+function multiLegPreviewParameters() {
   return {
     origin: document.getElementById("multi-origin").value,
     starting_capital: document.getElementById("multi-starting-capital").value,
@@ -260,9 +260,9 @@ function multiLegCommandPayload() {
   };
 }
 
-function updateMultiCommandPreview() {
+function updateParameterPreview() {
   document.getElementById("multi-command-preview").textContent =
-    "command.dispatch_multi_leg_haul\n" + JSON.stringify(multiLegCommandPayload(), null, 2);
+    JSON.stringify(multiLegPreviewParameters(), null, 2);
 }
 
 function renderMultiLegResults() {
@@ -270,7 +270,7 @@ function renderMultiLegResults() {
   if (!multiLegRoutes.length) {
     container.innerHTML = `<div class="route-sub empty-route-message">Calculate to preview a multi-leg haul result.</div>`;
     setText("multi-result-count", "Calculate to preview multi-leg results");
-    updateMultiCommandPreview();
+    updateParameterPreview();
     updateRoutineContext();
     return;
   }
@@ -278,7 +278,7 @@ function renderMultiLegResults() {
   const selected = multiLegRouteByIndex(selectedMultiLegIndex);
   setText("multi-result-count", `${multiLegRoutes.length} UI preview route`);
   setText("multi-selected-title", selected ? selected.name : "Select a generated multi-leg route.");
-  updateMultiCommandPreview();
+  updateParameterPreview();
   updateRoutineContext();
 }
 
@@ -309,7 +309,7 @@ function applyShipDefaults(ship) {
     WEB_DEFAULTS.requiresLargePad = requiresLargePad ? "true" : "false";
     document.getElementById("multi-requires-large-pad").checked = requiresLargePad;
   }
-  updateMultiCommandPreview();
+  updateParameterPreview();
 }
 
 function websocketUrl() {
@@ -386,11 +386,11 @@ function syncRange(rangeId, inputId) {
   const input = document.getElementById(inputId);
   range.addEventListener("input", () => {
     input.value = range.value;
-    updateMultiCommandPreview();
+    updateParameterPreview();
   });
   input.addEventListener("input", () => {
     range.value = input.value;
-    updateMultiCommandPreview();
+    updateParameterPreview();
   });
 }
 
@@ -424,17 +424,30 @@ document.getElementById("reset-multi-search").addEventListener("click", () => {
   applyMultiDefaults();
   renderMultiLegResults();
 });
-document.getElementById("start-multi-haul").addEventListener("click", () => {
-  sendCommand("command.dispatch_multi_leg_haul", {
-    params: multiLegCommandPayload(),
-    raw_command: "web multi_leg_haul start"
-  }).catch((error) => {
-    setText("multi-result-count", error.message);
-  });
+document.getElementById("start-multi-haul").addEventListener("click", async (event) => {
+  const source = document.getElementById("multi-source").value.trim();
+  if (!source) {
+    setText("multi-start-status", "Paste route JSON before starting.");
+    return;
+  }
+  const button = event.currentTarget;
+  button.disabled = true;
+  setText("multi-start-status", "Starting…");
+  try {
+    const response = await sendCommand("command.dispatch_multi_leg_haul", {
+      params: { source },
+      raw_command: "web multi_leg_haul start"
+    });
+    setText("multi-start-status", response.message_text);
+  } catch (error) {
+    setText("multi-start-status", error.message);
+  } finally {
+    button.disabled = false;
+  }
 });
 document.querySelectorAll("#multi-search-form input, #multi-search-form select").forEach((input) => {
-  input.addEventListener("input", updateMultiCommandPreview);
-  input.addEventListener("change", updateMultiCommandPreview);
+  input.addEventListener("input", updateParameterPreview);
+  input.addEventListener("change", updateParameterPreview);
 });
 syncRange("multi-station-distance-range", "multi-station-distance");
 renderMultiLegResults();

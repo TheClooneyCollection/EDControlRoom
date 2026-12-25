@@ -22,6 +22,7 @@
         "command.submit_input",
         "command.dispatch_destination",
         "command.dispatch_haul_loop",
+        "command.dispatch_multi_leg_haul",
         "command.dispatch_travel",
         "command.dispatch_mission_route",
         "command.dispatch_spansh_route",
@@ -96,6 +97,18 @@
       "then": {
         "properties": {
           "payload": { "$ref": "#/$defs/command_dispatch_haul_loop_payload" }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "message_type": { "const": "command.dispatch_multi_leg_haul" }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": { "$ref": "#/$defs/command_dispatch_multi_leg_haul_payload" }
         }
       }
     },
@@ -326,6 +339,23 @@
         "skip_delay": { "type": "boolean" },
         "raw_command": { "type": ["string", "null"] },
         "trade_route": { "$ref": "#/$defs/trade_route" }
+      }
+    },
+    "command_dispatch_multi_leg_haul_payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["params"],
+      "properties": {
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["source"],
+          "properties": {
+            "source": { "type": "string", "description": "Inline EDControlRoom or Spansh route JSON", "minLength": 1 }
+          }
+        },
+        "skip_delay": { "type": "boolean" },
+        "raw_command": { "type": ["string", "null"] }
       }
     },
     "command_dispatch_travel_payload": {

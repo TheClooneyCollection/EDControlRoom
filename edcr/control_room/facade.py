@@ -165,8 +165,8 @@ class ControlRoomFacade:
         *,
         skip_delay: bool = False,
         raw_command: str | None = None,
-    ) -> None:
-        routines_haul.cmd_multi_leg_haul(
+    ) -> bool:
+        return routines_haul.cmd_multi_leg_haul(
             self._app,
             rest,
             skip_delay=skip_delay,

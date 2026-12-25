@@ -21,6 +21,14 @@ class ObserverSessionCommandHandler(Protocol):
         raw_command: str | None = None,
     ) -> None: ...
 
+    def dispatch_multi_leg_haul(
+        self,
+        *,
+        source: str,
+        skip_delay: bool = False,
+        raw_command: str | None = None,
+    ) -> bool: ...
+
     def dispatch_haul_loop(
         self,
         *,

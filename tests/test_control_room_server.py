@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 import tempfile
 import threading
@@ -2778,6 +2779,74 @@ class ControlRoomServerTests(unittest.TestCase):
         )
         self.assertEqual(response["message_type"], "response.success")
         self.assertEqual(response["correlation_message_id"], "message-dest")
+
+    def test_multi_leg_start_requires_a_ready_host_and_an_executable_route(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            host = HeadlessControlRoomHost(
+                _make_context(Path(temp_dir)),
+                speech_backend=NullSpeechBackend(),
+                version_source=_FakeVersionSource(),
+                record_station_facts=_drop_facts,
+                write_state_file=write_text_plain,
+            )
+            queued = []
+            host._run_in_thread = queued.append
+            broker = InMemoryObserverSessionBroker()
+
+            def start(params):
+                response = _handle_session_message(
+                    {
+                        "message_type": "command.dispatch_multi_leg_haul",
+                        "message_id": "multi",
+                        "payload": {
+                            "params": params,
+                            "raw_command": "web multi_leg_haul start",
+                        },
+                    },
+                    session_id="operator",
+                    client_role="active_operator",
+                    command_handler=host,
+                    broker=broker,
+                )
+                self.assertEqual(response["correlation_message_id"], "multi")
+                return response
+
+            route = {
+                "source": json.dumps(
+                    {
+                        "job": "trip",
+                        "state": "completed",
+                        "status": "ok",
+                        "result": [
+                            {
+                                "source": {"system": "Sol", "station": "Galileo"},
+                                "destination": {
+                                    "system": "Lave",
+                                    "station": "Lave Station",
+                                },
+                                "commodities": [{"name": "Gold", "amount": 10}],
+                            }
+                        ],
+                    }
+                )
+            }
+            self.assertEqual(
+                start({"selected_route": {}})["payload"]["error_code"],
+                "invalid_command",
+            )
+            self.assertEqual(start(route)["message_type"], "response.error")
+            host._controls = object()
+            self.assertEqual(start({"source": "{}"})["message_type"], "response.error")
+            self.assertFalse(queued)
+            self.assertEqual(start(route)["message_type"], "response.success")
+            self.assertTrue(queued)
+            self.assertEqual(
+                host.dependencies.data_source.current().routine.active_routine_name,
+                "multi_leg_haul",
+            )
+            self.assertEqual(start(route)["message_type"], "response.error")
 
     def test_active_operator_dispatch_haul_loop_calls_handler(self) -> None:
         broker = InMemoryObserverSessionBroker()

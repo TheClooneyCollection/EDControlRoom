@@ -1050,6 +1050,42 @@ def _handle_session_message(
             correlation_message_id=correlation_message_id,
         )
 
+    if message_type == "command.dispatch_multi_leg_haul":
+        if command_handler is None:
+            return _transport_unavailable_error(correlation_message_id)
+        params = payload.get("params")
+        source = params.get("source") if isinstance(params, dict) else None
+        # Web clients supply JSON only. Never open a client-specified path or URL.
+        if not isinstance(source, str) or not source.strip().startswith("{"):
+            return _response_error(
+                "invalid_command",
+                "Paste a multi-leg route JSON object in params.source.",
+                retryable=True,
+                correlation_message_id=correlation_message_id,
+            )
+        raw = payload.get("raw_command")
+        try:
+            accepted = command_handler.dispatch_multi_leg_haul(
+                source=source.strip(),
+                skip_delay=payload.get("skip_delay") is True,
+                raw_command=raw if isinstance(raw, str) else None,
+            )
+        except Exception as exc:
+            logger.exception("dispatch_multi_leg_haul failed")
+            return _command_execution_failed_error(exc, correlation_message_id)
+        if not accepted:
+            return _response_error(
+                "command_execution_failed",
+                "Multi-leg haul could not start. Check the route JSON and the activity log.",
+                retryable=True,
+                correlation_message_id=correlation_message_id,
+            )
+        return protocol_message(
+            "response.success",
+            {"accepted": True, "message_text": "Multi-leg haul accepted."},
+            correlation_message_id=correlation_message_id,
+        )
+
     if message_type == "command.dispatch_haul_loop":
         if command_handler is None:
             return _transport_unavailable_error(correlation_message_id)

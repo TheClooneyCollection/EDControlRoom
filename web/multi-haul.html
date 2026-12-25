@@ -37,7 +37,7 @@
       <header class="topbar">
         <div>
           <div class="topbar-title">Multi-leg haul</div>
-          <div class="topbar-sub">Spansh-style route planner UI for future finite multi-stop hauling.</div>
+          <div class="topbar-sub">Run a finite multi-stop haul from route JSON.</div>
         </div>
         <div class="chips" aria-label="Session status">
           <div class="chip">Host <strong id="host-label">-</strong></div>
@@ -55,7 +55,7 @@
           <div>
             <h1>Multi-leg haul control</h1>
             <div class="page-description">
-              Build a finite multi-stop haul plan without changing the existing two-way haul page. Backend route calculation and execution are intentionally still pending.
+              Calculate shows a sample route. Start runs only the route JSON you paste below.
             </div>
           </div>
         </div>
@@ -185,14 +185,11 @@
             <section class="panel setup-panel" aria-labelledby="multi-setup-title">
               <div class="panel-head">
                 <div class="panel-title" id="multi-setup-title">Start multi-leg route</div>
-                <div class="panel-action">UI preview</div>
               </div>
               <div class="panel-body">
-                <div class="selected-route-title" id="multi-selected-title">Select a generated multi-leg route.</div>
-                <details class="debug-disclosure" open>
-                  <summary>Dedicated command preview</summary>
-                  <pre class="command-preview mono" id="multi-command-preview">command.dispatch_multi_leg_haul</pre>
-                </details>
+                <label for="multi-source" class="field-label">EDControlRoom or Spansh route JSON</label>
+                <textarea class="field mono" id="multi-source" rows="5" spellcheck="false"></textarea>
+                <div id="multi-start-status" role="status"></div>
                 <button class="btn success block" type="button" id="start-multi-haul">Start multi-leg route</button>
               </div>
             </section>
@@ -204,6 +201,11 @@
               <div class="panel-action" id="multi-result-count">Calculate to preview multi-leg results</div>
             </div>
             <div class="panel-body">
+              <div class="selected-route-title" id="multi-selected-title">Calculate to preview a sample route.</div>
+              <details class="debug-disclosure">
+                <summary>Preview parameters</summary>
+                <pre class="command-preview mono" id="multi-command-preview"></pre>
+              </details>
               <div class="result-stack" id="multi-route-results" aria-label="Multi-leg route results"></div>
             </div>
           </section>

@@ -98,14 +98,14 @@ def load_multi_leg_haul_definition(source: str | Path) -> MultiLegHaulDefinition
         with urlopen(text) as response:  # noqa: S310
             payload = json.loads(response.read().decode("utf-8"))
         return multi_leg_haul_definition_from_data(payload, source_label=text)
-    path = Path(text)
-    if path.exists():
-        payload = json.loads(path.read_text(encoding="utf-8"))
-        return multi_leg_haul_definition_from_data(payload, source_label=str(path))
     if text.startswith("{"):
         return multi_leg_haul_definition_from_data(
             json.loads(text), source_label="inline json"
         )
+    path = Path(text)
+    if path.exists():
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        return multi_leg_haul_definition_from_data(payload, source_label=str(path))
     raise FileNotFoundError(f"Route source not found: {text}")
 
 

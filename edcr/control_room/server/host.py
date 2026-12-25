@@ -104,6 +104,20 @@ class HeadlessControlRoomHost(ControlRoomCore):
         )
         self._publish_protocol_data_refresh()
 
+    def dispatch_multi_leg_haul(
+        self,
+        *,
+        source: str,
+        skip_delay: bool = False,
+        raw_command: str | None = None,
+    ) -> bool:
+        return self._backend.dispatch_multi_leg_haul(
+            source=source,
+            skip_delay=skip_delay,
+            raw_command=raw_command,
+        )
+        return self._publish_protocol_data_refresh()
+
     def dispatch_haul_loop(
         self,
         *,

@@ -131,6 +131,14 @@ class ControlRoomExecution(Protocol):
         raw_command: str | None = None,
     ) -> None: ...
 
+    def dispatch_multi_leg_haul(
+        self,
+        *,
+        source: str,
+        skip_delay: bool = False,
+        raw_command: str | None = None,
+    ) -> bool: ...
+
     def dispatch_haul_loop(
         self,
         *,
@@ -384,6 +392,19 @@ class LocalControlRoomExecution:
         self._app._facade.dispatch_dest(
             destination,
             galaxy_map_settle,
+            skip_delay=skip_delay,
+            raw_command=raw_command,
+        )
+
+    def dispatch_multi_leg_haul(
+        self,
+        *,
+        source: str,
+        skip_delay: bool = False,
+        raw_command: str | None = None,
+    ) -> bool:
+        return self._app._facade.cmd_multi_leg_haul(
+            source,
             skip_delay=skip_delay,
             raw_command=raw_command,
         )
