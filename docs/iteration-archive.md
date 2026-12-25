@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `495`
-- Latest generated iteration number: `628`
+- Generated iteration count: `496`
+- Latest generated iteration number: `629`
 
 ## Iteration 134
 
@@ -14115,3 +14115,22 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 ## Follow-ups
 
 - New or unmatched commodities still require a localised market entry. No live game input was exercised.
+
+## Iteration 629
+
+- When: `2026-12-25 14:14`
+- Area: `release`
+- Title: `prepare-v2-5-0`
+- Source: [2026-12-25-14-14___release____prepare-v2-5-0.md](iteration-logs/2026-12-25-14-14___release____prepare-v2-5-0.md)
+
+# Iteration Log
+
+- Area: `release`
+- Title: `prepare-v2-5-0`
+- Started: `2026-12-25 14:14`
+
+## Summary
+
+- Published historical milestones v2.1.0 through v2.4.0 and prepared v2.5.0 with matching package and lock versions.
+- Full suite passed (1523 tests, one skipped). At 1.377s it exceeded the local budget. The timing report showed the permit CLI subprocess first at 0.024s.
+- Verify Tests on the landed commit before publishing v2.5.0 as Latest.
