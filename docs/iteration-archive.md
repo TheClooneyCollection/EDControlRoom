@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `493`
-- Latest generated iteration number: `626`
+- Generated iteration count: `494`
+- Latest generated iteration number: `627`
 
 ## Iteration 134
 
@@ -14016,7 +14016,7 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 
 - Calculate still creates sample data. Validate a real multi-leg run in game.
 
-## Iteration 624
+## Iteration 625
 
 - When: `2026-12-25 13:24`
 - Area: `control-room`
@@ -14041,7 +14041,7 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 
 - Verify the prompt and keymap reload with a live peer. Multi-haul Start remains separate work.
 
-## Iteration 625
+## Iteration 626
 
 - When: `2026-12-25 13:29`
 - Area: `control-room`
@@ -14066,7 +14066,7 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 
 - Verify multi-leg Start on a live node after acknowledgement and keymap setup.
 
-## Iteration 626
+## Iteration 627
 
 - When: `2026-12-25 13:49`
 - Area: `control-room`
