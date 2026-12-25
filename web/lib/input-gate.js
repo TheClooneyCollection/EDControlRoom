@@ -31,7 +31,7 @@ export async function withInputGate(send, currentSocket, type, payload) {
 function confirmInput(gate, needsAck) {
   const dialog = document.createElement("dialog");
   dialog.className = "token-dialog input-gate";
-  const title = needsAck ? "Game input warning" : "Missing bindings";
+  const title = needsAck ? gate.warning.title : "Missing bindings";
   dialog.setAttribute("aria-label", title);
   dialog.innerHTML = `
     <form method="dialog" class="token-dialog-card">
@@ -43,10 +43,28 @@ function confirmInput(gate, needsAck) {
       </div>
     </form>`;
   dialog.querySelector("h2").textContent = title;
-  dialog.querySelector(".primary").textContent = needsAck ? "Accept" : "Retry";
+  dialog.querySelector(".primary").textContent = needsAck ? "I understand, continue" : "Retry";
   const body = dialog.querySelector("p");
   if (needsAck) {
-    body.textContent = gate.warning.text;
+    const { lead, bullets, link, footnote } = gate.warning;
+    body.textContent = lead;
+    const list = document.createElement("ul");
+    bullets.forEach((text, index) => {
+      const item = document.createElement("li");
+      item.textContent = text;
+      if (index === 1 && link.url.startsWith("https://forums.frontier.co.uk/")) {
+        const source = document.createElement("a");
+        source.href = link.url;
+        source.target = "_blank";
+        source.rel = "noopener";
+        source.textContent = link.text;
+        item.append(" ", source);
+      }
+      list.append(item);
+    });
+    const note = document.createElement("small");
+    note.textContent = footnote;
+    body.after(list, note);
   } else {
     body.textContent = gate.message;
     const list = document.createElement("ul");

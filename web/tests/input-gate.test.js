@@ -2,7 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { commandError, withInputGate } from "../lib/input-gate.js";
 
-const warning = { code: "input_ack_required", warning: { version: 4, text: "Warning <test>" } };
+const warning = {
+  code: "input_ack_required",
+  warning: {
+    version: 4,
+    title: "Automated game input",
+    lead: "Warning <test>",
+    bullets: ["First", "Terms <test>", "Third", "Fourth"],
+    link: { text: "Frontier forum thread", url: "https://forums.frontier.co.uk/threads/example/" },
+    footnote: "Once per computer",
+  },
+};
 const bindings = {
   code: "bindings_missing", message: "Check keys",
   missing: [
@@ -16,11 +26,11 @@ function mockDialogs(t, onShow) {
   t.after(() => { globalThis.document = previous; });
   globalThis.document = {
     body: { append() {} },
-    createElement() {
+    createElement(tag) {
       const fields = {};
       return {
-        children: [],
-        append(item) { this.children.push(item); },
+        tag, children: [],
+        append(...items) { this.children.push(...items); },
         after(...items) { this.siblings = items; },
         setAttribute() {},
         querySelector(key) { return fields[key] ??= document.createElement(); },
@@ -46,8 +56,23 @@ test("accept acknowledges the displayed version before retrying the same input",
   const command = ["command.submit_input", input];
   assert.equal(await withInputGate(send, () => 1, ...command), "ok");
   assert.deepEqual(calls, [command, ["command.ack_input", { version: 4 }], command, command]);
-  assert.equal(dialogs[0].p.textContent, warning.warning.text);
-  assert.equal(dialogs[0][".primary"].textContent, "Accept");
+  const { title, lead, bullets, link, footnote } = warning.warning;
+  assert.equal(dialogs[0].h2.textContent, title);
+  assert.equal(dialogs[0].p.textContent, lead);
+  const [terms, note] = dialogs[0].p.siblings;
+  assert.equal(terms.tag, "ul");
+  assert.deepEqual(terms.children.map(item => item.textContent), bullets);
+  assert.deepEqual(terms.children.map(item => item.children.length), [0, 2, 0, 0]);
+  const [space, source] = terms.children[1].children;
+  assert.equal(space, " ");
+  assert.equal(source.tag, "a");
+  assert.equal(source.href, link.url);
+  assert.equal(source.textContent, link.text);
+  assert.equal(source.target, "_blank");
+  assert.equal(source.rel, "noopener");
+  assert.equal(note.tag, "small");
+  assert.equal(note.textContent, footnote);
+  assert.equal(dialogs[0][".primary"].textContent, "I understand, continue");
   assert.equal(dialogs[1][".primary"].textContent, "Retry");
   const [list, guide] = dialogs[1].p.siblings;
   assert.deepEqual(list.children.map(item => item.textContent), ["First (A) — Unbound", "Second (B) — Conflict"]);

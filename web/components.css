@@ -2230,3 +2230,13 @@
     .input-gate a {
       color: var(--amber);
     }
+
+    .input-gate small {
+      display: block;
+      color: var(--text-2);
+      font-size: 12px;
+    }
+
+    .input-gate .token-dialog-actions {
+      flex-wrap: wrap;
+    }
