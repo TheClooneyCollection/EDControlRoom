@@ -1074,7 +1074,6 @@ def _handle_session_message(
                 raw_command=raw if isinstance(raw, str) else None,
             )
         except Exception as exc:
-            logger.exception("dispatch_multi_leg_haul failed")
             return _command_execution_failed_error(exc, correlation_message_id)
         if not accepted:
             return _response_error(

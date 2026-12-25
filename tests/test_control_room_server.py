@@ -335,6 +335,8 @@ class ControlRoomServerTests(unittest.TestCase):
             )
             self.addCleanup(host.close)
 
+            host._saved_state.input_ack_version = INPUT_WARNING_VERSION
+            host._ctx = replace(host._ctx, binding_lookup=lookup_for("dest"))
             self.assertTrue(host.submit_input("home"))
 
             output = "\n".join(
@@ -2842,6 +2844,12 @@ class ControlRoomServerTests(unittest.TestCase):
                 start({"selected_route": {}})["payload"]["error_code"],
                 "invalid_command",
             )
+            self.assertEqual(start(route)["payload"]["code"], "input_ack_required")
+            host.ack_input(INPUT_WARNING_VERSION)
+            missing = start(route)["payload"]
+            self.assertEqual(missing["code"], "bindings_missing")
+            self.assertEqual(missing["routine"], "multi_leg_haul")
+            host._ctx = replace(host._ctx, binding_lookup=lookup_for("multi_leg_haul"))
             self.assertEqual(start(route)["message_type"], "response.error")
             host._controls = object()
             self.assertEqual(start({"source": "{}"})["message_type"], "response.error")

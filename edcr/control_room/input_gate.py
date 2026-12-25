@@ -46,7 +46,7 @@ ROUTINE_ACTIONS = {
 }
 
 
-def input_warning(ack_version: int = 0) -> dict[str, Any]:
+def input_warning(ack_version: int) -> dict[str, Any]:
     return {
         "version": INPUT_WARNING_VERSION,
         "text": INPUT_WARNING_TEXT,

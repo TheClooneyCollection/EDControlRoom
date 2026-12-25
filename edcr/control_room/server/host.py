@@ -102,7 +102,11 @@ class HeadlessControlRoomHost(ControlRoomCore):
             verb = {"mult": "multi_leg_haul", "set_dest": "dest"}.get(
                 parts[0], parts[0]
             )
-            if verb in ROUTINE_ACTIONS:
+            rest = parts[1] if len(parts) > 1 else ""
+            if verb == "home" and not rest:
+                verb = "dest"
+            tracking = verb == "haul" and rest.split(None, 1)[:1] == ["track"]
+            if verb in ROUTINE_ACTIONS and not tracking:
                 self._check_input(verb)
         if self._is_client_local_remote_command(resolved):
             self._record_web_only_command(resolved)
@@ -144,6 +148,7 @@ class HeadlessControlRoomHost(ControlRoomCore):
         skip_delay: bool = False,
         raw_command: str | None = None,
     ) -> bool:
+        self._check_input("multi_leg_haul")
         accepted = self._backend.dispatch_multi_leg_haul(
             source=source,
             skip_delay=skip_delay,

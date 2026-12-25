@@ -1,3 +1,4 @@
+import re
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -15,6 +16,7 @@ from edcr.control_room import (
     routines_travel,
 )
 from edcr.control_room.input_gate import (
+    INPUT_WARNING_TEXT,
     INPUT_WARNING_VERSION,
     ROUTINE_ACTIONS,
     BindingsMissing,
@@ -68,6 +70,7 @@ class InputGateTests(unittest.TestCase):
             "buy Gold",
             "sell all",
             "travel Sol",
+            "home",
             "dest Sol",
             "set_dest Sol",
             "mult",
@@ -80,14 +83,34 @@ class InputGateTests(unittest.TestCase):
             lambda: host.dispatch_destination("Sol", 1),
             lambda: host.dispatch_travel(system="Sol"),
             lambda: host.dispatch_haul_loop(params={}),
+            lambda: host.dispatch_multi_leg_haul(source="{}"),
             lambda: host.dispatch_mission_route(stops=[]),
             lambda: host.dispatch_spansh_route(route=Mock()),
         ):
             with self.assertRaises(InputAckRequired):
                 call()
         self.assertFalse(host._backend.mock_calls)
+        for raw in ("haul track", "!HAUL Track Sol", "home set Sol"):
+            host.submit_input(raw)
+        host._backend.submit_input.assert_called_once_with("home set Sol")
         host.dispatch_haul_loop(params={"mode": "track"})
         host._backend.dispatch_haul_loop.assert_called_once()
+
+    def test_home_requires_destination_bindings(self):
+        self.host.ack_input(INPUT_WARNING_VERSION)
+        with self.assertRaises(BindingsMissing) as error:
+            self.host.submit_input("!home")
+        self.assertEqual(error.exception.payload["routine"], "dest")
+
+    def test_warning_matches_readme(self):
+        # Bump INPUT_WARNING_VERSION on any wording change so users acknowledge it again.
+        readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(
+            encoding="utf-8"
+        )
+        block = readme.split("> [!WARNING]\n", 1)[1].split("\n\n", 1)[0]
+        text = " ".join(line.removeprefix("> ") for line in block.splitlines())
+        text = re.sub(r"\[source\]\(([^)]+)\)", r"\1", text.replace("**", ""))
+        self.assertEqual(INPUT_WARNING_TEXT, text)
 
     def test_failed_write_keeps_input_blocked(self):
         host = self.host

@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `491`
-- Latest generated iteration number: `624`
+- Generated iteration count: `492`
+- Latest generated iteration number: `625`
 
 ## Iteration 134
 
@@ -14040,3 +14040,28 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 ## Follow-ups
 
 - Verify the prompt and keymap reload with a live peer. Multi-haul Start remains separate work.
+
+## Iteration 625
+
+- When: `2026-12-25 13:29`
+- Area: `control-room`
+- Title: `multi-leg-input-gate`
+- Source: [2026-12-25-13-29_control-room_multi-leg-input-gate.md](iteration-logs/2026-12-25-13-29_control-room_multi-leg-input-gate.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `multi-leg-input-gate`
+- Started: `2026-12-25 13:29`
+
+## Summary
+
+- Apply the node input gate to the multi-leg dispatch introduced on main and to bare home.
+
+## Changes
+
+- Preserve web retry and typed errors. Exempt raw haul track and home set. Test warning wording against the README and require explicit acknowledgement versions.
+
+## Follow-ups
+
+- Verify multi-leg Start on a live node after acknowledgement and keymap setup.
