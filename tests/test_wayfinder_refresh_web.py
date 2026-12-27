@@ -20,10 +20,20 @@ const get = id => {
   return elements.get(id);
 };
 const requests = [];
+const commands = [];
 let socket, timer;
 class WebSocket {
+  static OPEN = 1;
+  readyState = 1;
   constructor() { socket = this; }
   addEventListener(kind, callback) { this[kind] = callback; }
+  send(raw) {
+    const message = JSON.parse(raw);
+    commands.push(message);
+    queueMicrotask(() => this.message({data:JSON.stringify({
+      message_type:"response.ok", correlation_message_id:message.message_id,
+    })}));
+  }
 }
 Object.assign(globalThis, {
   document: { getElementById: get }, WebSocket,
@@ -31,10 +41,14 @@ Object.assign(globalThis, {
     EDCR_WEB_CONFIG: { defaultAccessToken: "test-token" },
     location: { search: "", protocol: "http:", host: "localhost", origin: "http://localhost" },
     localStorage: { getItem() { return null; } },
-    EDCRNode: { addTo() {} },
+    EDCRNode: { addTo(params) { params.set("node","test-peer"); } },
     setTimeout(fn) { timer = fn; return 1; }, clearTimeout() { timer = null; }, setInterval() {},
   },
-  fetch: (url, options) => new Promise(resolve => requests.push({ url, options, resolve })),
+  fetch: (url, options) => new Promise((resolve,reject) => {
+    options.signal?.throwIfAborted();
+    options.signal?.addEventListener("abort",()=>reject(options.signal.reason),{once:true});
+    requests.push({ url, options, resolve });
+  }),
 });
 await import(pathToFileURL("web/wayfinder.js"));
 assert.equal(requests.length, 1);
@@ -78,9 +92,9 @@ assert.ok(displayed.indexOf("New courier") < displayed.indexOf("Old courier"));
 assert.match(get("route-status").textContent, /Previewing the recalculated remaining route/);
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
-const hydrate = cargo_inventory => socket.message({data: JSON.stringify({
+const hydrate = (cargo_inventory, extra = {}) => socket.message({data: JSON.stringify({
   message_type:"control_room.hydrate",
-  payload:{ship:{cargo_inventory, cargo_capacity:20, credits:10000}},
+  payload:{ship:{cargo_inventory, cargo_capacity:20, credits:10000,...extra}},
 })});
 const sourcing = {status:"Active", mission_type:"Sourcing", name:"Source tea",
   commodity:"Tea", cargo_tonnes:20, issuer_system:"Tum", issuer_station:"Station B",
@@ -89,12 +103,17 @@ const pending = get("refresh").click();
 requests[2].resolve(reply([{...sourcing, commodity:"Silver"}]));
 await tick();
 assert.match(requests[3].url, /cheapest-markets/);
+const marketParams = new URL(requests[3].url,"http://localhost").searchParams;
+assert.equal(marketParams.get("node"),"test-peer");
+assert.equal(marketParams.get("access_token"),"test-token");
+for (const key of ["sourcing","resolve_coordinates","cargo_tonnes"]) assert.equal(marketParams.has(key),false);
 hydrate([]);
 assert.equal(timer, null);
 assert.equal(get("route-stops").innerHTML, displayed);
 hydrate([{Name:"silver", Count:20}]);
 assert.equal(get("route-stops").innerHTML, displayed);
 const updated = timer();
+assert.equal(requests[3].options.signal.aborted,true);
 requests[3].resolve({ok:true,json:async()=>({offers:[
   {system_name:"Tum",station_name:"Station B",buy_price:1,supply:20}
 ]})});
@@ -131,6 +150,64 @@ for (let i=0;i<3;i++) {
 assert.equal(await recovering,true);
 assert.match(get("shopping").textContent,/market lookup unavailable/);
 assert.match(get("shopping").textContent,/outstanding/);
+
+// Resume retries a hydrate-invalidated load and dispatches only the fresh plan.
+const courier = {status:"Active", name:"New courier", mission_type:"Courier",
+  destination_system:"New", destination_station:"Gateway"};
+window.missionClientRole = "active_operator";
+const resume = get("route-resume").click();
+const stale = requests.at(-1);
+hydrate([{Name:"silver",Count:1}],{credits:11000,status:"in_station",station:"Station B"});
+stale.resolve(reply([{...courier,destination_system:"Old"}]));
+await tick();
+assert.notEqual(requests.at(-1),stale);
+assert.equal(commands.length,0);
+requests.at(-1).resolve(reply([courier]));
+await resume;
+assert.equal(commands.length,1);
+assert.equal(commands[0].message_type,"command.dispatch_mission_route");
+assert.deepEqual(commands[0].payload.stops,[{system:"New",station:"Gateway",manual_landing:false}]);
+assert.equal(timer,null);
+
+// Repeated churn stops after three attempts; genuine failures do not retry.
+const bounded = get("route-resume").click();
+const firstAttempt = requests.length;
+for (let i=0;i<3;i++) {
+  hydrate([],{credits:12000+i});
+  requests.at(-1).resolve(reply([courier]));
+  await tick();
+}
+await bounded;
+assert.equal(requests.length,firstAttempt+2);
+assert.equal(commands.length,1);
+assert.match(get("route-status").textContent,/route remains paused/);
+const unavailable = get("route-resume").click();
+const failedCount = requests.length;
+requests.at(-1).resolve({ok:false,status:503});
+await unavailable;
+assert.equal(requests.length,failedCount);
+assert.equal(commands.length,1);
+
+// Mode-only changes rebuild a valid cached preview without any endpoint request.
+socket.message({data:JSON.stringify({message_type:"routine.updated",payload:{routine_active:false}})});
+const fresh = get("refresh").click();
+requests.at(-1).resolve(reply([courier]));
+await fresh;
+const modeCount = requests.length;
+get("route-mode").value = "economical";
+get("route-mode").change();
+assert.equal(requests.length,modeCount);
+assert.match(get("route-status").textContent,/Fuel economy/);
+assert.equal(get("route-start").disabled,false);
+// A refresh in progress must publish using the most recently selected mode.
+const changing = get("refresh").click();
+get("route-mode").value = "fastest";
+get("route-mode").change();
+assert.equal(get("route-start").disabled,true);
+requests.at(-1).resolve(reply([courier]));
+await changing;
+assert.match(get("route-status").textContent,/Fastest/);
+assert.equal(get("route-start").disabled,false);
 
 const {sourceMissions} = await import(pathToFileURL("web/lib/mission-sourcing.js"));
 for (const first of ["A","B"]) {

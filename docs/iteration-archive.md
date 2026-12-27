@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `488`
-- Latest generated iteration number: `621`
+- Generated iteration count: `489`
+- Latest generated iteration number: `622`
 
 ## Iteration 134
 
@@ -13935,3 +13935,34 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 
 - Full-suite runtime remains above the 1.0528 s repository budget. Timing report passed in 8.963 s; existing permit CLI startup (0.193 s) and snapshot/migration tests led the report. Live hub/peer validation remains pending. Seller selection remains greedy; this fixes refresh consistency, not global pickup/delivery optimization.
 - Local Git metadata is read-only and gh cannot reach GitHub; use the available GitHub connector to publish the reviewed change as a separate PR.
+
+## Iteration 622
+
+- When: `2026-12-27 11:31`
+- Area: `control-room`
+- Title: `fix-resume-refresh-review`
+- Source: [2026-12-27-11-31_control-room_fix-resume-refresh-review.md](iteration-logs/2026-12-27-11-31_control-room_fix-resume-refresh-review.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `fix-resume-refresh-review`
+- Started: `2026-12-27 11:31`
+
+## Summary
+
+- Address PR #33 review: landed Resume tolerates ship hydrates during refresh without dispatching a stale route.
+
+## Changes
+
+- Retry revision-invalidated Resume refreshes up to three attempts; genuine failures and continued churn remain paused.
+- Abort superseded mission, sourcing and optional trade requests; subsequent sourcing lookups check the aborted signal before fetching.
+- Mode changes rebuild the committed preview locally and are retained when an in-flight refresh publishes. Preserve stale Start guards.
+- Cheapest-market lookups copy only node/auth context plus lookup parameters.
+- Extended offline browser flow checks hydrate-during-Resume dispatch, retry exhaustion, endpoint failures, cancellation, mode changes and query scoping.
+- Validation: 1,504 Windows unittest tests passed (7 skipped) in 11.856 s; Ruff format/check, Pyright and Node syntax passed. Timing exceeds the 1.0528 s budget; required hotspot report run separately.
+- Isolated PR-head snapshot used because the user checkout has unrelated changes and local Git transport fails. Test environment uses a writable TEMP directory, clears host SSLKEYLOGFILE, and restores hash-verified local LFS images; no environment changes are included in the PR.
+
+## Follow-ups
+
+- Live hub/in-game validation and existing full-suite timing follow-ups remain. Publish only the Wayfinder implementation/test and maintained handoff/log/archive files to the existing PR branch.

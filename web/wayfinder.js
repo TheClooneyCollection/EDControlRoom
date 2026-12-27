@@ -14,6 +14,7 @@ try { token = query.get(AUTH_PARAM) || query.get("access_token") || window.local
 const field = (id) => document.getElementById(id);
 const text = (id, value) => { field(id).textContent = value; };
 let refreshTask = null;
+let refreshController = null;
 let resuming = false;
 const connection = createSessionConnection({
   openSocket: url => new WebSocket(url),
@@ -31,10 +32,12 @@ let preview = {
   routePlan: {stops: [], distance: null, missing: []}, mode: "fastest",
   shopping: {actions: [], notes: [], tradeSpace: 0}, markets: {}, revision: -1,
 };
-async function lookupCommodity(context,carriers,commodity,system,radius,name) {
-  const params = new URLSearchParams(context);
+async function lookupCommodity(context,signal,carriers,commodity,system,radius,name) {
+  signal.throwIfAborted();
+  const params = new URLSearchParams();
+  for (const key of ["node", AUTH_PARAM]) if (context.has(key)) params.set(key,context.get(key));
   for (const [key,value] of Object.entries({commodity, system, radius_ly:String(radius), min_supply:"1", nearest:"1", carriers:carriers?"1":"0", commodity_name:name})) params.set(key,value);
-  const response=await fetch("/api/cheapest-markets?"+params,{cache:"no-store"});
+  const response=await fetch("/api/cheapest-markets?"+params,{cache:"no-store",signal});
   if (!response.ok) throw new Error("Market lookup failed");
   return response.json();
 }
@@ -202,11 +205,33 @@ async function refreshNow() {
   cargoRefreshTimer = null;
   revision++;
   renderRoute();
+  refreshController?.abort();
   if (refreshTask) await refreshTask;
   return refresh();
 }
 
+async function refreshForResume() {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const task = refreshNow();
+    const requestedRevision = revision;
+    if (await task && preview.revision === revision) return true;
+    if (requestedRevision === revision) return false;
+  }
+  return false;
+}
+
+function replanPreview() {
+  const mode = field("route-mode").value;
+  const {activeMissions, shopping, routeEstimate, shipEstimate} = preview;
+  preview = {...preview, mode, routePlan: buildPlan([...activeMissions, ...shopping.actions],
+    routeEstimate, shipEstimate, mode, shopping.returns)};
+  renderRoute();
+}
+
 async function loadMissionData() {
+  const controller = new AbortController();
+  refreshController = controller;
+  const {signal} = controller;
   const params = new URLSearchParams();
   const requestRevision = revision;
   const ship = shipState;
@@ -218,7 +243,7 @@ async function loadMissionData() {
   if (token) params.set(AUTH_PARAM, token);
   if (cargoTonnes !== null) params.set("cargo_tonnes", String(cargoTonnes));
   try {
-    const response = await fetch(`/api/transport-missions?${params}`, { cache: "no-store" });
+    const response = await fetch(`/api/transport-missions?${params}`, { cache: "no-store", signal });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
     const missions = payload.missions || [];
@@ -230,7 +255,7 @@ async function loadMissionData() {
     const ordered = buildPlan(activeMissions, routeEstimate, shipEstimate, mode).stops;
     const shopping = await sourceMissions({
       missions: activeMissions, estimate: routeEstimate, markets, ship, carriers,
-      lookup: (commodity, system, radius, name) => lookupCommodity(params, carriers, commodity, system, radius, name),
+      lookup: (commodity, system, radius, name) => lookupCommodity(params, signal, carriers, commodity, system, radius, name),
       pad: shipEstimate?.required_pad || "L", ordered,
     });
     if (requestRevision !== revision) return false;
@@ -242,19 +267,21 @@ async function loadMissionData() {
       params.set("market_system",next.system);
       params.set("market_station",next.station);
       try {
-        const prices = await fetch("/api/transport-missions?"+params,{cache:"no-store"});
+        const prices = await fetch("/api/transport-missions?"+params,{cache:"no-store",signal});
         if (prices.ok) Object.assign(markets,(await prices.json()).markets);
       } catch { /* Optional trade needs both markets. */ }
       if (requestRevision !== revision) return false;
     }
     preview = {activeMissions, shipEstimate, routeEstimate, routePlan, shopping, markets, mode, revision};
     text("cargo-current-range", shipEstimate?.laden_jump_range_ly == null ? "\u2014" : `${shipEstimate.laden_jump_range_ly} Ly`);
-    renderRoute();
+    replanPreview();
     return true;
   } catch (error) {
     if (requestRevision !== revision) return false;
     text("route-status", `Mission data unavailable: ${error.message}.`);
     return false;
+  } finally {
+    if (refreshController === controller) refreshController = null;
   }
 }
 
@@ -308,7 +335,7 @@ field("save-token").addEventListener("click", () => {
 field("source-carriers").addEventListener("change",refreshNow);
 field("refresh").addEventListener("click", refreshNow);
 field("route-mode").value = "fastest";
-field("route-mode").addEventListener("change", refreshNow);
+field("route-mode").addEventListener("change", replanPreview);
 field("route-start").addEventListener("click", async () => {
   if (preview.revision !== revision) { text("route-status", "Waiting for an updated route. Refresh before starting."); return; }
   const stops = preview.routePlan.stops.map((stop) => ({ system: stop.system, station: stop.station, manual_landing: stop.manual_landing }));
@@ -323,7 +350,7 @@ field("route-resume").addEventListener("click", async () => {
   renderRoute();
   try {
     if (currentRoutine.mission_route_at_stop) {
-      if (!await refreshNow()) throw new Error("Could not refresh missions; the route remains paused.");
+      if (!await refreshForResume()) throw new Error("Could not refresh missions; the route remains paused.");
       const stops = preview.routePlan.stops.map(({system, station, manual_landing}) => ({system, station, manual_landing}));
       const {routePlan} = preview;
       if (routePlan.missing.length) throw new Error(`Waiting for coordinates: ${routePlan.missing.join(", ")}. Refresh and Resume when available; route remains paused.`);
@@ -346,3 +373,4 @@ text("status-version", WEB_CONFIG.serverVersion ? `${WEB_CONFIG.serverVersion}${
 connect();
 refresh();
 window.setInterval(refresh, 30000);
+
