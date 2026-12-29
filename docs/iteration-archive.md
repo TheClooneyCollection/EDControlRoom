@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `499`
-- Latest generated iteration number: `632`
+- Generated iteration count: `500`
+- Latest generated iteration number: `633`
 
 ## Iteration 134
 
@@ -14220,3 +14220,28 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 ## Follow-ups
 
 - Live hub/in-game validation and existing full-suite timing follow-ups remain. Publish only the Wayfinder implementation/test and maintained handoff/log/archive files to the existing PR branch.
+
+## Iteration 633
+
+- When: `2026-12-29 09:12`
+- Area: `control-room`
+- Title: `align-wayfinder-resume-fixture`
+- Source: [2026-12-29-09-12_control-room_align-wayfinder-resume-fixture.md](iteration-logs/2026-12-29-09-12_control-room_align-wayfinder-resume-fixture.md)
+
+# Iteration Log
+
+- Area: `control-room`
+- Title: `align-wayfinder-resume-fixture`
+- Started: `2026-12-29 09:12`
+
+## Summary
+
+- Rebased PR #33 onto main and regenerated the archive at each conflict.
+
+## Changes
+
+- Aligned the Resume courier and expected Gateway stop with the Straße fixture. All 1,523 tests completed with one skip and no failures.
+
+## Follow-ups
+
+- Consider rechecking the preview revision after input confirmation for Start and Resume.

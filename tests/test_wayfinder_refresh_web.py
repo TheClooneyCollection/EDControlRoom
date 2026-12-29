@@ -155,7 +155,7 @@ assert.match(get("shopping").textContent,/outstanding/);
 
 // Resume retries a hydrate-invalidated load and dispatches only the fresh plan.
 const courier = {status:"Active", name:"New courier", mission_type:"Courier",
-  destination_system:"New", destination_station:"Gateway"};
+  destination_system:"Straße", destination_station:"Gateway"};
 window.missionClientRole = "active_operator";
 const resume = get("route-resume").click();
 const stale = requests.at(-1);
@@ -168,7 +168,7 @@ requests.at(-1).resolve(reply([courier]));
 await resume;
 assert.equal(commands.length,1);
 assert.equal(commands[0].message_type,"command.dispatch_mission_route");
-assert.deepEqual(commands[0].payload.stops,[{system:"New",station:"Gateway",manual_landing:false}]);
+assert.deepEqual(commands[0].payload.stops,[{system:"Straße",station:"Gateway",manual_landing:false}]);
 assert.equal(timer,null);
 
 // Repeated churn stops after three attempts; genuine failures do not retry.
