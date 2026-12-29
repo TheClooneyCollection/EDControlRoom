@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `500`
-- Latest generated iteration number: `633`
+- Generated iteration count: `501`
+- Latest generated iteration number: `634`
 
 ## Iteration 134
 
@@ -14245,3 +14245,28 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 ## Follow-ups
 
 - Consider rechecking the preview revision after input confirmation for Start and Resume.
+
+## Iteration 634
+
+- When: `2026-12-29 10:52`
+- Area: `ci-release`
+- Title: `prepare-v2-5-1`
+- Source: [2026-12-29-10-52__ci-release__prepare-v2-5-1.md](iteration-logs/2026-12-29-10-52__ci-release__prepare-v2-5-1.md)
+
+# Iteration Log
+
+- Area: `ci-release`
+- Title: `prepare-v2-5-1`
+- Started: `2026-12-29 10:52`
+
+## Summary
+
+- Prepare v2.5.1 from 31825ae for the Wayfinder refresh fixes in PR #33.
+
+## Changes
+
+- Bump package and lock metadata together with uv sync.
+
+## Follow-ups
+
+- Verify Tests on main before tagging and publishing.
