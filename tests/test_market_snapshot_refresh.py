@@ -11,6 +11,8 @@ from types import SimpleNamespace
 from edcr.eddn.store import SCHEMA_VERSION, EddnStore, SnapshotImport
 from edcr.market_snapshot_refresh import start_snapshot_refresh
 from edcr.version import get_current_version
+from tests.test_eddn import memory_store
+from tests.test_market_snapshot_fetch import market, packed
 
 
 class ControlledStop:
@@ -41,10 +43,8 @@ class RecordingStore:
     def __init__(self, newest=None):
         self.newest = newest
         self.imported = []
-        self.read = threading.Event()
 
     def counts(self):
-        self.read.set()
         return SimpleNamespace(
             markets=int(self.newest is not None), newest_market_at=self.newest
         )
@@ -67,6 +67,8 @@ class SnapshotRefreshTests(unittest.TestCase):
         *,
         listener=False,
         newest=None,
+        store=None,
+        markets=2,
         steps=(),
         fail=False,
         stop_download=False,
@@ -78,7 +80,7 @@ class SnapshotRefreshTests(unittest.TestCase):
         self.user_agents = []
         self.logs = []
         self.logged = threading.Event()
-        self.store = RecordingStore(newest)
+        self.store = store if store is not None else RecordingStore(newest)
         self.stop = ControlledStop(steps)
         self.fail = fail
 
@@ -95,7 +97,7 @@ class SnapshotRefreshTests(unittest.TestCase):
                             file=self.filename,
                             created_at="1970-01-01T02:00:00Z",
                             newest_market_at="1970-01-01T02:00:00Z",
-                            markets=2,
+                            markets=markets,
                             prices=3,
                             bytes=len(self.payload),
                             sha256=hashlib.sha256(self.payload).hexdigest(),
@@ -155,17 +157,66 @@ class SnapshotRefreshTests(unittest.TestCase):
         self.assertEqual(len(self.store.imported), 1)
         self.assertIn("2 markets and 3 prices imported", self.logs[0])
 
-    def test_recent_listener_store_and_disabled_url_do_not_download(self):
-        for url, newest in (
-            ("https://example.invalid/manifest.json", 9999),
-            ("", None),
-        ):
-            refresh = self.start(listener=True, newest=newest, url=url)
-            if url:
-                self.assertTrue(self.store.read.wait(2))
+    def test_sparse_startup_fills_gaps_and_preserves_live_prices(self):
+        store = memory_store()
+        self.addCleanup(store.close)
+        store.save([market(timestamp=9999, names=("platinum",))])
+        self.payload = gzip.compress(
+            packed([market(key, timestamp=9500) for key in (1, 2, 3)])
+        )
+        refresh = self.start(listener=True, store=store, markets=3)
+        self.assertTrue(self.logged.wait(2))
+        self.assertEqual(refresh.status()["markets_imported"], 2)
+        self.assertEqual(store.counts().markets, 3)
+        self.assertEqual(
+            store._db.execute(
+                "SELECT commodity FROM price WHERE market_id=1"
+            ).fetchall(),
+            [("platinum",)],
+        )
+
+    def test_fresh_startup_at_half_or_more_checks_only_manifest(self):
+        for markets in (1, 2):
+            refresh = self.start(listener=True, newest=9999, markets=markets)
+            self.assertTrue(self.logged.wait(2))
             refresh.stop()
-            self.assertEqual(self.requests, [])
-            self.assertEqual(self.logs, [])
+            self.assertEqual(self.requests, ["https://example.invalid/manifest.json"])
+            reason = f"local 1 of {markets} markets"
+            self.assertEqual(refresh.status()["skip_reason"], reason)
+            self.assertEqual(refresh.status()["last_check_at"], 10000)
+            self.assertEqual(self.logs, [f"Market snapshot: skipped: {reason}"])
+
+    def test_stale_startup_imports_despite_full_coverage(self):
+        self.start(listener=True, newest=6399, markets=1)
+        self.assertTrue(self.logged.wait(2))
+        self.assertEqual(len(self.store.imported), 1)
+
+    def test_disabled_url_does_not_check(self):
+        refresh = self.start(listener=True, url="")
+        self.assertIsNone(refresh.status()["last_check_at"])
+        self.assertEqual(self.requests, [])
+        self.assertEqual(self.logs, [])
+
+    def test_offline_listener_startup_warns_and_finishes(self):
+        refresh = self.start(listener=True, newest=9999, fail=True)
+        refresh._thread.join(2)
+        self.assertFalse(refresh._thread.is_alive())
+        self.assertEqual(refresh.status()["error"], "offline retry later")
+        self.assertEqual(self.logs, ["Warning: Market snapshot: offline retry later"])
+
+    def test_timer_imports_after_startup_coverage_skip(self):
+        refresh = self.start(newest=9999, steps=(lambda: None,))
+        self.assertTrue(self.stop.finished.wait(2))
+        self.assertEqual(len(self.store.imported), 1)
+        self.assertIsNone(refresh.status()["skip_reason"])
+
+    def test_same_file_reports_skip(self):
+        refresh = self.start(steps=(lambda: None,))
+        self.assertTrue(self.stop.finished.wait(2))
+        self.assertEqual(len(self.requests), 3)
+        reason = "already imported first.sqlite3.gz"
+        self.assertEqual(refresh.status()["skip_reason"], reason)
+        self.assertEqual(self.logs[-1], f"Market snapshot: skipped: {reason}")
 
     def test_timer_skips_same_file_then_imports_changed_file(self):
         def unchanged():
@@ -179,7 +230,8 @@ class SnapshotRefreshTests(unittest.TestCase):
         self.assertTrue(self.stop.finished.wait(2))
         refresh.stop()
         self.assertEqual(len(self.store.imported), 2)
-        self.assertEqual(len(self.logs), 2)
+        self.assertEqual(len(self.logs), 3)
+        self.assertIsNone(refresh.status()["skip_reason"])
         self.assertEqual(sum(url.endswith("manifest.json") for url in self.requests), 3)
         self.assertEqual(refresh.status()["file"], "second.sqlite3.gz")
         self.assertEqual(refresh.status()["last_fetch_at"], 10060)

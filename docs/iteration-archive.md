@@ -3,8 +3,8 @@
 _This file is generated from `docs/iteration-logs/` by `uv run python3 tools/iteration_logs.py render-archive`. Refresh it whenever iteration logs change before commit, push, or PR._
 
 - Legacy manual session baseline: `133`
-- Generated iteration count: `501`
-- Latest generated iteration number: `634`
+- Generated iteration count: `502`
+- Latest generated iteration number: `635`
 
 ## Iteration 134
 
@@ -14270,3 +14270,28 @@ The `journal_event` table retains Rank, Progress, Reputation, Promotion and fact
 ## Follow-ups
 
 - Verify Tests on main before tagging and publishing.
+
+## Iteration 635
+
+- When: `2027-01-01 13:21`
+- Area: `runtime`
+- Title: `snapshot-startup-coverage`
+- Source: [2027-01-01-13-21___runtime____snapshot-startup-coverage.md](iteration-logs/2027-01-01-13-21___runtime____snapshot-startup-coverage.md)
+
+# Iteration Log
+
+- Area: `runtime`
+- Title: `snapshot-startup-coverage`
+- Started: `2027-01-01 13:21`
+
+## Summary
+
+- Fresh listener writes no longer prevent startup gap filling on sparse databases.
+
+## Changes
+
+- Check manifest coverage and freshness at startup, report skips, and retain timer file checks. Injected HTTP responses and in-memory SQLite cover startup, offline recovery and newest-wins merging.
+
+## Follow-ups
+
+- None.

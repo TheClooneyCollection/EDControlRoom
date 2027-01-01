@@ -360,10 +360,24 @@ def fetch_and_import(
     max_age_s: float,
     known_file: str | None,
 ) -> FetchResult | None:
-    started = perf_counter()
     manifest = read_manifest(manifest_url, urlopen=urlopen)
     if manifest["file"] == known_file:
         return None
+    return import_snapshot(
+        manifest, manifest_url, store, urlopen=urlopen, now=now, max_age_s=max_age_s
+    )
+
+
+def import_snapshot(
+    manifest: Manifest,
+    manifest_url: str,
+    store: SnapshotStore,
+    *,
+    urlopen: UrlOpen,
+    now: Callable[[], float],
+    max_age_s: float,
+) -> FetchResult:
+    started = perf_counter()
     with TemporaryDirectory(prefix="market-import-") as tmp:
         path = download_snapshot(manifest, manifest_url, Path(tmp), urlopen=urlopen)
         if manifest["schema"] < SCHEMA_VERSION:

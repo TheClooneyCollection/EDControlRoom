@@ -15,7 +15,7 @@ By default, a new hub or standalone server downloads a public market snapshot in
 - The server log prints an EDDN status line every 30 seconds:
   `EDDN connected: 5210 msgs, 830 market updates, 0 errors | db 553 markets, 41000 prices, ...`
 - "EDDN relay silent; reconnecting." now and then is normal; the listener reconnects by itself.
-- With the listener on, the server downloads a snapshot only at startup and only if the database is empty or its newest market is over an hour old. With the listener off, it checks at startup and every 3 hours by default, downloading only changed files during that session. Newer local prices always win.
+- When snapshots are enabled, the server checks the manifest at startup. It downloads the snapshot if the database is empty, has fewer than half the listed markets, or has no market updated in the last hour. The log explains any skip. With the listener off, the server also checks every 3 hours by default and downloads files it has not already imported since startup. Newer local prices always win.
 - The Routes panel shows the age of the snapshot. The server log also shows the download size, how many markets and prices were imported, and how long it took.
 - On `/routes`, the **EDDN** chip in the top bar shows the market count, and the **EDDN listener** panel adds a line every 10 seconds with what arrived since the last check.
 

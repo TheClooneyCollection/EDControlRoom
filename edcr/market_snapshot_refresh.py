@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from edcr.eddn.store import EddnStore, SnapshotImport
-from edcr.market_snapshot import UrlOpen, fetch_and_import
+from edcr.market_snapshot import UrlOpen, import_snapshot, read_manifest
 
 
 class _Stopped(Exception):
@@ -89,29 +89,51 @@ def start_snapshot_refresh(
             "markets_imported": 0,
             "prices_imported": 0,
             "next_check_at": None,
+            "skip_reason": None,
             "error": None,
         },
         listener_on,
     )
 
-    def check() -> None:
-        refresh._update(last_check_at=now())
+    def skip(reason: str) -> None:
+        refresh._update(skip_reason=reason, error=None)
+        log(f"Market snapshot: skipped: {reason}")
+
+    def check(*, startup: bool) -> None:
+        refresh._update(last_check_at=now(), skip_reason=None)
         try:
-            result = fetch_and_import(
+            manifest = read_manifest(manifest_url, urlopen=urlopen)
+            if stop.is_set():
+                return
+            if manifest["file"] == refresh.status()["file"]:
+                skip(f"already imported {manifest['file']}")
+                return
+            if startup:
+                with refresh._database_lock:
+                    if stop.is_set():
+                        return
+                    counts = store.counts()
+                # A few live listener writes can make a nearly empty database look fresh.
+                if (
+                    counts.markets * 2 >= manifest["markets"]
+                    and counts.newest_market_at is not None
+                    and now() - counts.newest_market_at <= 3600
+                ):
+                    skip(f"local {counts.markets:,} of {manifest['markets']:,} markets")
+                    return
+            result = import_snapshot(
+                manifest,
                 manifest_url,
                 refresh,
                 urlopen=urlopen,
                 now=now,
                 max_age_s=max_age_s,
-                known_file=refresh.status()["file"],
             )
             if stop.is_set():
                 return
-            refresh._update(error=None)
-            if result is None:
-                return
             fetched_at = now()
             refresh._update(
+                error=None,
                 last_fetch_at=fetched_at,
                 file=result.file,
                 snapshot_created_at=result.created_at,
@@ -138,23 +160,16 @@ def start_snapshot_refresh(
 
     def run() -> None:
         try:
-            with refresh._database_lock:
-                if stop.is_set():
-                    return
-                counts = store.counts()
-            if (
-                not counts.markets
-                or counts.newest_market_at is None
-                or now() - counts.newest_market_at > 3600
-            ):
-                check()
+            if stop.is_set():
+                return
+            check(startup=True)
             if listener_on():
                 return
             while not stop.is_set():
                 refresh._update(next_check_at=now() + refresh_s)
                 if stop.wait(refresh_s) or listener_on():
                     break
-                check()
+                check(startup=False)
         except Exception as exc:
             if not stop.is_set():
                 message = " ".join(str(exc).splitlines())
